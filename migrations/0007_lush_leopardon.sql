@@ -1,0 +1,1 @@
+ALTER TABLE `profile_documents` ADD `draft_username` text;

@@ -1,0 +1,89 @@
+import { NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/server/auth";
+import {
+  reserveUploadAllowance,
+  storeProfileImage,
+  UploadRateLimitError,
+} from "@/lib/server/assets";
+
+export const runtime = "edge";
+
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user)
+    return NextResponse.json({ error: "Sign in to upload images." }, { status: 401 });
+  try {
+    // Consume the per-account quota before reading or parsing attacker-controlled
+    // multipart data, then cap the actual streamed body (Content-Length is optional).
+    await reserveUploadAllowance(session.user.id);
+  } catch (error) {
+    if (error instanceof UploadRateLimitError)
+      return NextResponse.json(
+        { error: error.message },
+        { status: 429, headers: { "retry-after": String(error.retryAfterSeconds) } },
+      );
+    return NextResponse.json({ error: "Could not reserve upload capacity." }, { status: 503 });
+  }
+
+  const maxBodyBytes = 5 * 1024 * 1024 + 64 * 1024;
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > maxBodyBytes)
+    return NextResponse.json({ error: "Images must be 5 MB or smaller." }, { status: 413 });
+  if (!request.body)
+    return NextResponse.json({ error: "Upload must use multipart form data." }, { status: 400 });
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        await reader.cancel();
+        return NextResponse.json({ error: "Images must be 5 MB or smaller." }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel();
+    return NextResponse.json({ error: "Could not read upload." }, { status: 400 });
+  }
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let form: FormData;
+  try {
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    form = await new Request(request.url, {
+      method: "POST",
+      headers,
+      body,
+    }).formData();
+  } catch {
+    return NextResponse.json({ error: "Upload must use multipart form data." }, { status: 400 });
+  }
+  const file = form.get("file");
+  if (!(file instanceof File))
+    return NextResponse.json({ error: "Select an image to upload." }, { status: 400 });
+  try {
+    return NextResponse.json(await storeProfileImage(file, session.user.id), { status: 201 });
+  } catch (error) {
+    if (error instanceof UploadRateLimitError)
+      return NextResponse.json(
+        { error: error.message },
+        { status: 429, headers: { "retry-after": String(error.retryAfterSeconds) } },
+      );
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not upload image." },
+      { status: 400 },
+    );
+  }
+}

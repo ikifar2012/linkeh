@@ -1,0 +1,245 @@
+import { z } from "zod";
+
+// Draft and published JSON share one D1 row. Leave room below D1's 2 MB row limit.
+export const MAX_PROFILE_BYTES = 900_000;
+export const PROFILE_SIZE_ERROR =
+  "This page is too large to save. Shorten or remove some content and try again.";
+
+/** Portable, versioned content format. This module has no React or storage dependencies. */
+const safeUrl = z
+  .string()
+  .trim()
+  .url()
+  .max(2048)
+  .refine((value) => {
+    try {
+      return ["http:", "https:"].includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  }, "Use a valid HTTP or HTTPS URL");
+const safeImageRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine((value) => {
+    if (/^\/api\/media\/profiles\/[0-9a-f-]{36}\.(?:jpg|png|webp|avif|gif)$/i.test(value))
+      return true;
+    try {
+      return new URL(value).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Use an HTTPS image URL or a Linkeh media path");
+
+const blockBase = {
+  id: z
+    .string()
+    .min(1)
+    .max(80)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+  enabled: z.boolean().default(true),
+  style: z
+    .object({
+      background: z.string().max(32).optional(),
+      foreground: z.string().max(32).optional(),
+      accent: z.string().max(32).optional(),
+      radius: z.enum(["none", "small", "medium", "large", "pill"]).optional(),
+      alignment: z.enum(["left", "center", "right"]).optional(),
+    })
+    .strict()
+    .default({}),
+};
+
+const linkBlock = z
+  .object({
+    ...blockBase,
+    type: z.literal("link"),
+    data: z
+      .object({
+        title: z.string().trim().min(1).max(120),
+        url: safeUrl,
+        description: z.string().max(240).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+const headingBlock = z
+  .object({
+    ...blockBase,
+    type: z.literal("heading"),
+    data: z
+      .object({
+        text: z.string().trim().min(1).max(120),
+        level: z.union([z.literal(2), z.literal(3)]).default(2),
+      })
+      .strict(),
+  })
+  .strict();
+
+const textBlock = z
+  .object({
+    ...blockBase,
+    type: z.literal("text"),
+    data: z.object({ text: z.string().trim().min(1).max(2000) }).strict(),
+  })
+  .strict();
+
+const socialItem = z
+  .object({
+    platform: z.enum([
+      "instagram",
+      "tiktok",
+      "youtube",
+      "twitter",
+      "x",
+      "facebook",
+      "linkedin",
+      "github",
+      "twitch",
+      "spotify",
+      "other",
+    ]),
+    url: safeUrl,
+    label: z.string().trim().max(40).optional(),
+  })
+  .strict();
+
+const socialsBlock = z
+  .object({
+    ...blockBase,
+    type: z.literal("socials"),
+    data: z.object({ items: z.array(socialItem).min(1).max(20) }).strict(),
+  })
+  .strict();
+
+const imageBlock = z
+  .object({
+    ...blockBase,
+    type: z.literal("image"),
+    data: z
+      .object({
+        src: safeImageRef,
+        alt: z.string().max(240),
+        caption: z.string().max(240).optional(),
+        href: safeUrl.optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const profileBlockSchema = z.discriminatedUnion("type", [
+  linkBlock,
+  headingBlock,
+  textBlock,
+  socialsBlock,
+  imageBlock,
+]);
+
+const color = z.string().regex(/^#[\da-fA-F]{6}$/);
+export const profileDocumentV1Schema = z
+  .object({
+    schemaVersion: z.literal(1),
+    profile: z
+      .object({
+        displayName: z.string().trim().min(1).max(80),
+        bio: z.string().max(500).default(""),
+        avatar: safeImageRef.nullable().default(null),
+      })
+      .strict(),
+    theme: z
+      .object({
+        background: color.default("#FFFFFF"),
+        foreground: color.default("#111111"),
+        accent: color.default("#2563EB"),
+        font: z.enum(["system", "serif", "mono"]).default("system"),
+        buttonStyle: z.enum(["square", "rounded", "pill"]).default("rounded"),
+      })
+      .strict()
+      .default({
+        background: "#FFFFFF",
+        foreground: "#111111",
+        accent: "#2563EB",
+        font: "system",
+        buttonStyle: "rounded",
+      }),
+    blocks: z.array(profileBlockSchema),
+  })
+  .strict()
+  .superRefine((doc, context) => {
+    const ids = new Set<string>();
+    for (const [index, block] of doc.blocks.entries()) {
+      if (ids.has(block.id))
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["blocks", index, "id"],
+          message: "Block IDs must be unique",
+        });
+      ids.add(block.id);
+    }
+  });
+
+export type ProfileBlock = z.infer<typeof profileBlockSchema>;
+export type ProfileDocument = z.infer<typeof profileDocumentV1Schema>;
+export type ProfileBlockType = ProfileBlock["type"];
+
+/** Storage limits apply on writes; older valid documents must remain readable. */
+export function profileExceedsWriteLimit(document: ProfileDocument): boolean {
+  return new TextEncoder().encode(JSON.stringify(document)).byteLength > MAX_PROFILE_BYTES;
+}
+
+/** Upgrade older documents here before validating them against the current schema. */
+const migrations: Record<number, (document: Record<string, unknown>) => Record<string, unknown>> =
+  {};
+
+export function migrateProfileDocument(input: unknown): ProfileDocument {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new Error("Profile document must be an object");
+  let document = input as Record<string, unknown>;
+  let version = typeof document.schemaVersion === "number" ? document.schemaVersion : 0;
+  if (!Number.isSafeInteger(version) || version > 1 || version < 0)
+    throw new Error(`Unsupported profile schema version: ${version}`);
+  while (version < 1) {
+    const migrate = migrations[version];
+    if (!migrate) throw new Error(`No migration exists for profile schema version ${version}`);
+    document = migrate(document);
+    const nextVersion = typeof document.schemaVersion === "number" ? document.schemaVersion : NaN;
+    if (!Number.isSafeInteger(nextVersion) || nextVersion <= version || nextVersion > 1)
+      throw new Error(`Invalid profile migration from schema version ${version}`);
+    version = nextVersion;
+  }
+  return profileDocumentV1Schema.parse(document);
+}
+
+export function safeMigrateProfileDocument(
+  input: unknown,
+): { success: true; data: ProfileDocument } | { success: false; error: string } {
+  try {
+    return { success: true, data: migrateProfileDocument(input) };
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof z.ZodError
+          ? error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")
+          : error instanceof Error
+            ? error.message
+            : "Invalid profile document.",
+    };
+  }
+}
+
+export const defaultProfileDocument: ProfileDocument = profileDocumentV1Schema.parse({
+  schemaVersion: 1,
+  profile: { displayName: "Your name", bio: "", avatar: null },
+  theme: {
+    background: "#000000",
+    foreground: "#F5F5F7",
+    accent: "#F5F5F7",
+    font: "system",
+    buttonStyle: "rounded",
+  },
+  blocks: [],
+});

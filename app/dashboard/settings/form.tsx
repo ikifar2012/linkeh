@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { authClient } from "@/lib/client/auth";
+import { removePasskey as removePasskeyAction } from "./actions";
+
+type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
+
+export default function SettingsForm() {
+  const [busy, setBusy] = useState<"add" | "remove" | "signout" | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
+  const [passkeyName, setPasskeyName] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    void authClient.passkey
+      .listUserPasskeys()
+      .then((result) => {
+        if (result.data) setPasskeys(result.data);
+        if (result.error) setError(result.error.message ?? "Could not load passkeys.");
+      })
+      .catch(() => setError("Could not load passkeys. Please refresh the page."))
+      .finally(() => setLoading(false));
+  }, []);
+  async function addPasskey() {
+    setBusy("add");
+    setMessage("");
+    setError("");
+    try {
+      const result = await authClient.passkey.addPasskey({
+        name: passkeyName.trim() || undefined,
+      });
+      if (result.error) setError(result.error.message ?? "Could not add a passkey.");
+      else {
+        setPasskeyName("");
+        setMessage("Passkey added.");
+        try {
+          const refreshed = await authClient.passkey.listUserPasskeys();
+          if (refreshed.data) setPasskeys(refreshed.data);
+          else setMessage("Passkey added. Refresh the page to see your updated list.");
+        } catch {
+          setMessage("Passkey added. Refresh the page to see your updated list.");
+        }
+      }
+    } catch {
+      setError("Could not add a passkey. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function removePasskey(id: string) {
+    if (!window.confirm("Remove this passkey? You won’t be able to use it to sign in again."))
+      return;
+    setBusy("remove");
+    setMessage("");
+    setError("");
+    try {
+      const result = await removePasskeyAction(id);
+      if (!result.ok) setError(result.error);
+      else {
+        setPasskeys((current) => current.filter((passkey) => passkey.id !== id));
+        setMessage("Passkey removed.");
+      }
+    } catch {
+      setError("Could not remove that passkey. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function logout() {
+    setBusy("signout");
+    setError("");
+    setMessage("");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) setError(result.error.message ?? "Could not sign out.");
+      else window.location.assign("/");
+    } catch {
+      setError("Could not sign out. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <main className="mx-auto max-w-4xl p-6 sm:p-10">
+      <p className="text-sm text-muted">Account settings</p>
+      <h1 className="mt-2 text-3xl font-medium tracking-[-.06em]">Your account.</h1>
+      <section className="mt-7 rounded-3xl border border-line bg-surface p-6">
+        <h2 className="font-medium">Sign out</h2>
+        <p className="mt-2 text-sm text-muted">End your current Linkeh session on this device.</p>
+        <button
+          onClick={() => void logout()}
+          disabled={busy !== null}
+          className="mt-5 rounded-full border border-line px-5 py-3 text-sm"
+        >
+          {busy === "signout" ? "Signing out…" : "Sign out"}
+        </button>
+      </section>
+      <section
+        id="passkeys"
+        className="mt-4 scroll-mt-6 rounded-3xl border border-line bg-surface p-6"
+      >
+        <h2 className="font-medium">Passkeys</h2>
+        <p className="mt-2 text-sm text-muted">
+          Use Face ID, Touch ID, Windows Hello, a device PIN, or a security key. Add a second
+          passkey so you have a backup; email recovery isn’t available.
+        </p>
+        {loading && (
+          <p role="status" className="mt-4 text-sm text-muted">
+            Loading your passkeys…
+          </p>
+        )}
+        {!loading && !error && passkeys.length === 0 && (
+          <p className="mt-4 text-sm text-muted">No passkeys are available on this account yet.</p>
+        )}
+        <ul className="mt-4 space-y-2">
+          {passkeys.map((passkey) => (
+            <li
+              key={passkey.id}
+              className="flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3 text-sm"
+            >
+              <span>{passkey.name || "Passkey"}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${passkey.name || "passkey"}`}
+                disabled={busy !== null || passkeys.length < 2}
+                onClick={() => void removePasskey(passkey.id)}
+                className="text-danger disabled:opacity-50"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!loading && passkeys.length === 1 && (
+          <p className="mt-3 text-sm leading-6 text-muted">
+            You have one passkey. Add another on a different device or security key as a backup.
+          </p>
+        )}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addPasskey();
+          }}
+        >
+          <label className="mt-5 grid max-w-sm gap-2 text-sm text-muted">
+            Name your new passkey (optional)
+            <input
+              className="editor-input"
+              placeholder="For example, My iPhone"
+              maxLength={80}
+              value={passkeyName}
+              disabled={busy !== null}
+              onChange={(event) => setPasskeyName(event.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy !== null}
+            className="mt-4 rounded-full bg-accent px-5 py-3 text-sm font-medium text-accent-contrast disabled:opacity-50"
+          >
+            {busy === "add" ? "Adding…" : "Add a passkey"}
+          </button>
+        </form>
+      </section>
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="mt-4 text-sm text-success">
+          {message}
+        </p>
+      )}
+    </main>
+  );
+}
