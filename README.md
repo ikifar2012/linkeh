@@ -46,7 +46,7 @@ STRIPE_PRICE_ID=replace-with-your-stripe-price-id
 
 Users create an account with a WebAuthn passkey. Passkey-only accounts use an internal, non-deliverable address because Better Auth requires an email field. Passkeys require a supported browser and a secure origin (localhost is allowed for local development). Better Auth rate limits are persisted in D1 and identify clients through Cloudflare's `CF-Connecting-IP` header.
 
-Set `CLOUDFLARE_D1_DATABASE_ID` (the D1 UUID), `APP_URL=https://app.linkeh.ca`, and `BASE_DOMAIN=linkeh.ca` as production build variables in the Cloudflare dashboard. `cloudflare.config.ts` selects local bindings in development and validates production values at build time. The domain values are currently restricted to Linkeh’s hosts because hostname routing and passkeys depend on them. `MEDIA_BASE_URL` can be set to `https://media.linkeh.ca` after configuring that host. Local and production migrations use Cloudflare's `cf` CLI and `cloudflare.config.ts`.
+Set `CLOUDFLARE_D1_DATABASE_ID` (the D1 UUID) as a production build variable in the Cloudflare dashboard. `cloudflare.config.ts` selects local bindings in development and uses Linkeh’s production domains for hostname routing and passkeys. `MEDIA_BASE_URL` can be set to `https://media.linkeh.ca` after configuring that host. Local and production migrations use Cloudflare's `cf` CLI and `cloudflare.config.ts`.
 
 Apply D1 migrations before deploying code that depends on them. Migrations are not run automatically by Workers Builds:
 
@@ -59,7 +59,6 @@ For the first deployment, create an ignored `.prod.secrets` from `.prod.secrets.
 
 ```sh
 export CLOUDFLARE_D1_DATABASE_ID=your-database-uuid
-export APP_URL=https://app.linkeh.ca BASE_DOMAIN=linkeh.ca
 bun run build
 bun run deploy:prebuilt --secrets-file .prod.secrets
 ```
@@ -70,7 +69,7 @@ bun run deploy:prebuilt --secrets-file .prod.secrets
 
 1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` as **runtime secrets** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
 2. In the Worker dashboard, open **Settings > Builds > Connect**, connect the GitHub repository, select the production branch, and use the repository root.
-3. Under build variables, set `CLOUDFLARE_D1_DATABASE_ID` to the production D1 UUID, `APP_URL=https://app.linkeh.ca`, `BASE_DOMAIN=linkeh.ca`, and `SKIP_DEPENDENCY_INSTALL=1`. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
+3. Under build variables, set `CLOUDFLARE_D1_DATABASE_ID` to the production D1 UUID and `SKIP_DEPENDENCY_INSTALL=1`. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
 4. Set the **build command** to `bun install --frozen-lockfile && bun run build` and the **deploy command** to `bun run deploy:prebuilt`. Workers Builds runs them in order. The deploy command uses `--prebuilt --mode production` to deploy the build from that run.
 5. Disable branch previews in Workers Builds. Preview deployments are rejected by the config until separate preview D1, R2, auth origins, and secrets are set up; never point preview traffic at production data. Verify DNS and routes separately, then push to the production branch to trigger a deployment.
 
