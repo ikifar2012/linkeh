@@ -1,7 +1,7 @@
-import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, profiles, subscriptions } from "@/db/schema";
+import { customDomains, profiles } from "@/db/schema";
 import { validateUsername } from "@/lib/username";
 
 export type HostnameResolution =
@@ -47,16 +47,12 @@ export async function resolveHostname(
     .select({ username: profiles.username })
     .from(customDomains)
     .innerJoin(profiles, eq(customDomains.profileId, profiles.id))
-    .innerJoin(subscriptions, eq(subscriptions.profileId, profiles.id))
     .where(
       and(
         eq(customDomains.hostname, hostname),
         eq(customDomains.status, "active"),
         isNotNull(customDomains.verifiedAt),
         eq(profiles.status, "active"),
-        eq(subscriptions.plan, "pro"),
-        or(eq(subscriptions.status, "active"), eq(subscriptions.status, "trialing")),
-        or(isNull(subscriptions.currentPeriodEnd), gt(subscriptions.currentPeriodEnd, Date.now())),
       ),
     )
     .limit(1);

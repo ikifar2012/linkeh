@@ -5,7 +5,6 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profiles } from "@/db/schema";
-import { getProfileEntitlements } from "@/lib/billing/entitlements";
 import { auth } from "@/lib/server/auth";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
@@ -60,11 +59,10 @@ export async function listCustomDomains() {
   const profile = await ownedProfile();
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
-  const entitlements = await getProfileEntitlements(db, profile.id);
   const rows = await db.select().from(customDomains).where(eq(customDomains.profileId, profile.id));
   return {
     ok: true as const,
-    canAdd: entitlements.customDomains,
+    canAdd: true,
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
       id: row.id,
@@ -81,9 +79,6 @@ export async function addCustomDomain(input: string) {
   const profile = await ownedProfile();
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
-  const entitlements = await getProfileEntitlements(db, profile.id);
-  if (!entitlements.customDomains)
-    return { ok: false as const, error: "Custom domains require an active paid plan." };
   const hostname = normalizeCustomHostname(input);
   if (!hostname)
     return {

@@ -74,10 +74,7 @@ export default async function Home() {
         <div className="home-enter home-enter-action relative w-full max-w-lg">
           <HomeAddress />
           <p className="mt-4 text-xs text-muted">Free to start · No code needed</p>
-          <p className="mt-3 text-sm text-muted">
-            Your own domain, too. <span className="text-ink">Custom domains on paid plans.</span>{" "}
-            <span className="text-xs">Setup assisted.</span>
-          </p>
+          <p className="mt-3 text-sm text-muted">Your own domain, too. Setup is assisted.</p>
         </div>
       </HomeHero>
       <footer className="border-t border-white/10 bg-canvas px-6 py-8">

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { profileDocuments, profiles, subscriptions } from "@/db/schema";
+import { profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 
@@ -96,17 +96,6 @@ export async function POST(request: Request) {
     .limit(1);
   if (!row?.document.publishedJson)
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  const [subscription] = await db
-    .select()
-    .from(subscriptions)
-    .where(eq(subscriptions.profileId, row.profile.id))
-    .limit(1);
-  const analyticsEnabled =
-    subscription?.plan === "pro" &&
-    ["active", "trialing"].includes(subscription.status) &&
-    (!subscription.currentPeriodEnd || subscription.currentPeriodEnd > Date.now());
-  if (!analyticsEnabled)
-    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   let published;
   try {
     published = migrateProfileDocument(JSON.parse(row.document.publishedJson));

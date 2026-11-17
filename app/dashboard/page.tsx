@@ -2,15 +2,13 @@ import Link from "next/link";
 import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 import { loadAnalytics } from "./analytics/actions";
-import { loadBillingState } from "./billing/actions";
 import { listCustomDomains } from "./domains/actions";
 import { loadProfile } from "./profile/actions";
 import { CopyLink } from "@/components/copy-link";
 
 export default async function DashboardPage() {
-  const [profile, billing, analytics, domains] = await Promise.all([
+  const [profile, analytics, domains] = await Promise.all([
     loadProfile(),
-    loadBillingState(),
     loadAnalytics(),
     listCustomDomains(),
   ]);
@@ -48,7 +46,7 @@ export default async function DashboardPage() {
           Edit my page →
         </Link>
       </header>
-      <section className="mt-9 grid gap-4 sm:grid-cols-3">
+      <section className="mt-9 grid gap-4 sm:grid-cols-2">
         <article className="rounded-3xl border border-line bg-surface p-6">
           <p className="text-sm text-muted">Your page</p>
           <p className="mt-4 text-xl font-medium tracking-[-.04em]">
@@ -105,25 +103,13 @@ export default async function DashboardPage() {
         <article className="rounded-3xl border border-line bg-surface p-6">
           <p className="text-sm text-muted">Page views · 30 days</p>
           <p className="mt-4 text-xl font-medium tracking-[-.04em]">
-            {analytics?.enabled ? analytics.views30d.toLocaleString("en-US") : "Linkeh Pro"}
+            {analytics?.views30d.toLocaleString("en-US") ?? "0"}
           </p>
           <Link
             href="/dashboard/analytics"
             className="mt-5 inline-block text-sm font-medium text-accent"
           >
-            {analytics?.enabled ? "View analytics →" : "Explore analytics →"}
-          </Link>
-        </article>
-        <article className="rounded-3xl border border-line bg-surface p-6">
-          <p className="text-sm text-muted">Your plan</p>
-          <p className="mt-4 text-xl font-medium tracking-[-.04em]">
-            {billing?.plan === "pro" ? "Linkeh Pro" : "Free"}
-          </p>
-          <Link
-            href="/dashboard/billing"
-            className="mt-5 inline-block text-sm font-medium text-accent"
-          >
-            Manage plan →
+            View analytics →
           </Link>
         </article>
       </section>

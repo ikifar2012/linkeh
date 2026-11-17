@@ -16,9 +16,7 @@ import {
   PROFILE_SIZE_ERROR,
   type ProfileDocument,
 } from "@/lib/profile/schema";
-import { getProfileEntitlements } from "@/lib/billing/entitlements";
 import { validateUsername } from "@/lib/username";
-import { isBasicTheme, sameTheme } from "@/lib/profile/theme";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);
@@ -26,30 +24,6 @@ const db = drizzle(runtimeEnv.DB);
 async function currentUser() {
   const session = await auth.api.getSession({ headers: await headers() });
   return session?.user ?? null;
-}
-
-function styleKey(style: ProfileDocument["blocks"][number]["style"]): string {
-  return JSON.stringify(Object.entries(style).sort(([left], [right]) => left.localeCompare(right)));
-}
-
-/** Free creators can change their links while retaining existing paid styling. */
-function preservesCustomization(next: ProfileDocument, current: ProfileDocument): boolean {
-  if (!sameTheme(next.theme, current.theme) && !isBasicTheme(next.theme)) return false;
-  const existingStyles = new Map(current.blocks.map((block) => [block.id, styleKey(block.style)]));
-  return next.blocks.every((block) => {
-    const existingStyle = existingStyles.get(block.id);
-    return existingStyle === undefined
-      ? Object.keys(block.style).length === 0
-      : styleKey(block.style) === existingStyle;
-  });
-}
-
-function parseDraftOrDefault(value: string | undefined): ProfileDocument {
-  try {
-    return value ? migrateProfileDocument(JSON.parse(value)) : defaultProfileDocument;
-  } catch {
-    return defaultProfileDocument;
-  }
 }
 
 export async function loadProfile(): Promise<{
@@ -76,7 +50,6 @@ export async function loadProfile(): Promise<{
       advancedCustomization: false,
       draftRecovery: null,
     };
-  const entitlements = await getProfileEntitlements(db, profile.id);
   const [document] = await db
     .select()
     .from(profileDocuments)
@@ -90,7 +63,7 @@ export async function loadProfile(): Promise<{
       revision: 1,
       published: false,
       hasUnpublishedChanges: false,
-      advancedCustomization: entitlements.advancedThemes,
+      advancedCustomization: true,
       draftRecovery: { raw: null, canRestore: false, username: profile.username },
     };
   let parsed = defaultProfileDocument;
@@ -120,7 +93,7 @@ export async function loadProfile(): Promise<{
     published: document.publishedJson !== null,
     hasUnpublishedChanges:
       document.publishedJson !== null && document.publishedRevision !== document.draftRevision,
-    advancedCustomization: entitlements.advancedThemes,
+    advancedCustomization: true,
     draftRecovery,
   };
 }
@@ -204,22 +177,6 @@ export async function validateImportedProfile(
     };
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in before importing a profile." };
-  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerId, user.id)).limit(1);
-  const entitlements = profile ? await getProfileEntitlements(db, profile.id) : null;
-  if (!entitlements?.advancedThemes) {
-    const [draft] = profile
-      ? await db
-          .select({ draftJson: profileDocuments.draftJson })
-          .from(profileDocuments)
-          .where(eq(profileDocuments.profileId, profile.id))
-          .limit(1)
-      : [];
-    if (!preservesCustomization(parsed.data, parseDraftOrDefault(draft?.draftJson)))
-      return {
-        ok: false,
-        error: "Advanced themes and block styling require an active Pro plan.",
-      };
-  }
   return { ok: true, document: parsed.data };
 }
 
@@ -249,11 +206,6 @@ export async function saveProfile(input: {
     .limit(1);
   const now = Date.now();
   if (!existingOwner) {
-    if (!preservesCustomization(parsed.data, defaultProfileDocument))
-      return {
-        ok: false,
-        error: "Advanced themes and block styling require an active Pro plan.",
-      };
     const [existingName] = await db
       .select({ id: profiles.id })
       .from(profiles)
@@ -310,15 +262,6 @@ export async function saveProfile(input: {
       ok: false,
       error:
         "Your saved and published pages are too large to store together. Shorten your draft and try again.",
-    };
-  const entitlements = await getProfileEntitlements(db, existingOwner.id);
-  if (
-    !entitlements.advancedThemes &&
-    !preservesCustomization(parsed.data, parseDraftOrDefault(doc.draftJson))
-  )
-    return {
-      ok: false,
-      error: "Advanced themes and block styling require an active Pro plan.",
     };
   if (doc.draftRevision !== input.revision)
     return { ok: false, error: "This draft changed in another session. Reload before saving." };
@@ -385,15 +328,6 @@ export async function publishProfile(
   if (!parsed.success)
     return { ok: false, error: "Your draft is invalid. Fix it before publishing." };
   if (profileExceedsWriteLimit(parsed.data)) return { ok: false, error: PROFILE_SIZE_ERROR };
-  const entitlements = await getProfileEntitlements(db, profile.id);
-  if (
-    !entitlements.advancedThemes &&
-    !preservesCustomization(parsed.data, parseDraftOrDefault(doc.publishedJson ?? undefined))
-  )
-    return {
-      ok: false,
-      error: "Publishing advanced themes and block styling requires an active Pro plan.",
-    };
   const draftUsername = doc.draftUsername ?? profile.username;
   try {
     const [updatedProfile, updatedDocument] = await db.batch([

@@ -7,7 +7,6 @@ import { env } from "cloudflare:workers";
 import { analyticsEvents, profileDocuments, profiles } from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 import { auth } from "@/lib/server/auth";
-import { getProfileEntitlements } from "@/lib/billing/entitlements";
 
 export type AnalyticsSummary = {
   enabled: boolean;
@@ -30,18 +29,6 @@ export async function loadAnalytics(): Promise<AnalyticsSummary | null> {
     .where(eq(profiles.ownerId, session.user.id))
     .limit(1);
   if (!profile)
-    return {
-      enabled: false,
-      views30d: 0,
-      clicks30d: 0,
-      days: [],
-      topLinks: [],
-      referrers: [],
-      unattributedViews: 0,
-      otherReferrerViews: 0,
-    };
-  const entitlements = await getProfileEntitlements(db, profile.id);
-  if (!entitlements.analytics)
     return {
       enabled: false,
       views30d: 0,

@@ -52,7 +52,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node node_modules/cf/bin/cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --persist-to ./.wrangler/state --dir migrations",
     "db:migrate:remote": "node node_modules/cf/bin/cf d1 migrations apply \"$CLOUDFLARE_D1_DATABASE_ID\" --dir migrations",
-    "format": "prettier --write \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx}\" \"lib/**/*.{ts,tsx}\" \"db/**/*.ts\" \"types/env.d.ts\" \"*.ts\" \"*.json\" \"*.jsonc\" \"*.md\"",
-    "format:check": "prettier --check \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx}\" \"lib/**/*.{ts,tsx}\" \"db/**/*.ts\" \"types/env.d.ts\" \"*.ts\" \"*.json\" \"*.jsonc\" \"*.md\""
+    "format": "prettier --write \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx}\" \"lib/**/*.{ts,tsx}\" \"db/**/*.ts\" \"types/env.d.ts\" \"*.ts\" \"*.json\" \"*.md\"",
+    "format:check": "prettier --check \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx}\" \"lib/**/*.{ts,tsx}\" \"db/**/*.ts\" \"types/env.d.ts\" \"*.ts\" \"*.json\" \"*.md\""
   }
 }

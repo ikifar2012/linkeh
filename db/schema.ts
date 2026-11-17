@@ -162,36 +162,6 @@ export const customDomains = sqliteTable(
   ],
 );
 
-export const subscriptions = sqliteTable(
-  "subscriptions",
-  {
-    id: text("id").primaryKey(),
-    profileId: text("profile_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    provider: text("provider", { enum: ["stripe"] }).notNull(),
-    customerId: text("customer_id"),
-    subscriptionId: text("subscription_id"),
-    plan: text("plan", { enum: ["free", "pro"] })
-      .notNull()
-      .default("free"),
-    status: text("status").notNull().default("inactive"),
-    currentPeriodEnd: integer("current_period_end"),
-    lastStripeEventCreated: integer("last_stripe_event_created").notNull().default(0),
-    updatedAt: integer("updated_at").notNull(),
-  },
-  (table) => [
-    uniqueIndex("subscriptions_profile_unique").on(table.profileId),
-    index("subscriptions_provider_subscription_idx").on(table.provider, table.subscriptionId),
-  ],
-);
-
-export const stripeWebhookEvents = sqliteTable("stripe_webhook_events", {
-  eventId: text("event_id").primaryKey(),
-  eventCreated: integer("event_created").notNull(),
-  receivedAt: integer("received_at").notNull(),
-});
-
 export const analyticsEvents = sqliteTable(
   "analytics_events",
   {

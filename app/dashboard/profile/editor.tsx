@@ -29,7 +29,6 @@ import { blockRegistry } from "@/lib/profile/registry";
 import { normalizeWebAddress } from "@/lib/profile/url";
 import { creatorAddress } from "@/lib/profile/address";
 import { sameTheme } from "@/lib/profile/theme";
-import Link from "next/link";
 import { ChevronDown, Download, Eye, GripVertical, Plus, Upload, X } from "lucide-react";
 import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
@@ -381,11 +380,6 @@ function SortableBlock({
         ) : null}
         <details className="mt-3">
           <summary className="cursor-pointer text-xs text-muted">Block styling</summary>
-          {!advancedCustomization && (
-            <p className="mt-2 text-xs text-muted">
-              Block styling is a Pro feature. <Link href="/dashboard/billing">View plans</Link>
-            </p>
-          )}
           <fieldset
             disabled={!advancedCustomization}
             className="mt-3 flex flex-wrap items-end gap-3"
@@ -1256,12 +1250,6 @@ export default function ProfileEditor({
                       Restore previous look
                     </button>
                   </div>
-                )}
-                {!initial.advancedCustomization && (
-                  <p className="mt-2 text-xs text-muted">
-                    Advanced themes are a Pro feature.{" "}
-                    <Link href="/dashboard/billing">View plans</Link>
-                  </p>
                 )}
                 <div className="mt-4 grid grid-cols-3 gap-3">
                   {(["background", "foreground", "accent"] as const).map((key) => (

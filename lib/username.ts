@@ -14,7 +14,6 @@ const reservedUsernames = new Set([
   "register",
   "dashboard",
   "settings",
-  "billing",
   "domains",
   "analytics",
   "about",

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  CreditCard,
   Globe,
   LayoutDashboard,
   Link2,
@@ -20,7 +19,6 @@ const items = [
   ["Appearance", "/dashboard/appearance", Palette],
   ["Domains", "/dashboard/domains", Globe],
   ["Analytics", "/dashboard/analytics", BarChart3],
-  ["Billing", "/dashboard/billing", CreditCard],
   ["Account settings", "/dashboard/settings", Settings],
 ] as const;
 

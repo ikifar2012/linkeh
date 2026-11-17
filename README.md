@@ -17,7 +17,7 @@ bun install
 bun run dev
 ```
 
-For local development, copy `.dev.vars.example` to `.dev.vars`, configure the Better Auth and Stripe values, and run `bun run db:migrate:local`. D1 and R2 use local simulations; you do not need to create Cloudflare resources for local development. The local D1 binding uses a stable UUID shared with the Cloudflare CLI. Once published, a local profile is available at `http://<username>.localhost:5173/` (or `http://localhost:5173/<username>`). Authentication and the dashboard use `http://localhost:5173`; requests for those routes on a local creator subdomain or `127.0.0.1` redirect to that origin so passkeys and sessions work consistently.
+For local development, copy `.dev.vars.example` to `.dev.vars`, configure Better Auth, and run `bun run db:migrate:local`. D1 and R2 use local simulations; you do not need to create Cloudflare resources for local development. The local D1 binding uses a stable UUID shared with the Cloudflare CLI. Once published, a local profile is available at `http://<username>.localhost:5173/` (or `http://localhost:5173/<username>`). Authentication and the dashboard use `http://localhost:5173`; requests for those routes on a local creator subdomain or `127.0.0.1` redirect to that origin so passkeys and sessions work consistently.
 
 ## Cloudflare setup
 
@@ -39,9 +39,6 @@ Copy `.dev.vars.example` to `.dev.vars`, then set local secrets there (do not co
 
 ```dotenv
 BETTER_AUTH_SECRET=replace-with-a-long-random-secret
-STRIPE_SECRET_KEY=replace-with-your-stripe-secret-key
-STRIPE_WEBHOOK_SECRET=replace-with-your-stripe-webhook-secret
-STRIPE_PRICE_ID=replace-with-your-stripe-price-id
 ```
 
 Users create an account with a WebAuthn passkey. Passkey-only accounts use an internal, non-deliverable address because Better Auth requires an email field. Passkeys require a supported browser and a secure origin (localhost is allowed for local development). Better Auth rate limits are persisted in D1 and identify clients through Cloudflare's `CF-Connecting-IP` header.
@@ -55,7 +52,7 @@ node node_modules/cf/bin/cf auth login
 CLOUDFLARE_D1_DATABASE_ID=your-database-uuid bun run db:migrate:remote
 ```
 
-For the first deployment, create an ignored `.prod.secrets` from `.prod.secrets.example`, set a long random `BETTER_AUTH_SECRET` and the Stripe values. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
+For the first deployment, create an ignored `.prod.secrets` from `.prod.secrets.example` and set a long random `BETTER_AUTH_SECRET`. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
 
 ```sh
 export CLOUDFLARE_D1_DATABASE_ID=your-database-uuid
@@ -67,7 +64,7 @@ bun run deploy:prebuilt --secrets-file .prod.secrets
 
 ### GitHub auto-deploy with Workers Builds
 
-1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` as **runtime secrets** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
+1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET` as a **runtime secret** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
 2. In the Worker dashboard, open **Settings > Builds > Connect**, connect the GitHub repository, select the production branch, and use the repository root.
 3. Under build variables, set `CLOUDFLARE_D1_DATABASE_ID` to the production D1 UUID and `SKIP_DEPENDENCY_INSTALL=1`. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
 4. Set the **build command** to `bun install --frozen-lockfile && bun run build` and the **deploy command** to `bun run deploy:prebuilt`. Workers Builds runs them in order. The deploy command uses `--prebuilt --mode production` to deploy the build from that run.
@@ -79,8 +76,7 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 
 - Passkeys require the `passkey` table migration (`bun run db:migrate:local` or `bun run db:migrate:remote`). Set `APP_URL` to the app origin; Better Auth uses this origin as the WebAuthn relying-party origin and ID.
 - R2 image uploads require the `MEDIA` binding. Set `MEDIA_BASE_URL` to a public `https://media.linkeh.ca` origin to serve assets there; otherwise assets use the app's `/api/media/` route. Uploads are signature-checked, capped at 5 MB, and limited to six uploads per account per five-minute window. The request body is size-capped before multipart parsing. Server-side resizing/recompression is not implemented.
-- Stripe bindings are required. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` as Worker runtime secrets in the Cloudflare dashboard; for local development, put them in `.dev.vars`. `STRIPE_PRICE_ID` is not sensitive, but is declared as a secret so it can be configured at runtime alongside the other Stripe values. Point Stripe events at `/api/billing/webhook`; subscription metadata must include `profileId`. Webhook deliveries are deduplicated, reconciled against Stripe's current subscription, and older events cannot overwrite newer state.
-- Paid analytics keep a rolling 90-day event window. The public endpoint is rate-limited per profile; it does not save visitor IP addresses or fingerprints. Referral reports store the referring hostname only, never its path or query string. Browsers may omit referrers, which are grouped as direct, private, or unavailable.
+- Analytics keep a rolling 90-day event window. The public endpoint is rate-limited per profile; it does not save visitor IP addresses or fingerprints. Referral reports store the referring hostname only, never its path or query string. Browsers may omit referrers, which are grouped as direct, private, or unavailable.
 
 ## Scripts
 

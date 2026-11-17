@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { profileDocuments, profiles, subscriptions } from "@/db/schema";
+import { profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { resolveHostname } from "@/lib/server/hostname";
 import { validateUsername } from "@/lib/username";
@@ -78,13 +78,9 @@ export async function getPublishedProfile(username: string) {
     .select({
       profile: profiles,
       document: profileDocuments,
-      subscriptionPlan: subscriptions.plan,
-      subscriptionStatus: subscriptions.status,
-      subscriptionPeriodEnd: subscriptions.currentPeriodEnd,
     })
     .from(profiles)
     .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .leftJoin(subscriptions, eq(subscriptions.profileId, profiles.id))
     .where(and(eq(profiles.username, normalized.username), eq(profiles.status, "active")))
     .limit(1);
   if (!row?.document.publishedJson) return null;
@@ -93,10 +89,7 @@ export async function getPublishedProfile(username: string) {
       username: row.profile.username,
       document: migrateProfileDocument(JSON.parse(row.document.publishedJson)),
       publishedAt: row.document.publishedAt,
-      analyticsEnabled:
-        row.subscriptionPlan === "pro" &&
-        ["active", "trialing"].includes(row.subscriptionStatus ?? "") &&
-        (!row.subscriptionPeriodEnd || row.subscriptionPeriodEnd > Date.now()),
+      analyticsEnabled: true,
     };
   } catch {
     return null;
