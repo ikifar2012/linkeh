@@ -47,6 +47,7 @@ export function profileMetadata(
     title: `${displayName} · Linkeh`,
     description,
     alternates: { canonical },
+    icons: image ? { icon: [{ url: image }] } : undefined,
     openGraph: {
       title: displayName,
       description,

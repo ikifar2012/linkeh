@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
-import { Fingerprint } from "lucide-react";
+import { Fingerprint, KeyRound } from "lucide-react";
 
 export default function LoginForm({
   returnPath,
@@ -32,46 +32,65 @@ export default function LoginForm({
   }
 
   return (
-    <main className="auth-screen grid min-h-[100svh] place-items-center px-5 py-12">
-      <section className="w-full max-w-sm text-center">
-        <Link href="/" className="text-2xl font-semibold tracking-[-.06em]">
-          linkeh.
+    <main className="min-h-[100svh] bg-canvas px-5 py-6 text-ink sm:px-8 sm:py-8">
+      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
+        <Link href="/" className="text-2xl font-semibold tracking-[-.08em]">
+          linkeh<span className="text-accent">.</span>
         </Link>
-        <div className="mx-auto mt-12 grid size-16 place-items-center rounded-3xl border border-white/15 bg-white/5 text-ink">
-          <Fingerprint size={29} strokeWidth={1.5} aria-hidden="true" />
-        </div>
-        <h1 className="mt-7 text-4xl font-semibold tracking-[-.05em]">Welcome back.</h1>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Use the passkey saved on your device or in your password manager.
-        </p>
-        <div className="mt-6 grid gap-3">
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void signInWithPasskey()}
-            className="w-full"
-          >
-            {busy ? "Waiting for passkey…" : "Continue with a passkey"}
-          </Button>
-        </div>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-danger">
-            {error}
+        <span className="text-xs text-muted">Creator studio / Sign in</span>
+      </header>
+      <section className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-6xl items-center gap-10 py-12 lg:grid-cols-[1fr_0.8fr] lg:gap-20">
+        <div className="max-w-xl">
+          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted">
+            <span className="h-px w-8 bg-accent" /> YOUR SPACE IS HERE
           </p>
-        )}
-        <p className="mt-8 text-center text-sm text-muted">
-          New to Linkeh?{" "}
-          <Link
-            className="font-medium text-accent"
-            href={
-              suggestedUsername
-                ? `/signup?username=${encodeURIComponent(suggestedUsername)}`
-                : "/signup"
-            }
-          >
-            Create an account
-          </Link>
-        </p>
+          <h1 className="mt-6 text-5xl font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
+            Welcome back.
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-7 text-muted">
+            Pick up where you left off and keep your page feeling like you.
+          </p>
+        </div>
+        <div className="w-full max-w-md border border-line bg-surface p-6 sm:p-8 lg:justify-self-end">
+          <div className="flex items-center gap-3 border-b border-line pb-5">
+            <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-contrast">
+              <Fingerprint size={20} strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold">Sign in with a passkey</h2>
+              <p className="mt-0.5 text-sm text-muted">Use your device or password manager.</p>
+            </div>
+          </div>
+          <div className="mt-6 grid gap-3">
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void signInWithPasskey()}
+              className="min-h-12 w-full"
+            >
+              <KeyRound size={16} aria-hidden="true" />
+              {busy ? "Waiting for passkey…" : "Continue with passkey"}
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+            New to Linkeh?{" "}
+            <Link
+              className="font-semibold text-accent underline underline-offset-4"
+              href={
+                suggestedUsername
+                  ? `/signup?username=${encodeURIComponent(suggestedUsername)}`
+                  : "/signup"
+              }
+            >
+              Create an account
+            </Link>
+          </p>
+        </div>
       </section>
     </main>
   );

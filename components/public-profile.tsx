@@ -1,5 +1,7 @@
 import { borderRadiusFor, fontFamilyFor } from "@/lib/profile/theme";
+import { siteLabelFor } from "@/lib/profile/url";
 import { ProfileHero } from "@/components/profile-hero";
+import { SiteMark } from "@/components/site-mark";
 import type { PublishedProfile } from "@/lib/server/public-profile";
 import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
 
@@ -31,6 +33,7 @@ export function PublicProfile({
             .filter((block) => block.enabled)
             .map((block) => {
               if (block.type === "link") {
+                const siteLabel = siteLabelFor(block.data.url);
                 const style = {
                   display: "block",
                   borderRadius: borderRadiusFor(block.style.radius ?? document.theme.buttonStyle),
@@ -41,7 +44,7 @@ export function PublicProfile({
                 };
                 const content = (
                   <span
-                    className="block border px-5 py-4 text-center text-sm font-medium shadow-sm transition motion-safe:hover:-translate-y-0.5 [overflow-wrap:anywhere]"
+                    className="relative block border px-5 py-4 text-center text-sm font-medium shadow-sm transition motion-safe:hover:-translate-y-0.5 [overflow-wrap:anywhere]"
                     style={{
                       borderRadius: borderRadiusFor(
                         block.style.radius ?? document.theme.buttonStyle,
@@ -50,8 +53,19 @@ export function PublicProfile({
                       textAlign: block.style.alignment ?? "center",
                     }}
                   >
-                    <span className="block">
-                      {block.data.title || (preview ? "Add a link title" : "")}
+                    <span
+                      className="flex items-center gap-2"
+                      style={{ justifyContent: block.style.alignment ?? "center" }}
+                    >
+                      {siteLabel && (
+                        <SiteMark
+                          label={siteLabel}
+                          accent={block.style.accent ?? document.theme.accent}
+                        />
+                      )}
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {block.data.title || (preview ? "Add a link title" : "")}
+                      </span>
                     </span>
                     {block.data.description && (
                       <span className="mt-1 block whitespace-pre-wrap text-xs font-normal leading-5 opacity-75">
@@ -89,7 +103,6 @@ export function PublicProfile({
                       backgroundColor: block.style.background,
                       color: block.style.foreground,
                       borderRadius: borderRadiusFor(block.style.radius),
-                      borderLeft: `3px solid ${block.style.accent ?? document.theme.accent}`,
                       textAlign: block.style.alignment,
                     }}
                   >
@@ -103,7 +116,6 @@ export function PublicProfile({
                       backgroundColor: block.style.background,
                       color: block.style.foreground,
                       borderRadius: borderRadiusFor(block.style.radius),
-                      borderLeft: `3px solid ${block.style.accent ?? document.theme.accent}`,
                       textAlign: block.style.alignment,
                     }}
                   >

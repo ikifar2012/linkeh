@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
-import { Fingerprint } from "lucide-react";
+import { Fingerprint, KeyRound } from "lucide-react";
 
 export default function SignupForm({ username }: { username: string }) {
   const [error, setError] = useState("");
@@ -28,49 +28,69 @@ export default function SignupForm({ username }: { username: string }) {
   }
 
   return (
-    <main className="auth-screen grid min-h-[100svh] place-items-center px-5 py-12">
-      <section className="w-full max-w-sm text-center">
-        <Link href="/" className="text-2xl font-semibold tracking-[-.06em]">
-          linkeh.
+    <main className="min-h-[100svh] bg-canvas px-5 py-6 text-ink sm:px-8 sm:py-8">
+      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
+        <Link href="/" className="text-2xl font-semibold tracking-[-.08em]">
+          linkeh<span className="text-accent">.</span>
         </Link>
-        <div className="mx-auto mt-12 grid size-16 place-items-center rounded-3xl border border-white/15 bg-white/5 text-ink">
-          <Fingerprint size={29} strokeWidth={1.5} aria-hidden="true" />
+        <span className="text-xs text-muted">Creator studio / Create account</span>
+      </header>
+      <section className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-6xl items-center gap-10 py-12 lg:grid-cols-[1fr_0.8fr] lg:gap-20">
+        <div className="max-w-xl">
+          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted">
+            <span className="h-px w-8 bg-accent" /> START WITH YOUR NAME
+          </p>
+          <h1 className="mt-6 text-5xl font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
+            Let’s make it yours.
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-7 text-muted">
+            Choose a passkey, then shape a page for the work and people you want to share.
+          </p>
+          {username && (
+            <p className="mt-8 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-accent pl-4 text-sm">
+              <span className="font-semibold break-all">{username.toLowerCase()}.linkeh.ca</span>
+              <span className="text-muted">is your starting idea</span>
+            </p>
+          )}
         </div>
-        <h1 className="mt-7 text-4xl font-semibold tracking-[-.05em]">Let’s make it yours.</h1>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          Create a passkey to keep your page yours. No password to remember.
-        </p>
-        {username && (
-          <p className="mt-5 break-all text-sm text-ink">
-            {username.toLowerCase()}.linkeh.ca{" "}
-            <span className="text-muted">is your starting idea</span>
-          </p>
-        )}
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() => void signUpWithPasskey()}
-          className="mt-6 w-full"
-        >
-          {busy ? "Creating passkey…" : "Create account with a passkey"}
-        </Button>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <p className="mt-4 text-xs leading-5 text-muted">
-          Keep your passkey safe. Linkeh doesn’t offer account recovery yet.
-        </p>
-        <p className="mt-8 text-center text-sm text-muted">
-          Already have an account?{" "}
-          <Link
-            className="font-medium text-accent"
-            href={`/login?next=${encodeURIComponent(profilePath)}`}
+        <div className="w-full max-w-md border border-line bg-surface p-6 sm:p-8 lg:justify-self-end">
+          <div className="flex items-center gap-3 border-b border-line pb-5">
+            <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-contrast">
+              <Fingerprint size={20} strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold">Create your passkey</h2>
+              <p className="mt-0.5 text-sm text-muted">No password to remember.</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => void signUpWithPasskey()}
+            className="mt-6 min-h-12 w-full"
           >
-            Sign in
-          </Link>
-        </p>
+            <KeyRound size={16} aria-hidden="true" />
+            {busy ? "Creating passkey…" : "Create account with passkey"}
+          </Button>
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <p className="mt-5 text-xs leading-5 text-muted">
+            Linkeh doesn’t offer account recovery yet. Keep your passkey safe and consider adding a
+            second passkey from your account settings.
+          </p>
+          <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+            Already have an account?{" "}
+            <Link
+              className="font-semibold text-accent underline underline-offset-4"
+              href={`/login?next=${encodeURIComponent(profilePath)}`}
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
       </section>
     </main>
   );

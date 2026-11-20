@@ -19,7 +19,7 @@ export function ProfileHero({
           src={profile.avatar}
           alt=""
           fetchPriority={compact ? undefined : "high"}
-          className="absolute inset-0 size-full object-cover object-center"
+          className={`absolute inset-0 size-full object-cover object-center ${compact ? "" : "md:object-contain"}`}
         />
       ) : (
         <div

@@ -23,8 +23,11 @@ export function ThemePicker({
           >
             <span
               aria-hidden="true"
-              className="mb-3 flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/15 p-2"
-              style={{ background: preset.theme.background }}
+              className="mb-3 flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl border p-2"
+              style={{
+                background: preset.theme.background,
+                borderColor: `color-mix(in srgb, ${preset.theme.foreground} 18%, ${preset.theme.background})`,
+              }}
             >
               <span
                 className="block size-5 rounded-full opacity-70"

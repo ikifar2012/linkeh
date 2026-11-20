@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { useUnsavedChangesWarning } from "../use-unsaved-changes-warning";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeft, ArrowRight, Check, Eye, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,45 +50,7 @@ export default function Onboarding({
   const hasUnsavedChanges =
     JSON.stringify({ username, document, linkTitle, linkUrl }) !== savedSnapshot;
 
-  useEffect(() => {
-    if (!hasUnsavedChanges || publishedUrl) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      if (!leavingAfterSave.current) event.preventDefault();
-    };
-    const warnBeforeNavigation = (event: MouseEvent) => {
-      if (
-        leavingAfterSave.current ||
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey ||
-        !(event.target instanceof Element)
-      )
-        return;
-      const link = event.target.closest("a[href]");
-      if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute("download"))
-        return;
-      const destination = new URL(link.href, window.location.href);
-      if (
-        destination.origin !== window.location.origin ||
-        (destination.pathname === window.location.pathname &&
-          destination.search === window.location.search)
-      )
-        return;
-      if (!window.confirm("You have unsaved changes. Leave without saving your draft?")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    window.document.addEventListener("click", warnBeforeNavigation, true);
-    return () => {
-      window.removeEventListener("beforeunload", warnBeforeLeaving);
-      window.document.removeEventListener("click", warnBeforeNavigation, true);
-    };
-  }, [hasUnsavedChanges, publishedUrl]);
+  useUnsavedChangesWarning(hasUnsavedChanges && !publishedUrl, leavingAfterSave);
 
   async function continueToLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -196,7 +159,7 @@ export default function Onboarding({
   if (publishedUrl)
     return (
       <main className="onboarding-complete mx-auto flex min-h-[80svh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="onboarding-success-icon grid size-16 place-items-center rounded-full border border-white/20 bg-white/10">
+        <div className="onboarding-success-icon grid size-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <Check size={28} aria-hidden="true" />
         </div>
         <p className="mt-8 text-sm text-muted">Your page is live</p>
@@ -210,7 +173,7 @@ export default function Onboarding({
           href={publishedUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-8 max-w-full break-all text-lg font-medium underline decoration-white/30 underline-offset-4"
+          className="mt-8 max-w-full break-all text-lg font-medium underline decoration-accent/40 underline-offset-4"
         >
           {publishedUrl.replace(/^https?:\/\//, "")}
         </a>
@@ -309,7 +272,7 @@ export default function Onboarding({
                     Start with the basics. You can change everything later.
                   </p>
                   <div className="mt-9 space-y-5">
-                    <label className="grid gap-2 text-sm font-medium">
+                    <label className="grid gap-2 text-sm font-medium" suppressHydrationWarning>
                       Your name
                       <Input
                         required
@@ -496,7 +459,7 @@ export default function Onboarding({
               <span>Your page, coming to life</span>
               <span>Preview</span>
             </div>
-            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black shadow-[0_28px_80px_-30px_rgba(51,113,207,.3)]">
+            <div className="overflow-hidden rounded-[2rem] border border-line bg-canvas shadow-[0_18px_50px_-24px_rgba(22,34,31,.24)]">
               {preview}
             </div>
           </aside>
