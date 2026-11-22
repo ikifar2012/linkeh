@@ -49,7 +49,7 @@ export default function DomainManager({ initial }: { initial: Initial }) {
   }
   return (
     <>
-      <section className="mt-7 rounded-3xl border border-line bg-surface p-6">
+      <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
         {!state.ok ? (
           <>
             <>
@@ -75,7 +75,7 @@ export default function DomainManager({ initial }: { initial: Initial }) {
               </p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                 <input
-                  className="editor-input"
+                  className="editor-input flex-1"
                   inputMode="url"
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -89,7 +89,7 @@ export default function DomainManager({ initial }: { initial: Initial }) {
                 <button
                   disabled={busy || !hostname || state.domains.length > 0}
                   onClick={() => void add()}
-                  className="shrink-0 rounded-full bg-accent px-5 py-3 text-sm text-accent-contrast disabled:opacity-50"
+                  className="min-h-11 shrink-0 rounded-lg bg-accent px-5 py-3 text-sm text-accent-contrast disabled:opacity-50"
                 >
                   Add domain
                 </button>
@@ -103,9 +103,9 @@ export default function DomainManager({ initial }: { initial: Initial }) {
             {state.domains.length > 0 && (
               <div className="mt-6 space-y-3">
                 {state.domains.map((domain) => (
-                  <article key={domain.id} className="rounded-2xl border border-line p-4">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-sm">{domain.hostname}</strong>
+                  <article key={domain.id} className="rounded-lg border border-line p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <strong className="min-w-0 break-all text-sm">{domain.hostname}</strong>
                       <button
                         disabled={busy}
                         onClick={() => void remove(domain.id)}

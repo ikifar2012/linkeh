@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
+import { profileMediaUrl } from "@/lib/profile/address";
 import { resolveHostname } from "@/lib/server/hostname";
 import { validateUsername } from "@/lib/username";
 
@@ -42,7 +43,9 @@ export function profileMetadata(
       : isCustomHost
         ? `https://${requestedHost}/`
         : `https://${profile.username}.${baseDomain}/`;
-  const image = avatar ? new URL(avatar, marketingUrl(host, baseDomain)).toString() : undefined;
+  const image = avatar
+    ? profileMediaUrl(avatar, host, baseDomain, marketingUrl(host, baseDomain))
+    : undefined;
   return {
     title: `${displayName} · Linkeh`,
     description,

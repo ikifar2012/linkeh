@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { webLinkSchema } from "./url";
 
 // Draft and published JSON share one D1 row. Leave room below D1's 2 MB row limit.
 export const MAX_PROFILE_BYTES = 900_000;
@@ -6,18 +7,7 @@ export const PROFILE_SIZE_ERROR =
   "This page is too large to save. Shorten or remove some content and try again.";
 
 /** Portable, versioned content format. This module has no React or storage dependencies. */
-const safeUrl = z
-  .string()
-  .trim()
-  .url()
-  .max(2048)
-  .refine((value) => {
-    try {
-      return ["http:", "https:"].includes(new URL(value).protocol);
-    } catch {
-      return false;
-    }
-  }, "Use a valid HTTP or HTTPS URL");
+const safeUrl = webLinkSchema;
 const safeImageRef = z
   .string()
   .trim()

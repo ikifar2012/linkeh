@@ -13,7 +13,7 @@ import { CopyLink } from "@/components/copy-link";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
 import { type ProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
-import { normalizeWebAddress } from "@/lib/profile/url";
+import { normalizeWebAddress, webLinkSchema } from "@/lib/profile/url";
 import { creatorAddress } from "@/lib/profile/address";
 import { publishProfile, saveProfile } from "./actions";
 
@@ -112,10 +112,8 @@ export default function Onboarding({
       return;
     }
     if (normalizedUrl) {
-      try {
-        const url = new URL(normalizedUrl);
-        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
-      } catch {
+      const link = webLinkSchema.safeParse(normalizedUrl);
+      if (!link.success) {
         setError("Enter a full link beginning with https:// or http://.");
         return;
       }
@@ -186,7 +184,7 @@ export default function Onboarding({
             Continue editing
           </Link>
         </div>
-        <div className="mt-10 max-w-md rounded-2xl border border-line bg-surface px-5 py-4 text-left">
+        <div className="mt-10 max-w-md rounded-xl border border-line bg-surface px-5 py-4 text-left">
           <p className="text-sm font-medium">Keep your page yours</p>
           <p className="mt-1 text-sm leading-6 text-muted">
             Add a backup passkey so you have another way to sign in. Linkeh doesn’t offer account
@@ -240,8 +238,8 @@ export default function Onboarding({
 
   return (
     <Dialog.Root>
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-        <div className="sticky top-0 z-20 -mx-5 mb-9 flex items-center justify-between gap-4 bg-canvas/95 px-5 py-2 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="sticky top-0 z-20 -mx-4 mb-6 flex items-center justify-between gap-4 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
           <span className="text-sm text-muted">Make your page</span>
           <div className="flex items-center gap-4">
             <Dialog.Trigger className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface-raised lg:hidden">
@@ -250,7 +248,7 @@ export default function Onboarding({
             <span className="text-sm tabular-nums text-muted">{step} / 2</span>
           </div>
         </div>
-        <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-20">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-10">
           <section className="max-w-xl">
             <p role="status" className="sr-only">
               {busy === "upload"
@@ -271,7 +269,7 @@ export default function Onboarding({
                   <p className="mt-4 max-w-md text-base leading-7 text-muted">
                     Start with the basics. You can change everything later.
                   </p>
-                  <div className="mt-9 space-y-5">
+                  <div className="mt-9 space-y-4">
                     <label className="grid gap-2 text-sm font-medium" suppressHydrationWarning>
                       Your name
                       <Input
@@ -404,7 +402,7 @@ export default function Onboarding({
                 <p className="mt-4 max-w-md text-base leading-7 text-muted">
                   Add your first link, or skip this for now. You can add as many as you like later.
                 </p>
-                <div className="mt-9 space-y-5">
+                <div className="mt-9 space-y-4">
                   <label className="grid gap-2 text-sm font-medium">
                     Link title
                     <Input

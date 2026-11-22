@@ -83,23 +83,23 @@ export default function SettingsForm() {
     }
   }
   return (
-    <main className="mx-auto max-w-4xl p-6 sm:p-10">
+    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <p className="text-sm text-muted">Account settings</p>
-      <h1 className="mt-2 text-3xl font-medium tracking-[-.06em]">Your account.</h1>
-      <section className="mt-7 rounded-3xl border border-line bg-surface p-6">
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Your account.</h1>
+      <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="font-medium">Sign out</h2>
         <p className="mt-2 text-sm text-muted">End your current Linkeh session on this device.</p>
         <button
           onClick={() => void logout()}
           disabled={busy !== null}
-          className="mt-5 rounded-full border border-line px-5 py-3 text-sm"
+          className="mt-5 rounded-lg border border-line px-5 py-3 text-sm"
         >
           {busy === "signout" ? "Signing out…" : "Sign out"}
         </button>
       </section>
       <section
         id="passkeys"
-        className="mt-4 scroll-mt-6 rounded-3xl border border-line bg-surface p-6"
+        className="mt-4 scroll-mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6"
       >
         <h2 className="font-medium">Passkeys</h2>
         <p className="mt-2 text-sm text-muted">
@@ -118,15 +118,15 @@ export default function SettingsForm() {
           {passkeys.map((passkey) => (
             <li
               key={passkey.id}
-              className="flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm"
             >
-              <span>{passkey.name || "Passkey"}</span>
+              <span className="min-w-0 flex-1 break-words">{passkey.name || "Passkey"}</span>
               <button
                 type="button"
                 aria-label={`Remove ${passkey.name || "passkey"}`}
                 disabled={busy !== null || passkeys.length < 2}
                 onClick={() => void removePasskey(passkey.id)}
-                className="text-danger disabled:opacity-50"
+                className="min-h-11 shrink-0 px-2 text-danger disabled:opacity-50"
               >
                 Remove
               </button>
@@ -158,7 +158,7 @@ export default function SettingsForm() {
           <button
             type="submit"
             disabled={busy !== null}
-            className="mt-4 rounded-full bg-accent px-5 py-3 text-sm font-medium text-accent-contrast disabled:opacity-50"
+            className="mt-4 rounded-lg bg-accent px-5 py-3 text-sm font-medium text-accent-contrast disabled:opacity-50"
           >
             {busy === "add" ? "Adding…" : "Add a passkey"}
           </button>

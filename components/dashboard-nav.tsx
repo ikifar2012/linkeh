@@ -15,7 +15,7 @@ import {
 
 const items = [
   ["Overview", "/dashboard", LayoutDashboard],
-  ["My profile", "/dashboard/profile", UserRound],
+  ["My profile", "/dashboard/profile#details", UserRound],
   ["Links & blocks", "/dashboard/profile#blocks", Link2],
   ["Appearance", "/dashboard/profile#appearance", Palette],
   ["Domains", "/dashboard/domains", Globe],
@@ -36,12 +36,12 @@ export function DashboardNav() {
       window.removeEventListener("hashchange", syncHash);
       window.removeEventListener("popstate", syncHash);
     };
-  }, []);
+  }, [pathname]);
 
   return (
     <nav
       aria-label="Dashboard"
-      className="grid grid-cols-2 gap-1 px-3 pb-4 sm:grid-cols-3 md:block md:flex-1 md:space-y-1 md:px-3 md:py-5"
+      className="flex gap-1 overflow-x-auto px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
     >
       {items.map(([label, href, Icon]) => {
         const [path, fragment] = href.split("#");
@@ -53,7 +53,9 @@ export function DashboardNav() {
           const [itemPath, itemFragment] = item[1].split("#");
           return itemPath === path && itemFragment && `#${itemFragment}` === hash;
         });
-        const active = pathMatches && (fragment ? hash === `#${fragment}` : !hashMatches);
+        const active =
+          pathMatches &&
+          (fragment ? hash === `#${fragment}` || (fragment === "details" && !hash) : !hashMatches);
 
         return (
           <Link
@@ -61,15 +63,15 @@ export function DashboardNav() {
             href={href}
             onClick={() => setHash(fragment ? `#${fragment}` : "")}
             aria-current={active ? "page" : undefined}
-            className={`group flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors md:gap-3 ${
+            className={`group flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm whitespace-nowrap transition-colors md:min-w-0 md:gap-2.5 ${fragment ? "md:ml-3 md:border-l md:border-line md:rounded-l-none" : ""} ${href === "/dashboard/settings" ? "md:mt-auto md:pt-3" : ""} ${
               active
-                ? "bg-accent/12 font-medium text-accent"
+                ? "bg-surface-raised font-medium text-ink"
                 : "text-muted hover:bg-surface-raised hover:text-ink"
             }`}
           >
             <Icon
               aria-hidden="true"
-              size={18}
+              size={17}
               strokeWidth={active ? 2 : 1.7}
               className="shrink-0"
             />

@@ -286,9 +286,10 @@ body {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: 0.5rem;
   background: var(--surface);
-  padding: 0.7rem 0.8rem;
+  padding: 0.625rem 0.875rem;
+  min-height: 2.75rem;
   color: var(--ink);
   font: inherit;
   font-size: 1rem;
@@ -312,5 +313,201 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Public profile materials inherit the creator's own palette. */
+.profile-glass {
+  -webkit-text-size-adjust: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.profile-glass .profile-link {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid color-mix(in srgb, var(--profile-fg) 22%, transparent);
+  padding: 12px 18px;
+  background-color: var(--profile-fill);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--profile-highlight) 14%, transparent),
+    transparent 65%
+  );
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--profile-highlight) 20%, transparent),
+    var(--profile-shadow);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.profile-link-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.profile-social {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, var(--profile-bg) 30%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, currentColor 8%, transparent),
+    0 4px 16px -8px rgb(0 0 0 / 25%);
+}
+/* The editor's narrow preview follows the same rules as a narrow public page. */
+.profile-viewport {
+  container-name: profile;
+  container-type: inline-size;
+}
+.profile-body {
+  padding-top: 20px;
+}
+.profile-body[data-image="true"] {
+  padding-top: 0;
+}
+.profile-viewport .profile-hero {
+  width: 100%;
+  border-radius: 0;
+}
+.profile-content {
+  padding: 0 20px 40px;
+}
+.profile-hero[data-image="true"] {
+  min-height: 440px;
+}
+.profile-hero-image-soft {
+  display: none;
+}
+.profile-hero-copy {
+  padding: 64px 16px 32px;
+}
+.profile-hero[data-image="true"] .profile-hero-copy {
+  padding-top: 256px;
+  padding-bottom: 36px;
+}
+.profile-hero-name {
+  font-size: 32px;
+}
+.profile-hero-bio {
+  font-size: 16px;
+}
+.profile-hero[data-compact="true"] {
+  min-height: 360px;
+}
+.profile-hero[data-compact="true"] .profile-hero-copy {
+  padding-top: 192px;
+  padding-bottom: 28px;
+}
+.profile-hero[data-compact="true"] .profile-hero-name {
+  font-size: 24px;
+}
+.profile-hero[data-compact="true"] .profile-hero-bio {
+  font-size: 14px;
+}
+@container profile (min-width: 640px) {
+  .profile-body {
+    padding-top: 36px;
+  }
+  .profile-body[data-image="true"] {
+    padding-top: 0;
+  }
+  .profile-viewport .profile-hero {
+    max-width: none;
+  }
+  .profile-viewport .profile-hero-image-soft {
+    display: block;
+    filter: blur(28px);
+    transform: scale(1.06);
+    mask-image:
+      linear-gradient(to right, transparent, black 16%, black 84%, transparent),
+      linear-gradient(to bottom, transparent, black 20%);
+    mask-composite: intersect;
+  }
+  .profile-viewport .profile-hero-image-sharp {
+    left: 50%;
+    width: min(100%, 672px);
+    transform: translateX(-50%);
+    mask-image:
+      linear-gradient(to right, transparent, black 22%, black 78%, transparent),
+      linear-gradient(to bottom, transparent, black 24%);
+    mask-composite: intersect;
+  }
+  .profile-content {
+    padding: 0 24px 56px;
+  }
+  .profile-hero[data-image="true"] {
+    min-height: 500px;
+  }
+  .profile-hero-copy {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .profile-hero[data-image="true"] .profile-hero-copy {
+    padding-top: 288px;
+    padding-bottom: 40px;
+  }
+  .profile-hero-name {
+    font-size: 40px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .profile-glass a.profile-link:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--profile-fg) 20%, transparent),
+      0 14px 32px -12px rgb(0 0 0 / 45%);
+  }
+}
+.profile-glass a.profile-link:active {
+  transform: scale(0.99);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .profile-glass .profile-link,
+  .profile-social {
+    background-color: var(--profile-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-profile-page,
+  .motion-profile-item {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .profile-glass a.profile-link:hover,
+  .profile-glass a.profile-link:active {
+    transform: none;
+  }
+}
+
+.profile-glass a.profile-link,
+.profile-glass a.profile-social {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.profile-glass a.profile-social {
+  transition:
+    transform 140ms ease,
+    opacity 140ms ease;
+}
+.profile-glass a.profile-social:active {
+  opacity: 0.75;
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-glass a.profile-social:active {
+    transform: none;
   }
 }

@@ -12,14 +12,18 @@ export function ThemePicker({
   const selected = basicThemes.find((preset) => sameTheme(theme, preset.theme));
   return (
     <div>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Starting looks">
+      <div
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2"
+        role="group"
+        aria-label="Starting looks"
+      >
         {basicThemes.map((preset) => (
           <button
             key={preset.id}
             type="button"
             aria-pressed={sameTheme(theme, preset.theme)}
             onClick={() => onChange({ ...preset.theme })}
-            className={`relative rounded-2xl border p-2.5 text-left text-sm transition-colors ${sameTheme(theme, preset.theme) ? "border-ink bg-surface-raised" : "border-line hover:bg-surface-raised"}`}
+            className={`relative min-w-0 rounded-lg border p-2.5 text-left text-sm transition-colors ${sameTheme(theme, preset.theme) ? "border-ink bg-surface-raised" : "border-line hover:bg-surface-raised"}`}
           >
             <span
               aria-hidden="true"
@@ -43,8 +47,10 @@ export function ThemePicker({
               />
             </span>
             <span className="flex items-center justify-between gap-1">
-              <span>{preset.name}</span>
-              {sameTheme(theme, preset.theme) && <Check size={14} aria-hidden="true" />}
+              <span className="min-w-0 break-words">{preset.name}</span>
+              {sameTheme(theme, preset.theme) && (
+                <Check className="shrink-0" size={14} aria-hidden="true" />
+              )}
             </span>
           </button>
         ))}

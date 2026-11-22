@@ -53,9 +53,9 @@ export default function SignupForm({ username }: { username: string }) {
             </p>
           )}
         </div>
-        <div className="w-full max-w-md border border-line bg-surface p-6 sm:p-8 lg:justify-self-end">
+        <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 sm:p-8 lg:justify-self-end">
           <div className="flex items-center gap-3 border-b border-line pb-5">
-            <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-contrast">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-contrast">
               <Fingerprint size={20} strokeWidth={1.7} aria-hidden="true" />
             </span>
             <div>

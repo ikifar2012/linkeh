@@ -15,7 +15,16 @@ export function fontFamilyFor(font: Theme["font"]): string {
     ? "Georgia,serif"
     : font === "mono"
       ? "ui-monospace,monospace"
-      : "system-ui,sans-serif";
+      : '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+}
+
+/** Keep glass legible on both light and dark creator palettes. */
+export function hasLightBackground(color: string): boolean {
+  const channels = [1, 3, 5].map((offset) => {
+    const value = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.45;
 }
 
 /** Free starting looks. Their values are validated on the server as well as shown in the editor. */

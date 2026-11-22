@@ -1,74 +1,70 @@
 import type { ProfileDocument } from "@/lib/profile/schema";
+import { MotionProfileItem } from "@/components/motion-profile-link";
 
 /** Shared by the public page and editor previews. */
 export function ProfileHero({
   profile,
   theme,
   compact = false,
+  preview = false,
 }: {
   profile: ProfileDocument["profile"];
   theme: ProfileDocument["theme"];
   compact?: boolean;
+  preview?: boolean;
 }) {
+  const Heading = compact || preview ? "p" : "h1";
   return (
     <header
-      className={`relative isolate flex flex-col justify-end overflow-hidden ${compact ? "min-h-[250px]" : "min-h-[clamp(380px,54svh,680px)]"}`}
+      data-image={Boolean(profile.avatar)}
+      data-compact={compact || undefined}
+      className="profile-hero relative isolate mx-auto flex w-[calc(100%_-_2rem)] max-w-2xl flex-col justify-end overflow-hidden rounded-t-[2rem]"
     >
-      {profile.avatar ? (
-        <img
-          src={profile.avatar}
-          alt=""
-          fetchPriority={compact ? undefined : "high"}
-          className={`absolute inset-0 size-full object-cover object-center ${compact ? "" : "md:object-contain"}`}
-        />
-      ) : (
+      {profile.avatar && (
         <div
           aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background: `radial-gradient(ellipse at 50% 28%, ${theme.accent}55, transparent 58%), ${theme.background}`,
-          }}
-        />
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,black_35%,rgba(0,0,0,0.8)_55%,transparent_100%)]"
+        >
+          <img
+            src={profile.avatar}
+            alt=""
+            className="profile-hero-image-soft absolute inset-0 size-full object-cover object-[center_20%]"
+          />
+          <img
+            src={profile.avatar}
+            alt=""
+            fetchPriority={compact ? undefined : "high"}
+            className="profile-hero-image-sharp absolute inset-0 size-full object-cover object-[center_20%]"
+          />
+          <div className="absolute inset-0 backdrop-blur-[3px] [mask-image:linear-gradient(to_bottom,transparent_42%,black_78%)]" />
+          <div className="absolute inset-0 backdrop-blur-[12px] [mask-image:linear-gradient(to_bottom,transparent_58%,black_92%)]" />
+          <div className="absolute inset-0 backdrop-blur-[24px] [mask-image:linear-gradient(to_bottom,transparent_72%,black_100%)]" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(to bottom, transparent 22%, color-mix(in srgb, ${theme.background} 50%, transparent) 58%, ${theme.background} 94%)`,
+            }}
+          />
+        </div>
       )}
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%] backdrop-blur-[2px] [mask-image:linear-gradient(to_bottom,transparent_8%,black_75%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[54%] backdrop-blur-md [mask-image:linear-gradient(to_bottom,transparent_4%,black_78%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] backdrop-blur-xl [mask-image:linear-gradient(to_bottom,transparent,black_75%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
         style={{
-          background: `linear-gradient(to bottom, transparent 36%, color-mix(in srgb, ${theme.background} 16%, transparent) 62%, ${theme.background} 100%)`,
+          textShadow: `0 2px 12px color-mix(in srgb, ${theme.background} 80%, transparent)`,
         }}
-      />
-      <div
-        className={`relative w-full px-5 pt-24 text-center [overflow-wrap:anywhere] ${compact ? "pb-5" : "pb-8"}`}
-        style={{
-          background: `linear-gradient(to bottom, transparent, ${theme.background} 85px)`,
-        }}
+        className="profile-hero-copy relative mx-auto w-full max-w-xl text-center [overflow-wrap:anywhere]"
       >
-        <div className="mx-auto max-w-md">
-          {compact ? (
-            <p className="text-xl font-semibold tracking-tight">
-              {profile.displayName || "Your name"}
-            </p>
-          ) : (
-            <h1 className="text-3xl font-semibold tracking-tight">{profile.displayName}</h1>
-          )}
-          {profile.bio && (
-            <p className={`mt-2 whitespace-pre-wrap opacity-80 ${compact ? "text-xs" : "text-sm"}`}>
+        <MotionProfileItem delay={0.3}>
+          <Heading className="profile-hero-name font-bold leading-[1.12] tracking-[-.04em]">
+            {profile.displayName || (compact || preview ? "Your name" : "")}
+          </Heading>
+        </MotionProfileItem>
+        {profile.bio && (
+          <MotionProfileItem delay={0.42}>
+            <p className="profile-hero-bio mx-auto mt-4 max-w-md whitespace-pre-wrap font-medium leading-[1.7]">
               {profile.bio}
             </p>
-          )}
-        </div>
+          </MotionProfileItem>
+        )}
       </div>
     </header>
   );

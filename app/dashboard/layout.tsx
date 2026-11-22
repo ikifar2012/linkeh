@@ -11,17 +11,15 @@ export default async function DashboardLayout({
   if (!session) redirect("/login?next=/dashboard");
   return (
     <div className="min-h-screen bg-canvas text-ink md:flex">
-      <aside className="border-b border-line bg-surface/80 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between px-4 py-4 sm:px-5 md:block md:px-6 md:pb-6 md:pt-7">
+      <aside className="border-b border-line bg-surface/80 md:sticky md:top-0 md:flex md:h-dvh md:w-56 lg:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4 sm:px-6 md:block md:px-5 md:py-6">
           <Link
             href="/dashboard"
             className="inline-flex items-baseline rounded-sm text-xl font-semibold tracking-[-.06em] focus-visible:outline-offset-4"
           >
             linkeh<span className="text-accent">.</span>
           </Link>
-          <span className="rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted md:mt-4 md:inline-flex">
-            Creator studio
-          </span>
+          <span className="text-xs font-medium text-muted md:mt-2 md:block">Creator studio</span>
         </div>
         <DashboardNav />
       </aside>

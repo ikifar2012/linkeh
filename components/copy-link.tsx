@@ -17,7 +17,7 @@ export function CopyLink({ url, compact = false }: { url: string; compact?: bool
   }
 
   return (
-    <div className={compact ? "mt-3" : ""}>
+    <div className="min-w-0">
       <Button
         type="button"
         variant={compact ? "secondary" : "primary"}

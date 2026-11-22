@@ -1,10 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { validateUsername } from "@/lib/username";
 import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, profiles } from "@/db/schema";
+import { customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
@@ -125,4 +127,38 @@ export async function removeCustomDomain(domainId: string) {
     .returning({ id: customDomains.id });
   if (!removed.length) return { ok: false as const, error: "Domain not found." };
   return { ok: true as const };
+}
+
+export async function saveLinkehAddress(input: string, revision: number) {
+  const profile = await ownedProfile();
+  if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  const candidate = validateUsername(input);
+  if (!candidate.ok) return { ok: false as const, error: candidate.error };
+  if (!Number.isSafeInteger(revision) || revision < 1)
+    return { ok: false as const, error: "Reload before changing your address." };
+  const [owner] = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.username, candidate.username))
+    .limit(1);
+  if (owner && owner.id !== profile.id)
+    return { ok: false as const, error: "That username is already taken." };
+  const updated = await db
+    .update(profileDocuments)
+    .set({
+      draftUsername: candidate.username,
+      draftRevision: revision + 1,
+      updatedAt: Date.now(),
+    })
+    .where(
+      and(eq(profileDocuments.profileId, profile.id), eq(profileDocuments.draftRevision, revision)),
+    )
+    .returning({ id: profileDocuments.profileId });
+  if (!updated.length)
+    return {
+      ok: false as const,
+      error: "Your draft changed in another session. Reload before saving.",
+    };
+  revalidatePath("/dashboard");
+  return { ok: true as const, username: candidate.username, revision: revision + 1 };
 }

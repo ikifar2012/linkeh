@@ -60,6 +60,8 @@ export function HomeAddress() {
           pattern="[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
           placeholder="yourname"
           autoComplete="off"
+          data-lpignore="true"
+          data-form-type="other"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}

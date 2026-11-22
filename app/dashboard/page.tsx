@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
-import { ArrowUpRight, Eye, MousePointer2, Plus } from "lucide-react";
+import ArrowUpRight from "lucide-react/icons/arrow-up-right";
+import Eye from "lucide-react/icons/eye";
+import { MousePointer2, Plus } from "lucide-react";
 import { loadAnalytics } from "./analytics/actions";
 import { listCustomDomains } from "./domains/actions";
 import { loadProfile } from "./profile/actions";
@@ -65,13 +67,11 @@ export default async function DashboardPage() {
           };
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-7 sm:px-9 sm:py-10">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-5">
+    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-5">
         <div>
           <p className="text-sm text-muted">Creator studio</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-.055em] sm:text-4xl">
-            Your page, at a glance.
-          </h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Your page, at a glance.</h1>
         </div>
         <Link
           href="/dashboard/profile"
@@ -186,7 +186,7 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-label="Recent activity" className="mt-5 grid gap-4 sm:grid-cols-2">
-        <article className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <article className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
           <div>
             <p className="text-sm text-muted">
               Page views <span className="text-muted/70">/ last 30 days</span>
@@ -199,7 +199,7 @@ export default async function DashboardPage() {
             <Eye size={19} aria-hidden="true" />
           </span>
         </article>
-        <article className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <article className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
           <div>
             <p className="text-sm text-muted">
               Link clicks <span className="text-muted/70">/ last 30 days</span>
@@ -214,7 +214,7 @@ export default async function DashboardPage() {
         </article>
       </section>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface px-5 py-4">
         <div>
           <p className="font-medium">Keep your page moving</p>
           <p className="mt-1 text-sm text-muted">
