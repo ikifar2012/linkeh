@@ -54,6 +54,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LinktreeImportDialog, type ImportedSelection } from "@/components/linktree-import-dialog";
 import { Button } from "@/components/ui/button";
 import { ProfileImagePicker } from "@/components/profile-image-picker";
+import { ProfileJsonHelp } from "@/components/profile-json-help";
+import { FaviconPicker } from "@/components/favicon-picker";
 import { ThemePicker } from "@/components/theme-picker";
 import { SortableBlock } from "./sortable-block";
 
@@ -302,14 +304,19 @@ export default function ProfileEditor({
       setBusy(null);
     }
   };
-  const uploadAsset = async (file?: File, blockId?: string): Promise<string | null> => {
+  const uploadAsset = async (
+    file?: File,
+    blockId?: string,
+    target: "avatar" | "favicon" = "avatar",
+  ): Promise<string | null> => {
     if (!file) return null;
     setBusy("upload");
     setNotice("Uploading image…");
     setPublishedUrl("");
     setNoticeIsError(false);
     try {
-      const optimized = await optimizeImageForUpload(file);
+      const optimized =
+        target === "favicon" && !blockId ? file : await optimizeImageForUpload(file);
       const form = new FormData();
       form.set("file", optimized);
       const response = await fetch("/api/assets", { method: "POST", body: form });
@@ -318,7 +325,7 @@ export default function ProfileEditor({
       if (!blockId)
         setDocument((current) => ({
           ...current,
-          profile: { ...current.profile, avatar: result.url! },
+          profile: { ...current.profile, [target]: result.url! },
         }));
       else
         setDocument((current) => ({
@@ -660,6 +667,30 @@ export default function ProfileEditor({
                   disabled={busy !== null}
                   onUpload={uploadAvatar}
                   onRemove={() => setRemoveAvatarOpen(true)}
+                  onPositionChange={(avatarPosition) =>
+                    setDocument((current) => ({
+                      ...current,
+                      profile: { ...current.profile, avatarPosition },
+                    }))
+                  }
+                  onZoomChange={(avatarZoom) =>
+                    setDocument((current) => ({
+                      ...current,
+                      profile: { ...current.profile, avatarZoom },
+                    }))
+                  }
+                />
+                <FaviconPicker
+                  favicon={document.profile.favicon ?? null}
+                  avatar={document.profile.avatar}
+                  disabled={busy !== null}
+                  onUpload={(file) => uploadAsset(file, undefined, "favicon")}
+                  onRemove={() =>
+                    setDocument((current) => ({
+                      ...current,
+                      profile: { ...current.profile, favicon: null },
+                    }))
+                  }
                 />
               </div>
             </TabsContent>
@@ -955,6 +986,7 @@ export default function ProfileEditor({
             />
           </label>
         </div>
+        <ProfileJsonHelp />
 
         <ConfirmDialog
           open={removeAvatarOpen}
@@ -1006,7 +1038,7 @@ export default function ProfileEditor({
               </Dialog.Close>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-              <div className="mx-auto max-w-[390px] overflow-hidden rounded-xl border border-line">
+              <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
                 <PublicProfile
                   preview
                   profile={{ username, document, publishedAt: null, analyticsEnabled: false }}

@@ -36,6 +36,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { normalizeWebAddress } from "@/lib/profile/url";
+import { useLinkTitle } from "@/lib/client/use-link-title";
 
 export function SortableBlock({
   block,
@@ -72,6 +73,14 @@ export function SortableBlock({
   >(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const [blockTab, setBlockTab] = useState("content");
+  const titleStatus = useLinkTitle(
+    block.type === "link" ? block.data.url : "",
+    block.type === "link" ? block.data.title : "",
+    (title) => {
+      if (block.type === "link" && !block.data.title.trim())
+        onChange({ ...block, data: { ...block.data, title } });
+    },
+  );
   const hasShape = ["link", "image", "socials"].includes(block.type);
   const hasAccent = block.type === "link" || block.type === "socials";
   const summary =
@@ -265,6 +274,13 @@ export function SortableBlock({
                     onChange={(e) => updateText("title", e.target.value)}
                   />
                 </label>
+                {titleStatus !== "idle" && (
+                  <p role="status" className="text-xs text-muted">
+                    {titleStatus === "checking"
+                      ? "Looking for the page title…"
+                      : "Couldn’t fetch the title. Enter one above."}
+                  </p>
+                )}
                 <label className="grid gap-1.5 text-xs text-muted">
                   Web address
                   <input

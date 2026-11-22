@@ -4,6 +4,7 @@ import { borderRadiusFor, fontFamilyFor, hasLightBackground } from "@/lib/profil
 import { LinkIcon } from "@/components/link-icon";
 import { ProfileHero } from "@/components/profile-hero";
 import { ProfileSocialLinks } from "@/components/profile-social-links";
+import { ProfileScrollBar, ProfileScrollFrost } from "@/components/profile-scroll";
 import {
   MotionProfileItem,
   MotionProfileLink,
@@ -54,7 +55,7 @@ export function PublicProfile({
             <img
               src={document.profile.avatar!}
               alt=""
-              className="absolute inset-0 size-full scale-110 object-cover blur-[56px] saturate-150"
+              className="absolute inset-0 size-full scale-110 object-cover blur-[56px] saturate-150 sm:opacity-25 sm:blur-[160px]"
             />
             <div
               className="absolute inset-0"
@@ -62,10 +63,12 @@ export function PublicProfile({
                 background: `linear-gradient(to bottom, color-mix(in srgb, ${document.theme.background} ${light ? 76 : 36}%, transparent), color-mix(in srgb, ${document.theme.background} ${light ? 88 : 54}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
               }}
             />
+            <ProfileScrollFrost />
           </div>
         )}
         <div className="profile-viewport">
           <div className="profile-body" data-image={Boolean(document.profile.avatar)}>
+            <ProfileScrollBar profile={document.profile} />
             <ProfileHero profile={document.profile} theme={document.theme} preview={preview} />
             <div className="profile-content relative mx-auto w-full max-w-xl">
               {document.blocks.some(

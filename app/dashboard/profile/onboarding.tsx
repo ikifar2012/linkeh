@@ -14,6 +14,7 @@ import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
 import { type ProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 import { normalizeWebAddress, webLinkSchema } from "@/lib/profile/url";
+import { useLinkTitle } from "@/lib/client/use-link-title";
 import { creatorAddress } from "@/lib/profile/address";
 import { publishProfile, saveProfile } from "./actions";
 
@@ -35,6 +36,7 @@ export default function Onboarding({
   const [revision, setRevision] = useState(initial.revision);
   const [linkTitle, setLinkTitle] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
+  const titleStatus = useLinkTitle(linkUrl, linkTitle, setLinkTitle);
   const [busy, setBusy] = useState<"continue" | "upload" | "draft" | "publish" | null>(null);
   const [error, setError] = useState("");
   const [publishedUrl, setPublishedUrl] = useState("");
@@ -423,6 +425,13 @@ export default function Onboarding({
                       onBlur={(event) => setLinkUrl(normalizeWebAddress(event.target.value))}
                     />
                   </label>
+                  {titleStatus !== "idle" && (
+                    <p role="status" className="text-xs text-muted">
+                      {titleStatus === "checking"
+                        ? "Looking for the page title…"
+                        : "Couldn’t fetch the title. Enter one above."}
+                    </p>
+                  )}
                 </div>
                 {error && (
                   <p role="alert" className="mt-5 text-sm text-danger">
@@ -480,7 +489,7 @@ export default function Onboarding({
               </Dialog.Close>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-              <div className="mx-auto max-w-[430px] overflow-hidden rounded-[1.8rem] border border-line">
+              <div className="mx-auto max-w-[430px] overflow-clip rounded-[1.8rem] border border-line">
                 {preview}
               </div>
             </div>

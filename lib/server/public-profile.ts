@@ -28,7 +28,7 @@ export function profileMetadata(
   host: string | null,
   baseDomain: string,
 ): Metadata {
-  const { displayName, bio, avatar } = profile.document.profile;
+  const { displayName, bio, avatar, favicon } = profile.document.profile;
   const description = bio || `Find ${displayName} online.`;
   const localPort = baseDomain === "localhost" ? (/:(\d+)$/.exec(host ?? "")?.[1] ?? "") : "";
   // Callers resolve the host against a verified domain before rendering a profile.
@@ -46,11 +46,14 @@ export function profileMetadata(
   const image = avatar
     ? profileMediaUrl(avatar, host, baseDomain, marketingUrl(host, baseDomain))
     : undefined;
+  const icon = favicon
+    ? profileMediaUrl(favicon, host, baseDomain, marketingUrl(host, baseDomain))
+    : image;
   return {
     title: `${displayName} · Linkeh`,
     description,
     alternates: { canonical },
-    icons: image ? { icon: [{ url: image }] } : undefined,
+    icons: icon ? { icon: [{ url: icon }] } : undefined,
     openGraph: {
       title: displayName,
       description,

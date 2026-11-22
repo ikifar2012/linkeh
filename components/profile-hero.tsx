@@ -1,5 +1,6 @@
 import type { ProfileDocument } from "@/lib/profile/schema";
 import { MotionProfileItem } from "@/components/motion-profile-link";
+import { ProfileScrollFrost } from "@/components/profile-scroll";
 
 /** Shared by the public page and editor previews. */
 export function ProfileHero({
@@ -14,6 +15,7 @@ export function ProfileHero({
   preview?: boolean;
 }) {
   const Heading = compact || preview ? "p" : "h1";
+  const imagePosition = `${profile.avatarPosition?.x ?? 50}% ${profile.avatarPosition?.y ?? 20}%`;
   return (
     <header
       data-image={Boolean(profile.avatar)}
@@ -23,28 +25,32 @@ export function ProfileHero({
       {profile.avatar && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,black_35%,rgba(0,0,0,0.8)_55%,transparent_100%)]"
+          className="profile-hero-art pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,rgba(0,0,0,0.8)_78%,transparent_100%)]"
         >
-          <img
-            src={profile.avatar}
-            alt=""
-            className="profile-hero-image-soft absolute inset-0 size-full object-cover object-[center_20%]"
-          />
-          <img
-            src={profile.avatar}
-            alt=""
-            fetchPriority={compact ? undefined : "high"}
-            className="profile-hero-image-sharp absolute inset-0 size-full object-cover object-[center_20%]"
-          />
-          <div className="absolute inset-0 backdrop-blur-[3px] [mask-image:linear-gradient(to_bottom,transparent_42%,black_78%)]" />
-          <div className="absolute inset-0 backdrop-blur-[12px] [mask-image:linear-gradient(to_bottom,transparent_58%,black_92%)]" />
-          <div className="absolute inset-0 backdrop-blur-[24px] [mask-image:linear-gradient(to_bottom,transparent_72%,black_100%)]" />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `linear-gradient(to bottom, transparent 22%, color-mix(in srgb, ${theme.background} 50%, transparent) 58%, ${theme.background} 94%)`,
-            }}
-          />
+          <div className="profile-hero-image-frame absolute inset-0">
+            <img
+              src={profile.avatar}
+              alt=""
+              fetchPriority={compact ? undefined : "high"}
+              className="absolute inset-0 size-full object-cover object-[center_20%]"
+              style={{
+                objectPosition: imagePosition,
+                scale: profile.avatarZoom ?? 1,
+                transformOrigin: imagePosition,
+              }}
+            />
+            <div className="profile-hero-edge-blur profile-hero-edge-blur-soft absolute inset-0" />
+            <div className="profile-hero-edge-blur profile-hero-edge-blur-strong absolute inset-0" />
+            <div className="absolute inset-0 backdrop-blur-[3px] [mask-image:linear-gradient(to_bottom,transparent_62%,black_88%)]" />
+            <div className="absolute inset-0 backdrop-blur-[12px] [mask-image:linear-gradient(to_bottom,transparent_76%,black_100%)]" />
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(to bottom, transparent 55%, color-mix(in srgb, ${theme.background} 50%, transparent) 80%, ${theme.background} 100%)`,
+              }}
+            />
+            {!compact && <ProfileScrollFrost />}
+          </div>
         </div>
       )}
       <div

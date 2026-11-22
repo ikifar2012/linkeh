@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Globe } from "lucide-react";
 import { SocialIcon } from "@/components/social-icon";
 import { linkHostname, publicFaviconHost, socialPlatformForLink } from "@/lib/profile/link-icons";
@@ -17,6 +17,14 @@ export function LinkIcon({
   const hostname = linkHostname(url);
   const host = publicFaviconHost(hostname ?? "");
   const platform = socialPlatformForLink(url);
+  const attachImage = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (!image || !host || !image.complete) return;
+      if (image.naturalWidth > 0) setLoadedHost(host);
+      else setFailedHost(host);
+    },
+    [host],
+  );
   return (
     <span aria-hidden="true" className={`relative ${className}`}>
       {platform ? (
@@ -35,6 +43,7 @@ export function LinkIcon({
           </span>
           {host && failedHost !== host && (
             <img
+              ref={attachImage}
               src={`/api/link-icon?host=${encodeURIComponent(host)}`}
               alt=""
               width={20}

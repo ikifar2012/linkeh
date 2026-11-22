@@ -15,12 +15,16 @@ export function ProfileImagePicker({
   disabled,
   onUpload,
   onRemove,
+  onPositionChange,
+  onZoomChange,
 }: {
   profile: ProfileDocument["profile"];
   theme: ProfileDocument["theme"];
   disabled: boolean;
   onUpload: (file: File) => Promise<string | null>;
   onRemove: () => void;
+  onPositionChange: (position: { x: number; y: number }) => void;
+  onZoomChange: (zoom: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -118,6 +122,47 @@ export function ProfileImagePicker({
             </Dialog.Trigger>
           </div>
         </div>
+        {profile.avatar && (
+          <div className="mt-4 grid gap-3">
+            <p className="text-sm font-medium">Adjust image crop</p>
+            <p className="text-xs leading-5 text-muted">
+              Move the image within the hero. The page preview updates as you adjust it.
+            </p>
+            {(["x", "y"] as const).map((axis) => (
+              <label key={axis} className="grid gap-1 text-xs text-muted">
+                {axis === "x" ? "Horizontal position" : "Vertical position"}
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={profile.avatarPosition?.[axis] ?? (axis === "x" ? 50 : 20)}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onPositionChange({
+                      x: profile.avatarPosition?.x ?? 50,
+                      y: profile.avatarPosition?.y ?? 20,
+                      [axis]: Number(event.target.value),
+                    })
+                  }
+                  className="w-full accent-accent"
+                />
+              </label>
+            ))}
+            <label className="grid gap-1 text-xs text-muted">
+              Zoom
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={profile.avatarZoom ?? 1}
+                disabled={disabled}
+                onChange={(event) => onZoomChange(Number(event.target.value))}
+                className="w-full accent-accent"
+              />
+            </label>
+          </div>
+        )}
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/75" />
           <Dialog.Popup

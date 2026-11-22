@@ -4,6 +4,85 @@ Linkeh is a creator-first profile platform built with Vinext, React, TypeScript,
 
 There is no plan-based block count limit. Each profile document is limited to 900,000 UTF-8 bytes to keep the draft and published snapshots within D1's row size limit.
 
+In the profile editor, creators can adjust the position and zoom of their hero image and upload a separately cropped browser icon. Without a custom icon, the profile image remains the favicon. Changes appear publicly after publishing.
+
+## Profile JSON format
+
+The editor can export and import version 1 profile documents. Near **Import backup**, open **Create a profile with Claude Code or Codex** to copy a prompt with the schema and example for a coding agent. This example includes every supported block type:
+
+```json
+{
+  "schemaVersion": 1,
+  "profile": {
+    "displayName": "Alex Chen",
+    "bio": "Designer and photographer",
+    "avatar": "https://example.com/avatar.jpg",
+    "avatarPosition": { "x": 50, "y": 20 },
+    "avatarZoom": 1,
+    "favicon": "https://example.com/favicon.png"
+  },
+  "theme": {
+    "background": "#FFFFFF",
+    "foreground": "#111111",
+    "accent": "#2563EB",
+    "font": "system",
+    "buttonStyle": "rounded"
+  },
+  "blocks": [
+    {
+      "id": "socials_1",
+      "type": "socials",
+      "enabled": true,
+      "style": {},
+      "data": {
+        "items": [
+          { "platform": "instagram", "url": "https://instagram.com/example", "label": "Photos" }
+        ]
+      }
+    },
+    {
+      "id": "heading_1",
+      "type": "heading",
+      "enabled": true,
+      "style": {},
+      "data": { "text": "My work", "level": 2 }
+    },
+    {
+      "id": "link_1",
+      "type": "link",
+      "enabled": true,
+      "style": { "radius": "large", "alignment": "center" },
+      "data": {
+        "title": "Portfolio",
+        "url": "https://example.com",
+        "description": "Selected projects"
+      }
+    },
+    {
+      "id": "text_1",
+      "type": "text",
+      "enabled": true,
+      "style": {},
+      "data": { "text": "Thanks for visiting." }
+    },
+    {
+      "id": "image_1",
+      "type": "image",
+      "enabled": true,
+      "style": {},
+      "data": {
+        "src": "https://example.com/photo.jpg",
+        "alt": "A mountain landscape",
+        "caption": "Recent work",
+        "href": "https://example.com/photos"
+      }
+    }
+  ]
+}
+```
+
+Block IDs must be unique. External image addresses must use HTTPS; uploaded Linkeh media paths are also supported. Links use HTTP or HTTPS and are upgraded to HTTPS. The optional `avatarPosition` coordinates range from 0 to 100, and `avatarZoom` ranges from 1 to 3. Omit `favicon` or set it to `null` to use the avatar. The authoritative validation rules are in [`lib/profile/schema.ts`](lib/profile/schema.ts).
+
 ## Requirements
 
 - Bun 1.4 or newer

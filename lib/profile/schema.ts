@@ -137,6 +137,12 @@ export const profileDocumentV1Schema = z
         displayName: z.string().trim().min(1).max(80),
         bio: z.string().max(500).default(""),
         avatar: safeImageRef.nullable().default(null),
+        avatarPosition: z
+          .object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) })
+          .strict()
+          .optional(),
+        avatarZoom: z.number().min(1).max(3).optional(),
+        favicon: safeImageRef.nullable().optional(),
       })
       .strict(),
     theme: z

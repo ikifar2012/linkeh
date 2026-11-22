@@ -372,6 +372,56 @@ body {
 .profile-body {
   padding-top: 20px;
 }
+.profile-scroll-anchor {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 0;
+  pointer-events: none;
+}
+.profile-scroll-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  border-bottom: 1px solid color-mix(in srgb, var(--profile-fg) 12%, transparent);
+  background: color-mix(in srgb, var(--profile-bg) 65%, transparent);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+}
+.profile-scroll-identity {
+  display: flex;
+  min-height: 64px;
+  max-width: 576px;
+  align-items: center;
+  gap: 12px;
+  margin: auto;
+  padding: 8px 20px;
+}
+.profile-scroll-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.profile-scroll-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-scroll-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-hero-frost {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--profile-bg) 20%, transparent);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
 .profile-body[data-image="true"] {
   padding-top: 0;
 }
@@ -383,16 +433,20 @@ body {
   padding: 0 20px 40px;
 }
 .profile-hero[data-image="true"] {
+  --profile-image-height: clamp(300px, 100cqw, 440px);
   min-height: 440px;
 }
-.profile-hero-image-soft {
+.profile-hero-art {
+  height: var(--profile-image-height);
+}
+.profile-hero-edge-blur {
   display: none;
 }
 .profile-hero-copy {
   padding: 64px 16px 32px;
 }
 .profile-hero[data-image="true"] .profile-hero-copy {
-  padding-top: 256px;
+  padding-top: calc(var(--profile-image-height) - 16px);
   padding-bottom: 36px;
 }
 .profile-hero-name {
@@ -402,10 +456,11 @@ body {
   font-size: 16px;
 }
 .profile-hero[data-compact="true"] {
+  --profile-image-height: 240px;
   min-height: 360px;
 }
 .profile-hero[data-compact="true"] .profile-hero-copy {
-  padding-top: 192px;
+  padding-top: 224px;
   padding-bottom: 28px;
 }
 .profile-hero[data-compact="true"] .profile-hero-name {
@@ -424,28 +479,33 @@ body {
   .profile-viewport .profile-hero {
     max-width: none;
   }
-  .profile-viewport .profile-hero-image-soft {
-    display: block;
-    filter: blur(28px);
-    transform: scale(1.06);
-    mask-image:
-      linear-gradient(to right, transparent, black 16%, black 84%, transparent),
-      linear-gradient(to bottom, transparent, black 20%);
-    mask-composite: intersect;
-  }
-  .profile-viewport .profile-hero-image-sharp {
+  .profile-viewport .profile-hero-image-frame {
     left: 50%;
-    width: min(100%, 672px);
+    width: min(100%, 560px);
     transform: translateX(-50%);
     mask-image:
-      linear-gradient(to right, transparent, black 22%, black 78%, transparent),
-      linear-gradient(to bottom, transparent, black 24%);
+      linear-gradient(to right, transparent, black 30%, black 70%, transparent),
+      linear-gradient(to bottom, transparent, black 30%);
     mask-composite: intersect;
+  }
+  .profile-viewport .profile-hero-edge-blur {
+    display: block;
+  }
+  .profile-viewport .profile-hero-edge-blur-soft {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    mask-image: radial-gradient(ellipse 75% 100% at 50% 40%, transparent 35%, black 100%);
+  }
+  .profile-viewport .profile-hero-edge-blur-strong {
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    mask-image: radial-gradient(ellipse 75% 100% at 50% 40%, transparent 65%, black 100%);
   }
   .profile-content {
     padding: 0 24px 56px;
   }
   .profile-hero[data-image="true"] {
+    --profile-image-height: 400px;
     min-height: 500px;
   }
   .profile-hero-copy {
@@ -453,7 +513,6 @@ body {
     padding-right: 24px;
   }
   .profile-hero[data-image="true"] .profile-hero-copy {
-    padding-top: 288px;
     padding-bottom: 40px;
   }
   .profile-hero-name {
@@ -473,9 +532,18 @@ body {
   transform: scale(0.99);
 }
 @media (prefers-reduced-transparency: reduce) {
+  .profile-viewport .profile-hero-edge-blur {
+    display: none;
+  }
   .profile-glass .profile-link,
-  .profile-social {
+  .profile-social,
+  .profile-scroll-bar {
     background-color: var(--profile-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .profile-hero-frost {
+    background: var(--profile-bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
