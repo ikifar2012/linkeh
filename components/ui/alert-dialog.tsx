@@ -84,7 +84,7 @@ export function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={`text-sm leading-6 text-muted ${className}`}
+      className={`text-sm leading-6 text-muted-foreground ${className}`}
       {...props}
     />
   );

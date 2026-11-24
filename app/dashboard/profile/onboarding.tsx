@@ -3,27 +3,41 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useUnsavedChangesWarning } from "../use-unsaved-changes-warning";
-import { Dialog } from "@base-ui/react/dialog";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { ArrowLeft, ArrowRight, Check, Eye, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { PublicProfile } from "@/components/public-profile";
 import { ThemePicker } from "@/components/theme-picker";
 import { CopyLink } from "@/components/copy-link";
+import { LinktreeImportDialog, type ImportedSelection } from "@/components/linktree-import-dialog";
+import { ProfileJsonHelp } from "@/components/profile-json-help";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
-import { type ProfileDocument } from "@/lib/profile/schema";
+import {
+  PROFILE_SIZE_ERROR,
+  profileExceedsWriteLimit,
+  type ProfileDocument,
+} from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 import { normalizeWebAddress, webLinkSchema } from "@/lib/profile/url";
 import { useLinkTitle } from "@/lib/client/use-link-title";
 import { creatorAddress } from "@/lib/profile/address";
-import { publishProfile, saveProfile } from "./actions";
+import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 
 export default function Onboarding({
   initial,
   suggestedUsername,
   baseDomain,
 }: {
-  initial: { document: ProfileDocument; revision: number };
+  initial: { profileId: string | null; document: ProfileDocument; revision: number };
   suggestedUsername: string;
   baseDomain: string;
 }) {
@@ -33,11 +47,14 @@ export default function Onboarding({
     ...initial.document,
     profile: { ...initial.document.profile, displayName: "" },
   }));
+  const [profileId, setProfileId] = useState(initial.profileId);
   const [revision, setRevision] = useState(initial.revision);
   const [linkTitle, setLinkTitle] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const titleStatus = useLinkTitle(linkUrl, linkTitle, setLinkTitle);
-  const [busy, setBusy] = useState<"continue" | "upload" | "draft" | "publish" | null>(null);
+  const [busy, setBusy] = useState<"continue" | "upload" | "draft" | "publish" | "import" | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [publishedUrl, setPublishedUrl] = useState("");
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
@@ -68,15 +85,60 @@ export default function Onboarding({
     }
     setBusy("continue");
     try {
-      const result = await saveProfile({ username, document, revision });
+      const result = await saveProfile({ profileId, username, document, revision });
       if (!result.ok) setError(result.error);
       else {
+        setProfileId(result.profileId);
         setRevision(result.revision);
         setSavedSnapshot(JSON.stringify({ username, document, linkTitle: "", linkUrl: "" }));
         setStep(2);
       }
     } catch {
       setError("Couldn’t save your page. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function importLinktree(selection: ImportedSelection): string | null {
+    if (!selection.blocks.length && !selection.profile)
+      return "Select at least one item to import.";
+    const next = {
+      ...document,
+      profile: { ...document.profile, ...selection.profile },
+      blocks: [...document.blocks, ...selection.blocks],
+    };
+    if (profileExceedsWriteLimit(next)) return PROFILE_SIZE_ERROR;
+    setDocument(next);
+    setError("");
+    return null;
+  }
+
+  async function importJson(file?: File) {
+    if (!file) return;
+    setBusy("import");
+    setError("");
+    try {
+      if (file.size > 8 * 1024 * 1024) throw new Error("Choose a JSON file smaller than 8 MB.");
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch {
+        throw new Error("This file isn’t valid JSON. Choose a Linkeh profile file.");
+      }
+      const checked = await validateImportedProfile(parsed);
+      if (!checked.ok) throw new Error(checked.error);
+      if (
+        window.confirm(
+          "Replace the page you’re creating with this file? Your current unsaved page content will be replaced.",
+        )
+      ) {
+        setDocument(checked.document);
+        setLinkTitle("");
+        setLinkUrl("");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn’t import your file.");
     } finally {
       setBusy(null);
     }
@@ -131,12 +193,13 @@ export default function Onboarding({
               data: { title: linkTitle.trim(), url: normalizedUrl },
               style: {},
             },
+            ...document.blocks,
           ]
-        : [],
+        : document.blocks,
     };
     setBusy(publish ? "publish" : "draft");
     try {
-      const saved = await saveProfile({ username, document: nextDocument, revision });
+      const saved = await saveProfile({ profileId, username, document: nextDocument, revision });
       if (!saved.ok) throw new Error(saved.error);
       setRevision(saved.revision);
       setDocument(nextDocument);
@@ -145,7 +208,7 @@ export default function Onboarding({
         window.location.assign("/dashboard/profile");
         return;
       }
-      const result = await publishProfile(saved.revision);
+      const result = await publishProfile(saved.profileId, saved.revision);
       if (!result.ok) throw new Error(result.error);
       leavingAfterSave.current = true;
       setPublishedUrl(creatorAddress(username, baseDomain, window.location.origin));
@@ -162,11 +225,11 @@ export default function Onboarding({
         <div className="onboarding-success-icon grid size-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <Check size={28} aria-hidden="true" />
         </div>
-        <p className="mt-8 text-sm text-muted">Your page is live</p>
+        <p className="mt-8 text-sm text-muted-foreground">Your page is live</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-6xl">
           Look what you made.
         </h1>
-        <p className="mt-4 max-w-md text-base leading-7 text-muted">
+        <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
           Your little corner of the internet is ready to share.
         </p>
         <a
@@ -186,9 +249,21 @@ export default function Onboarding({
             Continue editing
           </Link>
         </div>
-        <div className="mt-10 max-w-md rounded-xl border border-line bg-surface px-5 py-4 text-left">
+        <div className="mt-8 w-full max-w-md rounded-xl border border-line bg-surface px-5 py-4 text-left">
+          <p className="text-sm font-medium">Have your own domain?</p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            You can connect it whenever you’re ready from Domains in your dashboard.
+          </p>
+          <Link
+            href="/dashboard/domains"
+            className="mt-3 inline-block text-sm font-medium underline underline-offset-4"
+          >
+            Explore domains →
+          </Link>
+        </div>
+        <div className="mt-4 max-w-md rounded-xl border border-line bg-surface px-5 py-4 text-left">
           <p className="text-sm font-medium">Keep your page yours</p>
-          <p className="mt-1 text-sm leading-6 text-muted">
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
             Add a backup passkey so you have another way to sign in. Linkeh doesn’t offer account
             recovery yet.
           </p>
@@ -231,23 +306,27 @@ export default function Onboarding({
                     data: { title: linkTitle, url: linkUrl },
                     style: {},
                   },
+                  ...document.blocks,
                 ]
-              : [],
+              : document.blocks,
         },
       }}
     />
   );
 
   return (
-    <Dialog.Root>
+    <Dialog>
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="sticky top-0 z-20 -mx-4 mb-6 flex items-center justify-between gap-4 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
-          <span className="text-sm text-muted">Make your page</span>
+        <div className="onboarding-header sticky top-0 z-20 -mx-4 mb-6 flex items-center justify-between gap-4 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+          <span className="text-sm text-muted-foreground">Make your page</span>
           <div className="flex items-center gap-4">
-            <Dialog.Trigger className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface-raised lg:hidden">
+            <DialogTrigger
+              render={<Button variant="secondary" />}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface-raised lg:hidden"
+            >
               <Eye size={16} aria-hidden="true" /> Preview
-            </Dialog.Trigger>
-            <span className="text-sm tabular-nums text-muted">{step} / 2</span>
+            </DialogTrigger>
+            <span className="text-sm tabular-nums text-muted-foreground">{step} / 2</span>
           </div>
         </div>
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-10">
@@ -264,13 +343,43 @@ export default function Onboarding({
             {step === 1 ? (
               <form onSubmit={(event) => void continueToLink(event)} aria-busy={busy !== null}>
                 <fieldset disabled={busy !== null} className="min-w-0 border-0 p-0">
-                  <p className="text-sm text-muted">First, the essentials</p>
+                  <p className="text-sm text-muted-foreground">First, the essentials</p>
                   <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
                     Let’s make it yours.
                   </h1>
-                  <p className="mt-4 max-w-md text-base leading-7 text-muted">
+                  <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
                     Start with the basics. You can change everything later.
                   </p>
+                  <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+                    <h2 className="text-sm font-medium">Already have a page to bring over?</h2>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Start from a Linktree, or create a page file with an AI agent. You can also
+                      start from scratch below.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <LinktreeImportDialog
+                        existing={document.blocks}
+                        disabled={busy !== null}
+                        onImport={importLinktree}
+                      />
+                      <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised">
+                        {busy === "import" ? "Checking file…" : "Import page file"}
+                        <input
+                          type="file"
+                          accept="application/json,.json"
+                          className="sr-only"
+                          disabled={busy !== null}
+                          onChange={(event) => {
+                            const input = event.currentTarget;
+                            void importJson(input.files?.[0]).finally(() => {
+                              input.value = "";
+                            });
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <ProfileJsonHelp importLabel="Import page file" />
+                  </div>
                   <div className="mt-9 space-y-4">
                     <label className="grid gap-2 text-sm font-medium" suppressHydrationWarning>
                       Your name
@@ -290,10 +399,13 @@ export default function Onboarding({
                     </label>
                     <div className="grid gap-2 text-sm font-medium">
                       <label htmlFor="onboarding-username">Your Linkeh address</label>
+                      <p className="text-xs font-normal leading-5 text-muted-foreground">
+                        You can connect a domain you own later from your dashboard.
+                      </p>
                       <div className="onboarding-address flex items-center rounded-xl border border-line bg-surface pr-4 focus-within:border-ink">
-                        <input
+                        <Input
                           id="onboarding-username"
-                          className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base outline-none"
+                          className="min-w-0 flex-1 !border-0 !bg-transparent px-4 py-3 text-base outline-none focus:!shadow-none"
                           required
                           minLength={3}
                           maxLength={30}
@@ -306,12 +418,13 @@ export default function Onboarding({
                           }
                           placeholder="yourname"
                         />
-                        <span className="text-sm text-muted">.linkeh.ca</span>
+                        <span className="text-sm text-muted-foreground">.linkeh.ca</span>
                       </div>
                     </div>
                     <label className="grid gap-2 text-sm font-medium">
-                      A little about you <span className="font-normal text-muted">Optional</span>
-                      <textarea
+                      A little about you{" "}
+                      <span className="font-normal text-muted-foreground">Optional</span>
+                      <Textarea
                         className="editor-input resize-y"
                         rows={3}
                         maxLength={500}
@@ -347,7 +460,8 @@ export default function Onboarding({
                         />
                       </label>
                       {document.profile.avatar && (
-                        <button
+                        <Button
+                          variant="ghost"
                           type="button"
                           onClick={() =>
                             setDocument((current) => ({
@@ -355,12 +469,12 @@ export default function Onboarding({
                               profile: { ...current.profile, avatar: null },
                             }))
                           }
-                          className="text-sm text-muted hover:text-ink"
+                          className="text-sm text-muted-foreground hover:text-ink"
                         >
                           Remove photo
-                        </button>
+                        </Button>
                       )}
-                      <span className="text-xs text-muted">Optional</span>
+                      <span className="text-xs text-muted-foreground">Optional</span>
                     </div>
                     <div className="space-y-2">
                       <p className="text-sm font-medium">Choose a look</p>
@@ -387,21 +501,22 @@ export default function Onboarding({
                 aria-busy={busy !== null}
                 className="min-w-0 border-0 p-0"
               >
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
                   onClick={() => {
                     setStep(1);
                     setError("");
                   }}
-                  className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink"
+                  className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-ink"
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                   Back
-                </button>
+                </Button>
                 <h1 className="mt-7 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
                   Where should people go?
                 </h1>
-                <p className="mt-4 max-w-md text-base leading-7 text-muted">
+                <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
                   Add your first link, or skip this for now. You can add as many as you like later.
                 </p>
                 <div className="mt-9 space-y-4">
@@ -426,7 +541,7 @@ export default function Onboarding({
                     />
                   </label>
                   {titleStatus !== "idle" && (
-                    <p role="status" className="text-xs text-muted">
+                    <p role="status" className="text-xs text-muted-foreground">
                       {titleStatus === "checking"
                         ? "Looking for the page title…"
                         : "Couldn’t fetch the title. Enter one above."}
@@ -452,7 +567,7 @@ export default function Onboarding({
                     {busy === "draft" ? "Saving…" : "Save as draft"}
                   </Button>
                 </div>
-                <p className="mt-4 text-xs leading-5 text-muted">
+                <p className="mt-4 text-xs leading-5 text-muted-foreground">
                   Your page stays private until you publish it.
                 </p>
               </fieldset>
@@ -462,7 +577,7 @@ export default function Onboarding({
             aria-label="Live page preview"
             className="mx-auto hidden w-full max-w-[350px] lg:sticky lg:top-8 lg:block"
           >
-            <div className="mb-3 flex items-center justify-between px-2 text-xs text-muted">
+            <div className="mb-3 flex items-center justify-between px-2 text-xs text-muted-foreground">
               <span>Your page, coming to life</span>
               <span>Preview</span>
             </div>
@@ -471,31 +586,29 @@ export default function Onboarding({
             </div>
           </aside>
         </div>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
-          <Dialog.Popup className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-canvas text-ink outline-none">
-            <div className="flex shrink-0 items-center justify-between border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <div>
-                <Dialog.Title className="text-sm font-medium">Your page preview</Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-xs text-muted">
-                  Your changes appear here as you create. Links are inactive in this preview.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close
-                aria-label="Close preview"
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink active:bg-surface-raised"
-              >
-                <X size={18} aria-hidden="true" />
-              </Dialog.Close>
+        <DialogContent variant="fullscreen" className="!bg-canvas">
+          <div className="flex shrink-0 items-center justify-between border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div>
+              <DialogTitle className="text-sm font-medium">Your page preview</DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+                Your changes appear here as you create. Links are inactive in this preview.
+              </DialogDescription>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-              <div className="mx-auto max-w-[430px] overflow-clip rounded-[1.8rem] border border-line">
-                {preview}
-              </div>
+            <DialogClose
+              render={<Button variant="secondary" className="!p-0" />}
+              aria-label="Close preview"
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink active:bg-surface-raised"
+            >
+              <X size={18} aria-hidden="true" />
+            </DialogClose>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+            <div className="mx-auto max-w-[430px] overflow-clip rounded-[1.8rem] border border-line">
+              {preview}
             </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
+          </div>
+        </DialogContent>
       </main>
-    </Dialog.Root>
+    </Dialog>
   );
 }

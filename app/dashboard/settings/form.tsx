@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/client/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { removePasskey as removePasskeyAction } from "./actions";
 
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
@@ -13,6 +16,7 @@ export default function SettingsForm() {
   const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
   const [passkeyName, setPasskeyName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pendingRemoval, setPendingRemoval] = useState<PasskeyRecord | null>(null);
   useEffect(() => {
     void authClient.passkey
       .listUserPasskeys()
@@ -50,8 +54,6 @@ export default function SettingsForm() {
     }
   }
   async function removePasskey(id: string) {
-    if (!window.confirm("Remove this passkey? You won’t be able to use it to sign in again."))
-      return;
     setBusy("remove");
     setMessage("");
     setError("");
@@ -84,35 +86,36 @@ export default function SettingsForm() {
   }
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <p className="text-sm text-muted">Account settings</p>
+      <p className="text-sm text-muted-foreground">Account settings</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Your account.</h1>
       <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="font-medium">Sign out</h2>
-        <p className="mt-2 text-sm text-muted">End your current Linkeh session on this device.</p>
-        <button
+        <p className="mt-2 text-sm text-muted-foreground">End your current Linkeh session on this device.</p>
+        <Button
+          variant="secondary"
           onClick={() => void logout()}
           disabled={busy !== null}
-          className="mt-5 rounded-lg border border-line px-5 py-3 text-sm"
+          className="mt-5"
         >
           {busy === "signout" ? "Signing out…" : "Sign out"}
-        </button>
+        </Button>
       </section>
       <section
         id="passkeys"
         className="mt-4 scroll-mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6"
       >
         <h2 className="font-medium">Passkeys</h2>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm text-muted-foreground">
           Use Face ID, Touch ID, Windows Hello, a device PIN, or a security key. Add a second
           passkey so you have a backup; email recovery isn’t available.
         </p>
         {loading && (
-          <p role="status" className="mt-4 text-sm text-muted">
+          <p role="status" className="mt-4 text-sm text-muted-foreground">
             Loading your passkeys…
           </p>
         )}
         {!loading && !error && passkeys.length === 0 && (
-          <p className="mt-4 text-sm text-muted">No passkeys are available on this account yet.</p>
+          <p className="mt-4 text-sm text-muted-foreground">No passkeys are available on this account yet.</p>
         )}
         <ul className="mt-4 space-y-2">
           {passkeys.map((passkey) => (
@@ -121,20 +124,21 @@ export default function SettingsForm() {
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm"
             >
               <span className="min-w-0 flex-1 break-words">{passkey.name || "Passkey"}</span>
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 aria-label={`Remove ${passkey.name || "passkey"}`}
                 disabled={busy !== null || passkeys.length < 2}
-                onClick={() => void removePasskey(passkey.id)}
+                onClick={() => setPendingRemoval(passkey)}
                 className="min-h-11 shrink-0 px-2 text-danger disabled:opacity-50"
               >
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
         {!loading && passkeys.length === 1 && (
-          <p className="mt-3 text-sm leading-6 text-muted">
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
             You have one passkey. Add another on a different device or security key as a backup.
           </p>
         )}
@@ -144,10 +148,9 @@ export default function SettingsForm() {
             void addPasskey();
           }}
         >
-          <label className="mt-5 grid max-w-sm gap-2 text-sm text-muted">
+          <label className="mt-5 grid max-w-sm gap-2 text-sm text-muted-foreground">
             Name your new passkey (optional)
-            <input
-              className="editor-input"
+            <Input
               placeholder="For example, My iPhone"
               maxLength={80}
               value={passkeyName}
@@ -155,15 +158,25 @@ export default function SettingsForm() {
               onChange={(event) => setPasskeyName(event.target.value)}
             />
           </label>
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="mt-4 rounded-lg bg-accent px-5 py-3 text-sm font-medium text-accent-contrast disabled:opacity-50"
-          >
+          <Button type="submit" disabled={busy !== null} className="mt-4">
             {busy === "add" ? "Adding…" : "Add a passkey"}
-          </button>
+          </Button>
         </form>
       </section>
+      <ConfirmDialog
+        open={pendingRemoval !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoval(null);
+        }}
+        title="Remove passkey?"
+        description="You won’t be able to use this passkey to sign in again."
+        actionLabel="Remove passkey"
+        disabled={busy !== null}
+        onConfirm={() => {
+          if (pendingRemoval) void removePasskey(pendingRemoval.id);
+          setPendingRemoval(null);
+        }}
+      />
       {error && (
         <p role="alert" className="mt-4 text-sm text-danger">
           {error}

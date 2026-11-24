@@ -40,14 +40,14 @@ export function VisualChoices({
           key={option.value}
           value={option.value}
           aria-label={option.label}
-          className="relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-line bg-canvas px-2 py-3 text-center text-muted outline-offset-3 hover:bg-surface-raised data-checked:border-ink data-checked:bg-surface-raised data-checked:text-ink data-disabled:cursor-not-allowed data-disabled:opacity-50"
+          className="relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-line bg-canvas px-2 py-3 text-center text-muted-foreground outline-offset-3 hover:bg-surface-raised data-checked:border-ink data-checked:bg-surface-raised data-checked:text-ink data-disabled:cursor-not-allowed data-disabled:opacity-50"
         >
           <span aria-hidden="true" className="flex h-12 w-full items-center justify-center">
             {option.preview}
           </span>
           <span className="text-xs font-medium leading-4">{option.label}</span>
           {option.description && (
-            <span className="text-[11px] leading-4 text-muted">{option.description}</span>
+            <span className="text-[11px] leading-4 text-muted-foreground">{option.description}</span>
           )}
           <Radio.Indicator className="absolute top-2 right-2 grid size-4 place-items-center rounded-full bg-ink text-canvas">
             <Check size={11} strokeWidth={2.5} aria-hidden="true" />

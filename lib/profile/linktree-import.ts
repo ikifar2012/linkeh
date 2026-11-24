@@ -1,5 +1,7 @@
 import { profileBlockSchema, type ProfileBlock } from "./schema";
 import { webLinkSchema } from "./url";
+import { SOCIAL_PLATFORMS } from "./social-platforms";
+import { socialPlatformForLink } from "./link-icons";
 
 export type LinktreeImport = {
   sourceUrl: string;
@@ -98,18 +100,7 @@ export function parseLinktreePage(
     else skipped++;
   };
   const id = () => `block_${crypto.randomUUID().replaceAll("-", "")}`;
-  const supported = new Set([
-    "instagram",
-    "tiktok",
-    "youtube",
-    "twitter",
-    "x",
-    "facebook",
-    "linkedin",
-    "github",
-    "twitch",
-    "spotify",
-  ]);
+  const supported = new Set<string>(SOCIAL_PLATFORMS);
   const socialItems: Array<{ platform: string; url: string }> = [];
   for (const entry of Array.isArray(props.socialLinks)
     ? props.socialLinks
@@ -118,8 +109,13 @@ export function parseLinktreePage(
     const url = safeHttp(item.url);
     if (!url || item.isEnabled === false || seen.has(url)) continue;
     seen.add(url);
-    const platform = text(item.type, 40).toLowerCase();
-    socialItems.push({ platform: supported.has(platform) ? platform : "other", url });
+    const platform = text(item.type, 40)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    socialItems.push({
+      platform: supported.has(platform) ? platform : (socialPlatformForLink(url) ?? "other"),
+      url,
+    });
   }
   for (let index = 0; index < socialItems.length; index += 20)
     append({

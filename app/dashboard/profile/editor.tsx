@@ -16,7 +16,14 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { Dialog } from "@base-ui/react/dialog";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog";
 import {
   profileDocumentV1Schema,
   profileExceedsWriteLimit,
@@ -53,6 +60,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LinktreeImportDialog, type ImportedSelection } from "@/components/linktree-import-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { ProfileImagePicker } from "@/components/profile-image-picker";
 import { ProfileJsonHelp } from "@/components/profile-json-help";
 import { FaviconPicker } from "@/components/favicon-picker";
@@ -73,6 +82,12 @@ function newBlock(type: ProfileBlock["type"]): ProfileBlock {
   };
 }
 
+function withBlockGroup(block: ProfileBlock, groupId?: string): ProfileBlock {
+  if (block.type === "link") return { ...block, data: { ...block.data, groupId } };
+  if (block.type === "heading") return { ...block, data: { ...block.data, groupId } };
+  return block;
+}
+
 export default function ProfileEditor({
   initial,
   baseDomain,
@@ -81,6 +96,7 @@ export default function ProfileEditor({
   baseDomain: string;
   customDomain: string | null;
   initial: {
+    profileId: string | null;
     username: string;
     publishedUsername?: string | null;
     document: ProfileDocument;
@@ -120,6 +136,11 @@ export default function ProfileEditor({
   };
   const [showLibrary, setShowLibrary] = useState(initial.document.blocks.length === 0);
   const [document, setDocument] = useState<ProfileDocument>(initial.document);
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const activeGroup =
+    selectedGroup && document.linkGroups?.some((group) => group.id === selectedGroup)
+      ? selectedGroup
+      : "";
   const [revision, setRevision] = useState(initial.revision);
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
@@ -141,10 +162,20 @@ export default function ProfileEditor({
   const [reorderMessage, setReorderMessage] = useState("");
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(initial.hasUnpublishedChanges);
   const [busy, setBusy] = useState<"save" | "publish" | "upload" | "import" | null>(null);
+  const groupTabsRef = useRef<HTMLDivElement>(null);
   const pendingBlockFocus = useRef<{ id: string; field: string } | null>(null);
   const pendingUndoFocus = useRef(false);
   const undoButton = useRef<HTMLButtonElement>(null);
   const hasUnsavedChanges = JSON.stringify({ username, document }) !== savedSnapshot;
+  useEffect(() => {
+    const list = groupTabsRef.current;
+    const tab = list?.querySelector<HTMLElement>("[data-active]");
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    const bounds = list.getBoundingClientRect();
+    const selected = tab.getBoundingClientRect();
+    if (selected.left < bounds.left) list.scrollLeft += selected.left - bounds.left;
+    else if (selected.right > bounds.right) list.scrollLeft += selected.right - bounds.right;
+  }, [activeGroup, section, document.linkGroups?.length]);
   useEffect(() => {
     const pending = pendingBlockFocus.current;
     if (!pending) return;
@@ -167,10 +198,11 @@ export default function ProfileEditor({
   );
   const patchProfile = (field: "displayName" | "bio", value: string) =>
     setDocument((current) => ({ ...current, profile: { ...current.profile, [field]: value } }));
-  const addBlock = (type: ProfileBlock["type"]) => {
+  const addBlock = (type: ProfileBlock["type"], groupId?: string) => {
     selectSection("blocks");
     setShowLibrary(false);
-    const block = newBlock(type);
+    const created = newBlock(type);
+    const block = groupId ? withBlockGroup(created, groupId) : created;
     pendingBlockFocus.current = {
       id: block.id,
       field:
@@ -197,6 +229,7 @@ export default function ProfileEditor({
     if (selection.blocks[0])
       pendingBlockFocus.current = { id: selection.blocks[0].id, field: "toggle" };
     setDocument(next);
+    setSelectedGroup("");
     selectSection("blocks");
     setShowLibrary(false);
     setNoticeIsError(false);
@@ -226,13 +259,28 @@ export default function ProfileEditor({
                     : field;
         const message = `Check the ${label}: ${issue?.message ?? "This field is required."}`;
         selectSection("blocks");
+        if (block.type === "link" || block.type === "heading")
+          setSelectedGroup(block.data.groupId ?? "");
         setFieldError({ blockId: block.id, field, message });
-        const target = window.document.querySelector<HTMLElement>(
-          `[data-block-id="${window.CSS.escape(block.id)}"] [data-editor-field="${window.CSS.escape(field)}"]`,
+        requestAnimationFrame(() =>
+          window.document
+            .querySelector<HTMLElement>(
+              `[data-block-id="${window.CSS.escape(block.id)}"] [data-editor-field="${window.CSS.escape(field)}"]`,
+            )
+            ?.focus(),
         );
-        target?.focus();
       } else {
         setFieldError(null);
+        if (issue?.path[0] === "linkGroups" && typeof issue.path[1] === "number") {
+          selectSection("blocks");
+          const groupIndex = issue.path[1];
+          setSelectedGroup(document.linkGroups?.[groupIndex]?.id ?? "");
+          requestAnimationFrame(() =>
+            window.document
+              .querySelector<HTMLElement>(`[data-link-group-index="${groupIndex}"]`)
+              ?.focus(),
+          );
+        }
         const target = issue?.path[0] === "profile" ? issue.path[1] : undefined;
         if (typeof target === "string") {
           selectSection("details");
@@ -245,11 +293,13 @@ export default function ProfileEditor({
       }
       setNoticeIsError(true);
       setNotice(
-        issue?.path[0] === "blocks" && issue.path.length === 1
-          ? issue.message
-          : block && typeof index === "number"
-            ? `Check block ${index + 1} (${blockRegistry[block.type].label}).`
-            : "Check your profile details and complete all required fields.",
+        issue?.path[0] === "linkGroups"
+          ? "Give each link group a name."
+          : issue?.path[0] === "blocks" && issue.path.length === 1
+            ? issue.message
+            : block && typeof index === "number"
+              ? `Check block ${index + 1} (${blockRegistry[block.type].label}).`
+              : "Check your profile details and complete all required fields.",
       );
       return;
     }
@@ -267,7 +317,12 @@ export default function ProfileEditor({
     try {
       let savedRevision = revision;
       if (hasUnsavedChanges) {
-        const saved = await saveProfile({ username, document, revision });
+        const saved = await saveProfile({
+          profileId: initial.profileId,
+          username,
+          document,
+          revision,
+        });
         if (!saved.ok) throw new Error(saved.error);
         savedRevision = saved.revision;
         setRevision(saved.revision);
@@ -275,7 +330,7 @@ export default function ProfileEditor({
         setHasUnpublishedChanges(true);
       }
       if (publish) {
-        const published = await publishProfile(savedRevision);
+        const published = await publishProfile(initial.profileId!, savedRevision);
         if (!published.ok) throw new Error(published.error);
         setIsPublished(true);
         setHasUnpublishedChanges(false);
@@ -384,9 +439,13 @@ export default function ProfileEditor({
   };
   const renderBlockGroup = (group: "content" | "socials") => {
     const belongsToGroup = (block: ProfileBlock) =>
-      group === "socials" ? block.type === "socials" : block.type !== "socials";
+      group === "socials"
+        ? block.type === "socials"
+        : block.type !== "socials" &&
+          ((block.type !== "link" && block.type !== "heading") ||
+            (block.data.groupId ?? "") === activeGroup);
     const blocks = document.blocks.filter(belongsToGroup);
-    const title = group === "socials" ? "Social links" : "Links and content";
+    const title = group === "socials" ? "Social links" : "Group content";
     const reorderGroup = (ordered: ProfileBlock[]) => {
       let index = 0;
       setDocument((current) => ({
@@ -422,6 +481,7 @@ export default function ProfileEditor({
                   <SortableBlock
                     key={block.id}
                     block={block}
+                    linkGroups={document.linkGroups ?? []}
                     theme={document.theme}
                     busy={busy !== null}
                     position={index}
@@ -477,10 +537,10 @@ export default function ProfileEditor({
             </SortableContext>
           </DndContext>
         ) : (
-          <p className="mb-3 text-sm text-muted">
+          <p className="mb-3 text-sm text-muted-foreground">
             {group === "socials"
               ? "Add social profiles to display them separately from your links."
-              : "Add links, images, headings, or text to your page."}
+              : "No content in this group yet."}
           </p>
         )}
         {group === "socials" ? (
@@ -498,19 +558,19 @@ export default function ProfileEditor({
             variant="secondary"
             className="mt-3 w-full border-dashed"
             disabled={busy !== null}
-            onClick={() => addBlock("link")}
+            onClick={() => addBlock("link", activeGroup || undefined)}
           >
             <Plus size={16} aria-hidden="true" />
-            Add another link
+            Add link to this group
           </Button>
         )}
       </section>
     );
   };
   return (
-    <Dialog.Root>
+    <Dialog>
       <main className="mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-        <header className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <header className="profile-editor-header sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             {document.profile.avatar ? (
               <img
@@ -524,7 +584,7 @@ export default function ProfileEditor({
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs leading-5 text-muted">
+              <p className="text-xs leading-5 text-muted-foreground">
                 {isPublished ? "Published" : "Draft"}
                 {isPublished && hasUnpublishedChanges && " · Changes to publish"}
                 {hasUnsavedChanges && " · Unsaved changes"}
@@ -544,28 +604,32 @@ export default function ProfileEditor({
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-xs text-muted hover:text-ink sm:inline-flex"
+                className="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-ink sm:inline-flex"
               >
                 View live <ExternalLink size={14} aria-hidden="true" />
               </a>
             )}
-            <Dialog.Trigger className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium text-ink hover:bg-surface-raised sm:text-sm xl:hidden">
+            <DialogTrigger
+              render={<Button variant="ghost" />}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium text-ink hover:bg-surface-raised sm:text-sm xl:hidden"
+            >
               <Eye size={16} aria-hidden="true" /> Preview
-            </Dialog.Trigger>
-            <button
+            </DialogTrigger>
+            <Button
+              variant="secondary"
               disabled={busy !== null || !hasUnsavedChanges}
               onClick={() => void save(false)}
               className="min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 text-xs font-medium disabled:opacity-50 sm:px-5 sm:text-sm"
             >
               {busy === "save" ? "Saving…" : hasUnsavedChanges ? "Save draft" : "Saved"}
-            </button>
-            <button
+            </Button>
+            <Button
               disabled={busy !== null}
               onClick={() => void save(true)}
               className="min-h-11 shrink-0 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50 sm:px-5 sm:text-sm"
             >
               {busy === "publish" ? "Publishing…" : "Publish"}
-            </button>
+            </Button>
           </div>
         </header>
         {notice && (
@@ -586,14 +650,15 @@ export default function ProfileEditor({
                 </a>
               )}
             </p>
-            <button
+            <Button
+              variant="ghost"
               type="button"
               onClick={() => setNotice("")}
               aria-label="Dismiss message"
-              className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-lg text-ink hover:bg-surface-raised"
+              className="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-surface-raised"
             >
               <X size={16} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         )}
         <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px] xl:gap-6">
@@ -614,7 +679,7 @@ export default function ProfileEditor({
                   ["appearance", "Design", Palette],
                 ] as const
               ).map(([id, label, Icon]) => (
-                <TabsTrigger key={id} value={id}>
+                <TabsTrigger key={id} value={id} className="!gap-1.5 !px-2 sm:!gap-2 sm:!px-3">
                   <Icon size={16} aria-hidden="true" />
                   {label}
                 </TabsTrigger>
@@ -628,22 +693,21 @@ export default function ProfileEditor({
               className="scroll-mt-56 rounded-xl border border-line sm:scroll-mt-48 bg-surface p-5 sm:p-6"
             >
               <h2 className="text-lg font-semibold tracking-tight">Profile</h2>
-              <p className="mt-1 text-xs leading-5 text-muted">
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 Introduce yourself with a name, photo, and bio.
               </p>
               <div className="mt-4 grid gap-4">
-                <label className="grid content-start gap-2 text-xs font-medium text-muted">
+                <label className="grid content-start gap-2 text-xs font-medium text-muted-foreground">
                   Display name
-                  <input
+                  <Input
                     data-profile-field="displayName"
-                    className="editor-input"
                     value={document.profile.displayName}
                     onChange={(e) => patchProfile("displayName", e.target.value)}
                   />
                 </label>
                 <label className="grid gap-2 text-sm font-medium">
                   Bio
-                  <textarea
+                  <Textarea
                     data-profile-field="bio"
                     className="editor-input min-h-36 resize-y font-normal leading-6"
                     rows={5}
@@ -655,15 +719,15 @@ export default function ProfileEditor({
                   />
                   <span
                     id="profile-bio-help"
-                    className="flex flex-wrap justify-between gap-2 text-xs font-normal text-muted"
+                    className="flex flex-wrap justify-between gap-2 text-xs font-normal text-muted-foreground"
                   >
                     <span>Appears below your name. Preview updates as you type.</span>
                     <span className="tabular-nums">{document.profile.bio.length}/500</span>
                   </span>
                 </label>
                 <ProfileImagePicker
-                  profile={document.profile}
-                  theme={document.theme}
+                  document={document}
+                  username={username}
                   disabled={busy !== null}
                   onUpload={uploadAvatar}
                   onRemove={() => setRemoveAvatarOpen(true)}
@@ -705,16 +769,19 @@ export default function ProfileEditor({
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight">
                     Links & content{" "}
-                    <span className="ml-1 text-sm font-normal text-muted">
+                    <span className="ml-1 text-sm font-normal text-muted-foreground">
                       {document.blocks.length}
                     </span>
                   </h2>
-                  <p className="mt-1 text-sm leading-6 text-muted">
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
                     Build your page in the order visitors will see it.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button disabled={busy !== null} onClick={() => addBlock("link")}>
+                  <Button
+                    disabled={busy !== null}
+                    onClick={() => addBlock("link", activeGroup || undefined)}
+                  >
                     <Plus size={16} aria-hidden="true" />
                     Add link
                   </Button>
@@ -734,12 +801,120 @@ export default function ProfileEditor({
                   />
                 </div>
               </div>
+              <section
+                className="rounded-2xl border border-line bg-surface/40 p-4 sm:p-5"
+                aria-label="Link groups"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">Groups</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Choose a tab to edit its links and headings.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={(document.linkGroups?.length ?? 0) >= 12 || busy !== null}
+                    onClick={() => {
+                      const id = `group_${crypto.randomUUID().replaceAll("-", "")}`;
+                      setDocument((current) => ({
+                        ...current,
+                        linkGroups: [
+                          ...(current.linkGroups ?? []),
+                          { id, name: `Group ${(current.linkGroups?.length ?? 0) + 2}` },
+                        ],
+                      }));
+                      setSelectedGroup(id);
+                    }}
+                  >
+                    <Plus size={16} aria-hidden="true" /> Add group
+                  </Button>
+                </div>
+                <Tabs
+                  value={`group:${activeGroup}`}
+                  onValueChange={(value) => setSelectedGroup(String(value).slice(6))}
+                >
+                  <TabsList
+                    ref={groupTabsRef}
+                    aria-label="Groups to edit"
+                    className="mt-4 w-full overflow-x-auto overscroll-x-contain"
+                  >
+                    <TabsTrigger value="group:" className="min-w-fit">
+                      Main
+                    </TabsTrigger>
+                    {(document.linkGroups ?? []).map((group) => (
+                      <TabsTrigger key={group.id} value={`group:${group.id}`} className="min-w-fit">
+                        {group.name || "Untitled group"}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                  {[{ id: "", name: "Main" }, ...(document.linkGroups ?? [])].map(
+                    (group, index) => (
+                      <TabsContent key={group.id} value={`group:${group.id}`} className="pt-4">
+                        {group.id && (
+                          <div className="mb-4 flex gap-2">
+                            <label className="min-w-0 flex-1 text-xs text-muted-foreground">
+                              Group name
+                              <Input
+                                className="editor-input mt-1 w-full"
+                                data-link-group-index={index - 1}
+                                disabled={busy !== null}
+                                maxLength={40}
+                                value={group.name}
+                                onChange={(event) =>
+                                  setDocument((current) => ({
+                                    ...current,
+                                    linkGroups: current.linkGroups?.map((item) =>
+                                      item.id === group.id
+                                        ? { ...item, name: event.target.value }
+                                        : item,
+                                    ),
+                                  }))
+                                }
+                              />
+                            </label>
+                            <Button
+                              className="self-end"
+                              variant="secondary"
+                              disabled={busy !== null}
+                              onClick={() => {
+                                setSelectedGroup("");
+                                setDocument((current) => ({
+                                  ...current,
+                                  linkGroups: current.linkGroups?.filter(
+                                    (item) => item.id !== group.id,
+                                  ),
+                                  blocks: current.blocks.map((block) =>
+                                    (block.type === "link" || block.type === "heading") &&
+                                    block.data.groupId === group.id
+                                      ? withBlockGroup(block)
+                                      : block,
+                                  ),
+                                }));
+                              }}
+                            >
+                              Remove group
+                            </Button>
+                          </div>
+                        )}
+                        <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                          Text and images are shared across all groups. Removing a group moves its
+                          links and headings to Main.
+                        </p>
+                        {activeGroup === group.id && renderBlockGroup("content")}
+                      </TabsContent>
+                    ),
+                  )}
+                </Tabs>
+              </section>
               <div
                 id="content-library"
                 hidden={!showLibrary}
                 className="mb-6 rounded-xl border border-line bg-canvas p-3"
               >
-                <p className="mb-3 text-xs leading-5 text-muted">Choose what to add to your page</p>
+                <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                  Choose what to add to your page
+                </p>
                 <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                   {(
                     Object.entries(blockRegistry) as Array<
@@ -748,69 +923,97 @@ export default function ProfileEditor({
                   ).map(([type, meta]) => {
                     const Icon = blockIcons[type];
                     return (
-                      <button
+                      <Button
+                        variant="ghost"
                         key={type}
                         type="button"
                         disabled={busy !== null}
-                        onClick={() => addBlock(type)}
+                        onClick={() => addBlock(type, activeGroup || undefined)}
                         title={meta.description}
-                        className="group flex min-h-20 items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 text-left transition-colors hover:border-accent/50 hover:bg-surface-raised disabled:opacity-50"
+                        className="group min-h-20 w-full !justify-start items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 text-left hover:border-accent/50"
                       >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
                           <Icon size={18} aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-medium">{meta.label}</span>
-                          <span className="mt-1 block text-xs leading-5 text-muted">
+                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                             {meta.description}
                           </span>
                         </span>
-                        <Plus size={13} className="shrink-0 text-muted" aria-hidden="true" />
-                      </button>
+                        <Plus
+                          size={13}
+                          className="shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
                     );
                   })}
                 </div>
               </div>
               {renderBlockGroup("socials")}
-              {renderBlockGroup("content")}
               <p role="status" className="sr-only">
                 {reorderMessage}
               </p>
               {removedBlocks.length > 0 && (
                 <div
                   role="status"
-                  className="sticky bottom-24 z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted shadow-lg"
+                  className="sticky bottom-24 z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted-foreground shadow-lg"
                 >
                   <span>
                     {removedBlocks.length === 1
                       ? `${blockRegistry[removedBlocks[0].block.type].label} removed.`
                       : `${removedBlocks.length} blocks removed.`}
                   </span>
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     ref={undoButton}
-                    className="font-medium text-ink underline underline-offset-4"
+                    className="text-ink"
                     onClick={(event) => {
                       const removedBlock = removedBlocks.at(-1);
                       if (!removedBlock) return;
+                      if (
+                        removedBlock.block.type === "link" ||
+                        removedBlock.block.type === "heading"
+                      ) {
+                        const groupId = removedBlock.block.data.groupId;
+                        setSelectedGroup(
+                          groupId && document.linkGroups?.some((group) => group.id === groupId)
+                            ? groupId
+                            : "",
+                        );
+                      }
                       if (event.detail === 0 && removedBlocks.length === 1)
                         pendingBlockFocus.current = { id: removedBlock.block.id, field: "toggle" };
                       setDocument((current) => {
                         if (current.blocks.some((item) => item.id === removedBlock.block.id))
                           return current;
                         const blocks = [...current.blocks];
-                        blocks.splice(Math.max(0, removedBlock.index), 0, removedBlock.block);
+                        const restoredGroupId =
+                          removedBlock.block.type === "link" ||
+                          removedBlock.block.type === "heading"
+                            ? removedBlock.block.data.groupId
+                            : undefined;
+                        const restored =
+                          (removedBlock.block.type === "link" ||
+                            removedBlock.block.type === "heading") &&
+                          restoredGroupId &&
+                          !current.linkGroups?.some((group) => group.id === restoredGroupId)
+                            ? withBlockGroup(removedBlock.block)
+                            : removedBlock.block;
+                        blocks.splice(Math.max(0, removedBlock.index), 0, restored);
                         return { ...current, blocks };
                       });
                       setRemovedBlocks((current) => current.slice(0, -1));
                     }}
                   >
                     Undo{removedBlocks.length > 1 ? " last" : ""}
-                  </button>
+                  </Button>
                 </div>
               )}
               {document.blocks.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-line p-7 text-center text-sm text-muted">
+                <p className="rounded-2xl border border-dashed border-line p-7 text-center text-sm text-muted-foreground">
                   Add your first link, image, or social profile using “Add content”.
                 </p>
               )}
@@ -823,7 +1026,7 @@ export default function ProfileEditor({
               className="scroll-mt-56 rounded-xl border border-line sm:scroll-mt-48 bg-surface p-5 sm:p-6"
             >
               <h2 className="text-lg font-semibold tracking-tight">Appearance</h2>
-              <p className="mt-1 text-xs leading-5 text-muted">
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 Choose a starting look for your page.
               </p>
               <fieldset disabled={busy !== null} className="min-w-0 border-0 p-0">
@@ -839,25 +1042,26 @@ export default function ProfileEditor({
                 </div>
                 {previousTheme && (
                   <div
-                    className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3 text-sm text-muted"
+                    className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3 text-sm text-muted-foreground"
                     role="status"
                   >
                     <span>Look changed.</span>
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
-                      className="font-medium text-ink underline underline-offset-4"
+                      className="text-ink"
                       onClick={() => {
                         setDocument((current) => ({ ...current, theme: previousTheme }));
                         setPreviousTheme(null);
                       }}
                     >
                       Restore previous look
-                    </button>
+                    </Button>
                   </div>
                 )}
                 <div className="mt-6 border-t border-line pt-5">
                   <h3 className="text-sm font-medium">Customize your look</h3>
-                  <p className="mt-1 text-xs leading-5 text-muted">
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {initial.advancedCustomization
                       ? "Fine-tune colors, typography, and link shapes."
                       : "Save your page to unlock custom colors, typography, and link shapes."}
@@ -888,7 +1092,7 @@ export default function ProfileEditor({
                 <div className="mt-6 space-y-3">
                   <div>
                     <h3 className="text-sm font-medium">Link shape</h3>
-                    <p className="mt-1 text-xs text-muted">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Choose how the links on your page are framed.
                     </p>
                   </div>
@@ -911,7 +1115,7 @@ export default function ProfileEditor({
                 <div className="mt-6 space-y-3">
                   <div>
                     <h3 className="text-sm font-medium">Typography</h3>
-                    <p className="mt-1 text-xs text-muted">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Preview each type style before choosing.
                     </p>
                   </div>
@@ -939,11 +1143,14 @@ export default function ProfileEditor({
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
                   <h2 className="text-sm font-medium">Draft preview</h2>
-                  <p className="mt-0.5 text-xs text-muted">Your page, as you build it</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Your page, as you build it</p>
                 </div>
-                <Dialog.Trigger className="min-h-10 rounded-lg border border-line px-3 text-xs hover:bg-surface-raised">
+                <DialogTrigger
+                  render={<Button variant="secondary" />}
+                  className="min-h-11 rounded-lg border border-line px-3 text-xs hover:bg-surface-raised"
+                >
                   Expand
-                </Dialog.Trigger>
+                </DialogTrigger>
               </div>
               <div className="bg-surface-raised p-4 sm:p-5">
                 <div className="max-h-[calc(100dvh-16rem)] min-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 shadow-xl [scrollbar-gutter:stable]">
@@ -954,7 +1161,7 @@ export default function ProfileEditor({
                   />
                 </div>
               </div>
-              <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-xs leading-5 text-muted">
+              <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-xs leading-5 text-muted-foreground">
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${hasUnsavedChanges ? "bg-amber-400" : "bg-success"}`}
                 />
@@ -964,13 +1171,14 @@ export default function ProfileEditor({
           </aside>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5">
-          <button
+          <Button
+            variant="ghost"
             onClick={exportJson}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted hover:bg-surface-raised hover:text-ink"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink"
           >
             <Download size={15} /> Export
-          </button>
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted hover:bg-surface-raised hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+          </Button>
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
             <Upload size={15} /> Import backup
             <input
               type="file"
@@ -1020,35 +1228,33 @@ export default function ProfileEditor({
             setNotice("Profile JSON imported. Save your draft to keep the changes.");
           }}
         />
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
-          <Dialog.Popup className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-surface text-ink outline-none">
-            <div className="flex shrink-0 items-center justify-between border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <div>
-                <Dialog.Title className="text-sm font-medium">Draft preview</Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-xs text-muted">
-                  Your current edits, before publishing. Links are inactive in this preview.
-                </Dialog.Description>
-              </div>
-              <Dialog.Close
-                aria-label="Close preview"
-                className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-ink active:bg-surface-raised"
-              >
-                <X size={18} aria-hidden="true" />
-              </Dialog.Close>
+        <DialogContent variant="fullscreen">
+          <div className="flex shrink-0 items-center justify-between border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div>
+              <DialogTitle className="text-sm font-medium">Draft preview</DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+                Your current edits, before publishing. Links are inactive in this preview.
+              </DialogDescription>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-              <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
-                <PublicProfile
-                  preview
-                  profile={{ username, document, publishedAt: null, analyticsEnabled: false }}
-                  marketingHref="#"
-                />
-              </div>
+            <DialogClose
+              render={<Button variant="secondary" className="!p-0" />}
+              aria-label="Close preview"
+              className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-ink active:bg-surface-raised"
+            >
+              <X size={18} aria-hidden="true" />
+            </DialogClose>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+            <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
+              <PublicProfile
+                preview
+                profile={{ username, document, publishedAt: null, analyticsEnabled: false }}
+                marketingHref="#"
+              />
             </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
+          </div>
+        </DialogContent>
       </main>
-    </Dialog.Root>
+    </Dialog>
   );
 }

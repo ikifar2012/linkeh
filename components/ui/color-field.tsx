@@ -12,7 +12,7 @@ export function ColorField({
   disabled?: boolean;
 }) {
   return (
-    <label className="grid min-w-0 gap-2 text-xs font-medium text-muted">
+    <label className="grid min-w-0 gap-2 text-xs font-medium text-muted-foreground">
       {label}
       <span className="relative flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
         <span

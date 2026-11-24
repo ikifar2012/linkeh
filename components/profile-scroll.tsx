@@ -1,18 +1,25 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import type { ProfileDocument } from "@/lib/profile/schema";
 
-function useHeroScroll() {
+const HeroScrollContext = createContext<MotionValue<number> | null>(null);
+
+export function ProfileScrollProvider({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const progress = useMotionValue(0);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const node = ref.current;
-    const profile = node?.closest(".public-profile");
-    const hero = profile?.querySelector<HTMLElement>(".profile-hero");
+    const hero = node?.querySelector<HTMLElement>(".profile-hero");
     if (!node || !hero) return;
 
     let parent = node.parentElement;
@@ -37,31 +44,43 @@ function useHeroScroll() {
     update();
     target.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(hero);
     return () => {
       target.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
   }, [progress, reducedMotion]);
 
-  return { ref, progress };
-}
-
-export function ProfileScrollFrost() {
-  const { ref, progress } = useHeroScroll();
-  const opacity = useTransform(progress, [0, 0.7], [0, 1]);
   return (
-    <motion.div ref={ref} aria-hidden="true" className="profile-hero-frost" style={{ opacity }} />
+    <HeroScrollContext.Provider value={progress}>
+      <div ref={ref}>{children}</div>
+    </HeroScrollContext.Provider>
   );
 }
 
+function useHeroScroll() {
+  const progress = useContext(HeroScrollContext);
+  if (!progress) throw new Error("Profile scroll effects require ProfileScrollProvider");
+  return progress;
+}
+
+export function ProfileScrollFrost() {
+  const progress = useHeroScroll();
+  const opacity = useTransform(progress, [0, 0.7], [0, 1]);
+  return <motion.div aria-hidden="true" className="profile-hero-frost" style={{ opacity }} />;
+}
+
 export function ProfileScrollBar({ profile }: { profile: ProfileDocument["profile"] }) {
-  const { ref, progress } = useHeroScroll();
+  const progress = useHeroScroll();
+  const reducedMotion = useReducedMotion();
   const opacity = useTransform(progress, [0.55, 0.9], [0, 1]);
   const y = useTransform(progress, [0.55, 0.9], [-8, 0]);
   return (
-    <div ref={ref} className="profile-scroll-anchor" aria-hidden="true">
-      <motion.div className="profile-scroll-bar" style={{ opacity, y }}>
+    <div className="profile-scroll-anchor" aria-hidden="true">
+      <motion.div className="profile-scroll-bar" style={{ opacity, y: reducedMotion ? 0 : y }}>
         <div className="profile-scroll-identity">
           {profile.avatar && (
             <span className="profile-scroll-avatar">

@@ -1,6 +1,7 @@
 import { basicThemes, sameTheme } from "@/lib/profile/theme";
 import type { ProfileDocument } from "@/lib/profile/schema";
 import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export function ThemePicker({
   theme,
@@ -18,12 +19,13 @@ export function ThemePicker({
         aria-label="Starting looks"
       >
         {basicThemes.map((preset) => (
-          <button
+          <Button
+            variant="ghost"
             key={preset.id}
             type="button"
             aria-pressed={sameTheme(theme, preset.theme)}
             onClick={() => onChange({ ...preset.theme })}
-            className={`relative min-w-0 rounded-lg border p-2.5 text-left text-sm transition-colors ${sameTheme(theme, preset.theme) ? "border-ink bg-surface-raised" : "border-line hover:bg-surface-raised"}`}
+            className={`relative min-w-0 !h-auto !flex-col !items-stretch rounded-lg border p-2.5 text-left text-sm transition-colors ${sameTheme(theme, preset.theme) ? "border-ink bg-surface-raised" : "border-line hover:bg-surface-raised"}`}
           >
             <span
               aria-hidden="true"
@@ -52,7 +54,7 @@ export function ThemePicker({
                 <Check className="shrink-0" size={14} aria-hidden="true" />
               )}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
       <p className="sr-only" role="status">

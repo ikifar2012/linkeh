@@ -21,7 +21,7 @@ export function TabsTrigger({
 }: Omit<ComponentProps<typeof BaseTabs.Tab>, "className"> & { className?: string }) {
   return (
     <BaseTabs.Tab
-      className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted outline-offset-2 data-active:bg-surface data-active:font-medium data-active:text-ink data-active:shadow-sm disabled:opacity-50 ${className}`}
+      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted-foreground outline-offset-2 data-active:bg-surface data-active:font-medium data-active:text-ink data-active:shadow-sm disabled:opacity-50 ${className}`}
       {...props}
     />
   );

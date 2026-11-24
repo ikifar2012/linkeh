@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   BarChart3,
   Globe,
@@ -26,6 +27,7 @@ const items = [
 export function DashboardNav() {
   const pathname = usePathname();
   const [hash, setHash] = useState("");
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const syncHash = () => setHash(window.location.hash);
@@ -38,10 +40,21 @@ export function DashboardNav() {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    const bounds = nav.getBoundingClientRect();
+    const selected = current.getBoundingClientRect();
+    if (selected.left < bounds.left) nav.scrollLeft += selected.left - bounds.left;
+    else if (selected.right > bounds.right) nav.scrollLeft += selected.right - bounds.right;
+  }, [pathname, hash]);
+
   return (
     <nav
+      ref={navRef}
       aria-label="Dashboard"
-      className="flex gap-1 overflow-x-auto px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
+      className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
     >
       {items.map(([label, href, Icon]) => {
         const [path, fragment] = href.split("#");
@@ -58,15 +71,17 @@ export function DashboardNav() {
           (fragment ? hash === `#${fragment}` || (fragment === "details" && !hash) : !hashMatches);
 
         return (
-          <Link
+          <Button
             key={href}
-            href={href}
+            render={<Link href={href} />}
+            nativeButton={false}
+            variant="ghost"
             onClick={() => setHash(fragment ? `#${fragment}` : "")}
             aria-current={active ? "page" : undefined}
-            className={`group flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm whitespace-nowrap transition-colors md:min-w-0 md:gap-2.5 ${fragment ? "md:ml-3 md:border-l md:border-line md:rounded-l-none" : ""} ${href === "/dashboard/settings" ? "md:mt-auto md:pt-3" : ""} ${
+            className={`group !justify-start min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm whitespace-nowrap transition-colors md:min-w-0 md:gap-2.5 ${fragment ? "md:ml-3 md:border-l md:border-line md:rounded-l-none" : ""} ${href === "/dashboard/settings" ? "md:mt-auto md:pt-3" : ""} ${
               active
-                ? "bg-surface-raised font-medium text-ink"
-                : "text-muted hover:bg-surface-raised hover:text-ink"
+                ? "bg-surface-raised font-medium !text-ink"
+                : "text-muted-foreground hover:bg-surface-raised hover:text-ink"
             }`}
           >
             <Icon
@@ -76,7 +91,7 @@ export function DashboardNav() {
               className="shrink-0"
             />
             <span className="truncate">{label}</span>
-          </Link>
+          </Button>
         );
       })}
     </nav>

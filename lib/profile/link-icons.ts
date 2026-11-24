@@ -1,17 +1,6 @@
 import { publicFaviconHostSchema, webLinkSchema } from "./url";
 
-const socialHosts: Record<string, string[]> = {
-  instagram: ["instagram.com"],
-  tiktok: ["tiktok.com"],
-  youtube: ["youtube.com", "youtu.be"],
-  x: ["x.com"],
-  twitter: ["twitter.com"],
-  facebook: ["facebook.com", "fb.com", "fb.watch"],
-  linkedin: ["linkedin.com"],
-  github: ["github.com"],
-  twitch: ["twitch.tv"],
-  spotify: ["spotify.com"],
-};
+import { socialPlatformHosts } from "./social-platforms";
 
 export function linkHostname(input: string): string | undefined {
   const parsed = webLinkSchema.safeParse(input);
@@ -26,7 +15,7 @@ export function linkHostname(input: string): string | undefined {
 export function socialPlatformForLink(input: string): string | undefined {
   const host = linkHostname(input);
   if (!host) return undefined;
-  return Object.entries(socialHosts).find(([, domains]) =>
+  return Object.entries(socialPlatformHosts).find(([, domains]) =>
     domains.some((domain) => host === domain || host.endsWith(`.${domain}`)),
   )?.[0];
 }

@@ -4,9 +4,10 @@ import { headers } from "next/headers";
 import { and, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { analyticsEvents, profileDocuments, profiles } from "@/db/schema";
+import { analyticsEvents, profileDocuments } from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 import { auth } from "@/lib/server/auth";
+import { getSelectedProfile } from "@/lib/server/selected-profile";
 
 export type AnalyticsSummary = {
   enabled: boolean;
@@ -19,15 +20,32 @@ export type AnalyticsSummary = {
   otherReferrerViews: number;
 };
 
+export async function loadAnalyticsOverview(): Promise<Pick<
+  AnalyticsSummary,
+  "enabled" | "views30d" | "clicks30d"
+> | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const profile = await getSelectedProfile(session.user.id);
+  if (!profile) return { enabled: false, views30d: 0, clicks30d: 0 };
+  const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const counts = await drizzle(env.DB)
+    .select({ kind: analyticsEvents.kind, count: sql<number>`count(*)` })
+    .from(analyticsEvents)
+    .where(and(eq(analyticsEvents.profileId, profile.id), gte(analyticsEvents.occurredAt, since)))
+    .groupBy(analyticsEvents.kind);
+  return {
+    enabled: true,
+    views30d: counts.find((item) => item.kind === "view")?.count ?? 0,
+    clicks30d: counts.find((item) => item.kind === "click")?.count ?? 0,
+  };
+}
+
 export async function loadAnalytics(): Promise<AnalyticsSummary | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   const db = drizzle(env.DB);
-  const [profile] = await db
-    .select({ id: profiles.id })
-    .from(profiles)
-    .where(eq(profiles.ownerId, session.user.id))
-    .limit(1);
+  const profile = await getSelectedProfile(session.user.id);
   if (!profile)
     return {
       enabled: false,

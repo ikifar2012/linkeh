@@ -16,4 +16,5 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ["**/*.{ts,tsx}"], rules: { "no-useless-assignment": "off" } },
+  { files: ["components/liquid-glass/**/*.{ts,tsx}"], rules: { "prefer-const": "off" } },
 );

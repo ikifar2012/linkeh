@@ -13,6 +13,13 @@ export default async function AnalyticsPage() {
   if (!summary) redirect("/login?next=/dashboard/analytics");
 
   const peak = Math.max(1, ...summary.days.flatMap((day) => [day.views, day.clicks]));
+  const linePoints = (kind: "views" | "clicks") =>
+    summary.days
+      .map(
+        (day, index) =>
+          `${(index / Math.max(1, summary.days.length - 1)) * 1000},${195 - (day[kind] / peak) * 190}`,
+      )
+      .join(" ");
   const clickRate = summary.views30d ? (summary.clicks30d / summary.views30d) * 100 : 0;
   const sourceTotal = summary.referrers.reduce((sum, source) => sum + source.views, 0);
   const sourceRows = [
@@ -39,9 +46,9 @@ export default async function AnalyticsPage() {
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
         <div>
-          <p className="text-sm text-muted">Creator studio</p>
+          <p className="text-sm text-muted-foreground">Creator studio</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Analytics</h1>
-          <p className="mt-2 max-w-xl text-sm leading-5 text-muted">
+          <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
             A closer look at visits, link activity, and where people find your page.
           </p>
         </div>
@@ -77,10 +84,12 @@ export default async function AnalyticsPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold tracking-tight">Traffic over time</h2>
-              <p className="mt-1 text-xs leading-5 text-muted">Daily views and link clicks</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Daily views and link clicks
+              </p>
             </div>
             <div
-              className="flex min-h-5 items-center gap-4 text-xs text-muted"
+              className="flex min-h-5 items-center gap-4 text-xs text-muted-foreground"
               aria-label="Chart legend"
             >
               <span className="inline-flex items-center gap-1.5">
@@ -94,32 +103,42 @@ export default async function AnalyticsPage() {
 
           {summary.views30d || summary.clicks30d ? (
             <>
+              <div className="relative mt-6 h-52 border-b border-line" aria-hidden="true">
+                <svg
+                  className="analytics-chart-line h-full w-full"
+                  viewBox="0 0 1000 200"
+                  preserveAspectRatio="none"
+                >
+                  <polyline
+                    points={linePoints("clicks")}
+                    fill="none"
+                    stroke="var(--ink)"
+                    strokeOpacity="0.35"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <polyline
+                    points={linePoints("views")}
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex">
+                  {summary.days.map((day) => (
+                    <div
+                      key={day.date}
+                      className="h-full min-w-0 flex-1"
+                      title={`${day.date}: ${number(day.views)} views, ${number(day.clicks)} clicks`}
+                    />
+                  ))}
+                </div>
+              </div>
               <div
-                className="mt-6 flex h-52 items-end gap-[3px] border-b border-line sm:gap-1.5"
+                className="mt-3 flex justify-between text-xs text-muted-foreground"
                 aria-hidden="true"
               >
-                {summary.days.map((day) => (
-                  <div
-                    key={day.date}
-                    className="flex h-full min-w-0 flex-1 items-end justify-center gap-[2px]"
-                    title={`${day.date}: ${number(day.views)} views, ${number(day.clicks)} clicks`}
-                  >
-                    <div
-                      className="w-1/2 max-w-3 rounded-t-sm bg-accent"
-                      style={{
-                        height: `${day.views ? Math.max(2, (day.views / peak) * 100) : 0}%`,
-                      }}
-                    />
-                    <div
-                      className="w-1/2 max-w-3 rounded-t-sm bg-ink/25"
-                      style={{
-                        height: `${day.clicks ? Math.max(2, (day.clicks / peak) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 flex justify-between text-xs text-muted" aria-hidden="true">
                 <span>
                   {summary.days[0] &&
                     dateLabel(summary.days[0].date, { month: "short", day: "numeric" })}
@@ -149,7 +168,7 @@ export default async function AnalyticsPage() {
               Daily activity will show up here after visitors open your published page.
             </EmptyState>
           )}
-          <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
+          <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted-foreground">
             Counts are events, not unique people. Tracking may miss visits when blocked. Dates use
             UTC; first and last days may be partial.
           </p>
@@ -158,7 +177,9 @@ export default async function AnalyticsPage() {
         <article className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface p-5 sm:p-6">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Where visitors came from</h2>
-            <p className="mt-1 text-xs leading-5 text-muted">Referring sites · last 30 days</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Referring sites · last 30 days
+            </p>
           </div>
           {sourceRows.length ? (
             <ol className="mt-5 max-h-[252px] space-y-4 overflow-y-auto pr-1">
@@ -172,7 +193,7 @@ export default async function AnalyticsPage() {
                       <span className="min-w-0 truncate" title={source.label}>
                         {source.label}
                       </span>
-                      <span className="shrink-0 tabular-nums text-muted">
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
                         {number(source.views)} <span className="text-xs">· {share}%</span>
                       </span>
                     </div>
@@ -197,7 +218,7 @@ export default async function AnalyticsPage() {
             </EmptyState>
           )}
           {sourceRows.length > 0 && (
-            <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
+            <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted-foreground">
               {number(sourceTotal + summary.otherReferrerViews + summary.unattributedViews)} tracked
               page views represented here.
             </p>
@@ -209,22 +230,27 @@ export default async function AnalyticsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Most clicked links</h2>
-            <p className="mt-1 text-xs leading-5 text-muted">See what visitors choose to open</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              See what visitors choose to open
+            </p>
           </div>
-          <span className="text-xs text-muted">Last 30 days</span>
+          <span className="text-xs text-muted-foreground">Last 30 days</span>
         </div>
         {summary.topLinks.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[480px] table-fixed text-left text-sm">
-              <thead className="bg-surface-raised/60 text-xs text-muted">
+          <div className="overflow-hidden">
+            <table className="w-full table-fixed text-left text-sm">
+              <thead className="bg-surface-raised/60 text-xs text-muted-foreground">
                 <tr>
-                  <th scope="col" className="w-1/2 px-5 py-3 font-medium sm:px-6">
+                  <th scope="col" className="w-[45%] px-3 py-3 font-medium sm:w-1/2 sm:px-6">
                     Link
                   </th>
-                  <th scope="col" className="px-5 py-3 text-right font-medium sm:px-6">
+                  <th scope="col" className="px-2 py-3 text-right font-medium sm:px-6">
                     Clicks
                   </th>
-                  <th scope="col" className="w-1/3 px-5 py-3 font-medium sm:px-6">
+                  <th
+                    scope="col"
+                    className="w-[32%] px-3 py-3 text-right font-medium sm:w-1/3 sm:px-6 sm:text-left"
+                  >
                     Share of clicks
                   </th>
                 </tr>
@@ -236,23 +262,26 @@ export default async function AnalyticsPage() {
                     : 0;
                   return (
                     <tr key={link.blockId} className="border-t border-line">
-                      <th scope="row" className="px-5 py-4 font-medium sm:px-6">
-                        <span className="block truncate" title={link.title}>
+                      <th scope="row" className="px-3 py-4 font-medium sm:px-6">
+                        <span
+                          className="block [overflow-wrap:anywhere] sm:truncate"
+                          title={link.title}
+                        >
                           {link.title}
                         </span>
                       </th>
-                      <td className="px-5 py-4 text-right tabular-nums sm:px-6">
+                      <td className="break-all px-2 py-4 text-right tabular-nums sm:px-6">
                         {number(link.clicks)}
                       </td>
-                      <td className="px-5 py-4 sm:px-6">
+                      <td className="px-3 py-4 sm:px-6">
                         <div className="flex items-center gap-3">
-                          <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-surface-raised">
+                          <div className="hidden h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-surface-raised sm:block">
                             <div
                               className="h-full rounded-full bg-accent"
                               style={{ width: `${share}%` }}
                             />
                           </div>
-                          <span className="w-9 text-right text-xs tabular-nums text-muted">
+                          <span className="ml-auto w-9 text-right text-xs tabular-nums text-muted-foreground">
                             {share}%
                           </span>
                         </div>
@@ -272,7 +301,7 @@ export default async function AnalyticsPage() {
         )}
       </section>
 
-      <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted">
+      <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
         We collect page views, link clicks, and referring hostnames. Page paths and query strings
         aren’t collected. Social links are counted together by block.
       </p>
@@ -294,18 +323,18 @@ function Metric({
   return (
     <article className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">{label}</p>
+        <p className="text-sm text-muted-foreground">{label}</p>
         <span className="text-accent">{icon}</span>
       </div>
       <p className="mt-4 text-3xl font-semibold tracking-[-.045em] tabular-nums">{value}</p>
-      <p className="mt-2 text-xs leading-5 text-muted">{detail}</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">{detail}</p>
     </article>
   );
 }
 
 function EmptyState({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex min-h-40 items-center justify-center px-4 py-8 text-center text-sm leading-6 text-muted">
+    <p className="flex min-h-40 items-center justify-center px-4 py-8 text-center text-sm leading-6 text-muted-foreground">
       {children}
     </p>
   );

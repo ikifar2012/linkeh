@@ -46,14 +46,14 @@ export function LinkIcon({
               ref={attachImage}
               src={`/api/link-icon?host=${encodeURIComponent(host)}`}
               alt=""
-              width={20}
-              height={20}
+              width={36}
+              height={36}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
               onLoad={() => setLoadedHost(host)}
               onError={() => setFailedHost(host)}
-              className={`absolute top-1/2 left-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-sm object-contain ${loadedHost === host ? "opacity-100" : "opacity-0"}`}
+              className={`absolute top-1/2 left-1/2 size-full -translate-x-1/2 -translate-y-1/2 rounded-[10px] object-contain ${loadedHost === host ? "opacity-100" : "opacity-0"}`}
             />
           )}
         </>

@@ -18,14 +18,18 @@ import {
   Share2,
 } from "lucide-react";
 import type { ProfileBlock, ProfileDocument } from "@/lib/profile/schema";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { blockRegistry } from "@/lib/profile/registry";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VisualChoices } from "@/components/ui/visual-choices";
 import { ColorField } from "@/components/ui/color-field";
 import { blockShapeChoices, alignmentChoices } from "@/components/editor-choice-previews";
 import { LinkIcon } from "@/components/link-icon";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
+import { SOCIAL_PLATFORMS } from "@/lib/profile/social-platforms";
 import { SelectField } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -51,8 +55,10 @@ export function SortableBlock({
   total,
   onMove,
   onDuplicate,
+  linkGroups,
 }: {
   block: ProfileBlock;
+  linkGroups: NonNullable<ProfileDocument["linkGroups"]>;
   onChange: (next: ProfileBlock) => void;
   onDelete: (restoreFocus: boolean) => void;
   onUpload: (file: File, blockId: string) => Promise<string | null>;
@@ -146,22 +152,23 @@ export function SortableBlock({
         <button
           type="button"
           aria-label={`Reorder ${blockRegistry[block.type].label}: ${summary}`}
-          className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted hover:bg-surface-raised active:cursor-grabbing"
+          className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-foreground hover:bg-surface-raised active:cursor-grabbing"
           {...attributes}
           {...listeners}
         >
           <GripVertical size={16} />
         </button>
-        <button
+        <Button
+          variant="ghost"
           type="button"
           data-editor-field="toggle"
           aria-expanded={expanded}
           aria-controls={`block-content-${block.id}`}
           onClick={() => setExpanded((value) => !value)}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left"
+          className="min-h-11 min-w-0 flex-1 !justify-start gap-3 rounded-lg px-0 text-left"
         >
           {block.type !== "socials" && (
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
               {block.type === "link" ? (
                 <LinkIcon
                   url={block.data.url}
@@ -180,14 +187,14 @@ export function SortableBlock({
                     key={`${item.platform}-${index}`}
                     className="inline-flex min-w-0 items-center gap-1.5"
                   >
-                    <SocialIcon platform={item.platform} />
+                    <SocialIcon platform={item.platform} label={item.label} />
                     <span className="truncate">
                       {item.label?.trim() || socialPlatformNames[item.platform]}
                     </span>
                   </span>
                 ))}
               </span>
-              <span className="mt-0.5 block truncate text-xs text-muted">
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                 {block.data.items.length === 1 ? "Social profile" : "Social profiles"}
                 {block.enabled ? "" : " · Hidden"}
               </span>
@@ -195,7 +202,7 @@ export function SortableBlock({
           ) : (
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{summary}</span>
-              <span className="mt-0.5 block truncate text-xs text-muted">
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                 {block.type === "link" && block.data.url
                   ? block.data.url.replace(/^https?:\/\//, "").replace(/\/$/, "")
                   : blockRegistry[block.type].label}
@@ -208,8 +215,8 @@ export function SortableBlock({
             aria-hidden="true"
             className={`shrink-0 ${expanded ? "rotate-180" : ""}`}
           />
-        </button>
-        <label className="flex min-h-11 shrink-0 items-center gap-2 text-xs text-muted">
+        </Button>
+        <label className="flex min-h-11 shrink-0 items-center gap-2 text-xs text-muted-foreground">
           <span className="sr-only sm:not-sr-only">Visible</span>
           <Switch
             checked={block.enabled}
@@ -222,7 +229,7 @@ export function SortableBlock({
             ref={menuRef}
             disabled={busy}
             aria-label={`Actions for ${summary}`}
-            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-raised"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-surface-raised"
           >
             <MoreHorizontal size={18} aria-hidden="true" />
           </DropdownMenuTrigger>
@@ -263,34 +270,32 @@ export function SortableBlock({
           <TabsContent value="content" keepMounted className="pt-4">
             {block.type === "link" ? (
               <div className="grid gap-3">
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   Title
-                  <input
+                  <Input
                     {...fieldProps("title")}
                     aria-label="Link title"
-                    className="editor-input"
                     placeholder="Link title"
                     value={block.data.title}
                     onChange={(e) => updateText("title", e.target.value)}
                   />
                 </label>
                 {titleStatus !== "idle" && (
-                  <p role="status" className="text-xs text-muted">
+                  <p role="status" className="text-xs text-muted-foreground">
                     {titleStatus === "checking"
                       ? "Looking for the page title…"
                       : "Couldn’t fetch the title. Enter one above."}
                   </p>
                 )}
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   Web address
-                  <input
+                  <Input
                     {...fieldProps("url")}
                     aria-label="Link web address"
                     type="url"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="editor-input"
                     placeholder="https://example.com"
                     value={block.data.url}
                     onChange={(e) => updateText("url", e.target.value)}
@@ -300,12 +305,34 @@ export function SortableBlock({
                     }}
                   />
                 </label>
-                <label className="grid gap-1.5 text-xs text-muted sm:col-span-2">
+                {linkGroups.length > 0 && (
+                  <div className="grid gap-1.5 text-xs text-muted-foreground">
+                    <span>Link group</span>
+                    <SelectField
+                      aria-label="Link group"
+                      disabled={busy}
+                      value={`group:${block.data.groupId ?? ""}`}
+                      options={[
+                        { value: "group:", label: "Main" },
+                        ...linkGroups.map((group) => ({
+                          value: `group:${group.id}`,
+                          label: group.name,
+                        })),
+                      ]}
+                      onValueChange={(value) =>
+                        onChange({
+                          ...block,
+                          data: { ...block.data, groupId: value.slice(6) || undefined },
+                        })
+                      }
+                    />
+                  </div>
+                )}
+                <label className="grid gap-1.5 text-xs text-muted-foreground sm:col-span-2">
                   Description (optional)
-                  <input
+                  <Input
                     {...fieldProps("description")}
                     aria-label="Link description (optional)"
-                    className="editor-input"
                     placeholder="Add a short description (optional)"
                     maxLength={240}
                     value={block.data.description ?? ""}
@@ -321,9 +348,9 @@ export function SortableBlock({
             ) : null}
             {block.type === "heading" || block.type === "text" ? (
               <div className="grid gap-2">
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   {block.type === "heading" ? "Heading" : "Text"}
-                  <textarea
+                  <Textarea
                     {...fieldProps("text")}
                     aria-label={blockRegistry[block.type].label}
                     className="editor-input min-h-20"
@@ -332,6 +359,29 @@ export function SortableBlock({
                     onChange={(e) => updateText("text", e.target.value)}
                   />
                 </label>
+                {block.type === "heading" && linkGroups.length > 0 && (
+                  <div className="grid gap-1.5 text-xs text-muted-foreground">
+                    <span>Group</span>
+                    <SelectField
+                      aria-label="Heading group"
+                      disabled={busy}
+                      value={`group:${block.data.groupId ?? ""}`}
+                      options={[
+                        { value: "group:", label: "Main" },
+                        ...linkGroups.map((group) => ({
+                          value: `group:${group.id}`,
+                          label: group.name,
+                        })),
+                      ]}
+                      onValueChange={(value) =>
+                        onChange({
+                          ...block,
+                          data: { ...block.data, groupId: value.slice(6) || undefined },
+                        })
+                      }
+                    />
+                  </div>
+                )}
                 {block.type === "heading" && (
                   <div className="grid gap-3">
                     <h4 className="text-sm font-medium">Heading size</h4>
@@ -364,16 +414,15 @@ export function SortableBlock({
             ) : null}
             {block.type === "image" ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   Image address
-                  <input
+                  <Input
                     {...fieldProps("src")}
                     aria-label="Image address"
                     type="url"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="editor-input"
                     placeholder="Image URL"
                     value={block.data.src}
                     onChange={(e) => updateText("src", e.target.value)}
@@ -383,9 +432,9 @@ export function SortableBlock({
                     }}
                   />
                 </label>
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   Image description
-                  <input
+                  <Input
                     {...fieldProps("alt")}
                     aria-label="Image description"
                     aria-describedby={
@@ -393,7 +442,6 @@ export function SortableBlock({
                         ? `image-help-${block.id} ${errorId}`
                         : `image-help-${block.id}`
                     }
-                    className="editor-input"
                     placeholder="Describe the image"
                     value={block.data.alt}
                     onChange={(e) => updateText("alt", e.target.value)}
@@ -402,16 +450,15 @@ export function SortableBlock({
                     Describe the image for screen readers, or leave empty if decorative.
                   </span>
                 </label>
-                <label className="grid gap-1.5 text-xs text-muted">
+                <label className="grid gap-1.5 text-xs text-muted-foreground">
                   Link destination (optional)
-                  <input
+                  <Input
                     {...fieldProps("href")}
                     aria-label="Link destination (optional)"
                     type="url"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="editor-input"
                     placeholder="Optional click-through URL"
                     value={block.data.href ?? ""}
                     onChange={(e) =>
@@ -448,12 +495,11 @@ export function SortableBlock({
                   />
                 </label>
                 {block.data.caption !== undefined && (
-                  <label className="grid gap-1.5 text-xs text-muted sm:col-span-2">
+                  <label className="grid gap-1.5 text-xs text-muted-foreground sm:col-span-2">
                     Caption
-                    <input
+                    <Input
                       {...fieldProps("caption")}
                       aria-label="Image caption"
-                      className="editor-input"
                       placeholder="Caption"
                       value={block.data.caption}
                       onChange={(e) =>
@@ -463,13 +509,14 @@ export function SortableBlock({
                   </label>
                 )}
                 {block.data.caption === undefined && (
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
-                    className="text-xs text-accent"
+                    className="justify-start text-xs text-accent"
                     onClick={() => onChange({ ...block, data: { ...block.data, caption: "" } })}
                   >
                     Add caption
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : null}
@@ -481,7 +528,7 @@ export function SortableBlock({
                     key={`${block.id}-${index}`}
                     className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2"
                   >
-                    <label className="grid gap-1.5 text-xs text-muted">
+                    <label className="grid gap-1.5 text-xs text-muted-foreground">
                       Platform
                       <SelectField
                         aria-label="Social platform"
@@ -499,28 +546,16 @@ export function SortableBlock({
                             },
                           })
                         }
-                        options={[
-                          "instagram",
-                          "tiktok",
-                          "youtube",
-                          "x",
-                          "twitter",
-                          "facebook",
-                          "linkedin",
-                          "github",
-                          "twitch",
-                          "spotify",
-                          "other",
-                        ].map((platform) => ({
+                        options={SOCIAL_PLATFORMS.map((platform) => ({
                           value: platform,
                           label: socialPlatformNames[platform] || "Website",
                           icon: <SocialIcon platform={platform} />,
                         }))}
                       />
                     </label>
-                    <label className="grid gap-1.5 text-xs text-muted">
+                    <label className="grid gap-1.5 text-xs text-muted-foreground">
                       Web address
-                      <input
+                      <Input
                         {...fieldProps(`items.${index}.url`)}
                         aria-label={`Web address for ${item.platform}`}
                         type="url"
@@ -528,7 +563,6 @@ export function SortableBlock({
                         autoCorrect="off"
                         spellCheck={false}
 
-                        className="editor-input"
                         placeholder="https://…"
                         value={item.url}
                         onChange={(e) =>
@@ -555,13 +589,12 @@ export function SortableBlock({
                         }}
                       />
                     </label>
-                    <label className="grid gap-1.5 text-xs text-muted">
+                    <label className="grid gap-1.5 text-xs text-muted-foreground">
                       Label (optional)
-                      <input
+                      <Input
                         {...fieldProps(`items.${index}.label`)}
                         aria-label="Social label (optional)"
 
-                        className="editor-input"
                         placeholder="Optional label"
                         value={item.label ?? ""}
                         onChange={(e) =>
@@ -578,7 +611,8 @@ export function SortableBlock({
                         }
                       />
                     </label>
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
                       aria-label={`Remove ${item.platform} link`}
                       disabled={block.data.items.length <= 1}
@@ -586,10 +620,11 @@ export function SortableBlock({
                       className="min-h-11 px-2 text-sm text-danger disabled:opacity-40 sm:self-end"
                     >
                       ×
-                    </button>
+                    </Button>
                   </div>
                 ))}
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
                   onClick={() =>
                     onChange({
@@ -602,7 +637,7 @@ export function SortableBlock({
                   className="rounded-full border border-line px-3 py-2 text-xs"
                 >
                   + Add social link
-                </button>
+                </Button>
               </div>
             ) : null}
             {fieldError && (
@@ -613,7 +648,7 @@ export function SortableBlock({
           </TabsContent>
           <TabsContent value="style" keepMounted className="pt-4">
             {!advancedCustomization && (
-              <p className="mb-3 text-xs text-muted">Save your page to unlock block styling.</p>
+              <p className="mb-3 text-xs text-muted-foreground">Save your page to unlock block styling.</p>
             )}
             <fieldset disabled={!advancedCustomization} className="space-y-5">
               <div
@@ -689,14 +724,15 @@ export function SortableBlock({
                   }}
                 />
               </div>
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 disabled={Object.keys(block.style).length === 0}
-                className="min-h-11 text-xs text-muted underline underline-offset-4 disabled:opacity-40"
+                className="text-xs text-muted-foreground"
                 onClick={() => onChange({ ...block, style: {} })}
               >
                 Reset to page appearance
-              </button>
+              </Button>
             </fieldset>
           </TabsContent>
         </Tabs>

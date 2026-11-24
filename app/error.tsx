@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main className="auth-screen flex min-h-[100svh] flex-col items-center justify-center px-6 py-16 text-center text-ink">
@@ -7,16 +9,16 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
       <h1 className="mt-14 max-w-lg text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
         Something didn’t load.
       </h1>
-      <p className="mt-5 max-w-sm text-sm leading-6 text-muted sm:text-base">
+      <p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground sm:text-base">
         Please try again. If you were editing, check your saved draft after returning.
       </p>
-      <button
+      <Button
         type="button"
         onClick={reset}
         className="mt-8 inline-flex min-h-11 items-center rounded-full bg-ink px-6 py-3 text-sm font-medium text-canvas transition-colors hover:bg-accent-hover"
       >
         Try again
-      </button>
+      </Button>
     </main>
   );
 }

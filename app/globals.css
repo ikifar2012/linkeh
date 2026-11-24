@@ -1,3 +1,4 @@
+@layer ui-sdk;
 @import "tailwindcss";
 
 @theme inline {
@@ -6,7 +7,32 @@
   --color-surface-raised: var(--surface-raised);
   --color-line: var(--line);
   --color-ink: var(--ink);
-  --color-muted: var(--muted);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--muted);
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-contrast);
+  --color-secondary: var(--surface-raised);
+  --color-secondary-foreground: var(--ink);
+  --color-accent-foreground: var(--accent-contrast);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--canvas);
+  --color-sidebar: var(--surface);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-primary: var(--accent);
+  --color-sidebar-primary-foreground: var(--accent-contrast);
+  --color-sidebar-accent: var(--surface-raised);
+  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-border: var(--line);
+  --color-sidebar-ring: var(--accent);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
@@ -37,6 +63,19 @@
     sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 1023px) {
+  .profile-editor-header,
+  .onboarding-header {
+    position: static;
+  }
 }
 
 html,
@@ -321,39 +360,108 @@ body {
   -webkit-text-size-adjust: 100%;
   padding-bottom: env(safe-area-inset-bottom);
 }
+.public-profile[data-profile-dark] .profile-ambient-image {
+  opacity: 0.08;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .public-profile:not([data-preview])::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: #000;
+    animation: profile-black-reveal 850ms linear both;
+  }
+  .public-profile:not([data-preview]):focus-within::after {
+    opacity: 0 !important;
+  }
+  /* Start before hydration; Motion continues from the current opacity. */
+  .public-profile:not([data-preview]) .motion-profile-item:not([data-motion-ready]) {
+    animation: profile-arrival 850ms cubic-bezier(0.23, 1, 0.32, 1) var(--profile-enter-delay) both;
+  }
+  .public-profile:not([data-preview]) .motion-profile-item:not([data-motion-ready]):focus-within {
+    animation: none;
+  }
+}
+@keyframes profile-black-reveal {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes profile-arrival {
+  from { opacity: 0; transform: translateY(10px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+/* The profile theme supplies the colour; the glass adds depth without obscuring the link. */
 .profile-glass .profile-link {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  min-height: 68px;
+  width: 100%;
+  height: auto;
+  min-height: 64px;
   align-items: center;
   gap: 14px;
-  border: 1px solid color-mix(in srgb, var(--profile-fg) 22%, transparent);
-  padding: 12px 18px;
-  background-color: var(--profile-fill);
-  background-image: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--profile-highlight) 14%, transparent),
-    transparent 65%
-  );
-  backdrop-filter: blur(24px) saturate(145%);
-  -webkit-backdrop-filter: blur(24px) saturate(145%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--profile-highlight) 20%, transparent),
-    var(--profile-shadow);
-  transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+  padding: 11px 16px;
+  white-space: normal;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--profile-fg) 15%, transparent);
+  background: color-mix(in srgb, var(--profile-bg) 75%, var(--profile-fg) 7%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--profile-highlight) 14%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+.profile-glass .profile-link[data-glass-ready]::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--profile-fg) 15%, transparent);
+  background: var(--profile-link-fill);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
 }
 .profile-link-mark {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
   font-size: 11px;
   font-weight: 600;
+}
+.profile-link-tabs-wrap {
+  scrollbar-width: none;
+}
+.profile-link-tabs-wrap::-webkit-scrollbar {
+  display: none;
+}
+.profile-glass .profile-link-tabs {
+  max-width: none;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--profile-fg) 12%, transparent);
+  background: color-mix(in srgb, var(--profile-bg) 85%, var(--profile-fg) 6%);
+}
+.profile-glass .profile-link-tabs [data-slot="segmented-control-item"] {
+  min-height: 44px;
+  color: color-mix(in srgb, var(--profile-fg) 68%, transparent);
+  font-weight: 500;
+}
+.profile-glass .profile-link-tabs [data-slot="segmented-control-item"][data-checked] {
+  color: var(--profile-fg);
+  font-weight: 600;
+}
+.profile-glass .profile-link-tab-highlight {
+  background: color-mix(in srgb, var(--profile-bg) 80%, var(--profile-fg) 12%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--profile-highlight) 18%, transparent), 0 1px 4px rgb(0 0 0 / 8%);
 }
 .profile-social {
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
@@ -523,9 +631,6 @@ body {
   .profile-glass a.profile-link:hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--profile-fg) 20%, transparent),
-      0 14px 32px -12px rgb(0 0 0 / 45%);
   }
 }
 .profile-glass a.profile-link:active {
@@ -571,11 +676,25 @@ body {
     opacity 140ms ease;
 }
 .profile-glass a.profile-social:active {
-  opacity: 0.75;
+  opacity: 1;
   transform: scale(0.94);
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-glass a.profile-social:active {
     transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .analytics-chart-line {
+    animation: analytics-line-reveal 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+@keyframes analytics-line-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }

@@ -59,13 +59,13 @@ export function ProfileHero({
         }}
         className="profile-hero-copy relative mx-auto w-full max-w-xl text-center [overflow-wrap:anywhere]"
       >
-        <MotionProfileItem delay={0.3}>
+        <MotionProfileItem delay={100}>
           <Heading className="profile-hero-name font-bold leading-[1.12] tracking-[-.04em]">
             {profile.displayName || (compact || preview ? "Your name" : "")}
           </Heading>
         </MotionProfileItem>
         {profile.bio && (
-          <MotionProfileItem delay={0.42}>
+          <MotionProfileItem delay={320}>
             <p className="profile-hero-bio mx-auto mt-4 max-w-md whitespace-pre-wrap font-medium leading-[1.7]">
               {profile.bio}
             </p>

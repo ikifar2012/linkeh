@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import { saveLinkehAddress } from "./actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export function LinkehAddress({
+  profileId,
   username,
   publishedUsername,
   revision,
   baseDomain,
 }: {
+  profileId: string;
   username: string;
   publishedUsername: string | null;
   revision: number;
@@ -24,11 +28,11 @@ export function LinkehAddress({
   return (
     <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
       <h2 className="text-sm font-semibold">Linkeh subdomain</h2>
-      <p className="mt-1 text-sm leading-6 text-muted">
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">
         Your included address. Changes go live the next time you publish your page.
       </p>
       {publishedUsername && (
-        <p className="mt-4 break-all text-xs text-muted">
+        <p className="mt-4 break-all text-xs text-muted-foreground">
           Live address: {publishedUsername}.{baseDomain}
         </p>
       )}
@@ -40,7 +44,7 @@ export function LinkehAddress({
           setError("");
           setNotice("");
           try {
-            const result = await saveLinkehAddress(name, savedRevision);
+            const result = await saveLinkehAddress(name, savedRevision, profileId);
             if (!result.ok) {
               setError(result.error);
               return;
@@ -60,7 +64,7 @@ export function LinkehAddress({
           <label htmlFor="domain-username" className="sr-only">
             Linkeh subdomain
           </label>
-          <input
+          <Input
             id="domain-username"
             required
             minLength={3}
@@ -75,18 +79,15 @@ export function LinkehAddress({
             onChange={(event) =>
               setName(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
             }
-            className="min-h-11 min-w-0 flex-1 rounded-l-lg bg-transparent px-3 text-base outline-none"
+            className="min-h-11 min-w-0 flex-1 rounded-l-lg !border-0 !bg-transparent px-3 text-base outline-none"
           />
-          <span className="shrink-0 pr-3 text-sm text-muted">.{baseDomain}</span>
+          <span className="shrink-0 pr-3 text-sm text-muted-foreground">.{baseDomain}</span>
         </div>
-        <button
-          disabled={busy || name === savedName}
-          className="min-h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast disabled:opacity-50"
-        >
+        <Button type="submit" disabled={busy || name === savedName}>
           {busy ? "Saving…" : "Save address"}
-        </button>
+        </Button>
       </form>
-      <p className="mt-3 text-xs leading-5 text-muted">
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">
         Changing a published address stops the old subdomain from working. Availability is checked
         again when you publish.
       </p>

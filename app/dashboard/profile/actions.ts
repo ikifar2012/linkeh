@@ -6,6 +6,7 @@ import { and, eq, exists } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
+import { getSelectedProfile } from "@/lib/server/selected-profile";
 import { profileDocuments, profiles } from "@/db/schema";
 import {
   defaultProfileDocument,
@@ -27,6 +28,7 @@ async function currentUser() {
 }
 
 export async function loadProfile(): Promise<{
+  profileId: string | null;
   username: string;
   publishedUsername: string | null;
   document: ProfileDocument;
@@ -38,9 +40,10 @@ export async function loadProfile(): Promise<{
 } | null> {
   const user = await currentUser();
   if (!user) return null;
-  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerId, user.id)).limit(1);
+  const profile = await getSelectedProfile(user.id);
   if (!profile)
     return {
+      profileId: null,
       username: "",
       publishedUsername: null,
       document: defaultProfileDocument,
@@ -57,6 +60,7 @@ export async function loadProfile(): Promise<{
     .limit(1);
   if (!document)
     return {
+      profileId: profile.id,
       username: profile.username,
       publishedUsername: null,
       document: defaultProfileDocument,
@@ -86,6 +90,7 @@ export async function loadProfile(): Promise<{
     draftRecovery = { raw: document.draftJson, canRestore, username: profile.username };
   }
   return {
+    profileId: profile.id,
     username: document.draftUsername ?? profile.username,
     publishedUsername: document.publishedJson !== null ? profile.username : null,
     document: parsed,
@@ -99,13 +104,18 @@ export async function loadProfile(): Promise<{
 }
 
 export async function restorePublishedDraft(
+  profileId: string,
   expectedRevision: number,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to restore your draft." };
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
-  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerId, user.id)).limit(1);
+  const [profile] = await db
+    .select()
+    .from(profiles)
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, user.id)))
+    .limit(1);
   if (!profile || profile.status !== "active")
     return { ok: false, error: "An active profile is required to restore a draft." };
   const [doc] = await db
@@ -181,10 +191,11 @@ export async function validateImportedProfile(
 }
 
 export async function saveProfile(input: {
+  profileId: string | null;
   username: string;
   document: unknown;
   revision: number;
-}): Promise<{ ok: true; revision: number } | { ok: false; error: string }> {
+}): Promise<{ ok: true; revision: number; profileId: string } | { ok: false; error: string }> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to save your profile." };
   const usernameResult = validateUsername(input.username);
@@ -199,13 +210,23 @@ export async function saveProfile(input: {
   if (!Number.isSafeInteger(input.revision) || input.revision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
 
-  const [existingOwner] = await db
-    .select()
-    .from(profiles)
-    .where(eq(profiles.ownerId, user.id))
-    .limit(1);
+  const [existingOwner] = input.profileId
+    ? await db
+        .select()
+        .from(profiles)
+        .where(and(eq(profiles.id, input.profileId), eq(profiles.ownerId, user.id)))
+        .limit(1)
+    : [];
+  if (input.profileId && !existingOwner)
+    return { ok: false, error: "Page not found. Reload and try again." };
   const now = Date.now();
   if (!existingOwner) {
+    const [anyProfile] = await db
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(eq(profiles.ownerId, user.id))
+      .limit(1);
+    if (anyProfile) return { ok: false, error: "Your pages changed. Reload and try again." };
     const [existingName] = await db
       .select({ id: profiles.id })
       .from(profiles)
@@ -236,7 +257,7 @@ export async function saveProfile(input: {
         error: "Could not create profile. The username may have just been claimed.",
       };
     }
-    return { ok: true, revision: 1 };
+    return { ok: true, revision: 1, profileId };
   }
 
   const [nameOwner] = await db
@@ -294,17 +315,22 @@ export async function saveProfile(input: {
       return { ok: false, error: "That username is already taken." };
     return { ok: false, error: "Could not save your changes. Try again." };
   }
-  return { ok: true, revision: nextRevision };
+  return { ok: true, revision: nextRevision, profileId: existingOwner.id };
 }
 
 export async function publishProfile(
+  profileId: string,
   expectedRevision: number,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to publish your profile." };
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
-  const [profile] = await db.select().from(profiles).where(eq(profiles.ownerId, user.id)).limit(1);
+  const [profile] = await db
+    .select()
+    .from(profiles)
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, user.id)))
+    .limit(1);
   if (!profile || profile.status !== "active")
     return { ok: false, error: "Create an active profile before publishing." };
   const [doc] = await db

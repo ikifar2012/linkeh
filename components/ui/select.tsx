@@ -50,8 +50,12 @@ export function SelectField({
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Positioner sideOffset={5} alignItemWithTrigger={false} className="z-50">
-          <Select.Popup className="max-h-72 min-w-[var(--anchor-width)] overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-sm text-ink shadow-xl outline-none">
+        <Select.Positioner
+          sideOffset={5}
+          alignItemWithTrigger={false}
+          className="z-50 max-w-[calc(100vw-2rem)]"
+        >
+          <Select.Popup className="max-h-[min(18rem,var(--available-height))] w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1.5 text-sm text-ink shadow-xl outline-none">
             <Select.List>
               {options.map((option) => (
                 <Select.Item
@@ -64,10 +68,12 @@ export function SelectField({
                       {option.icon}
                     </span>
                   )}
-                  <span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
                     <Select.ItemText>{option.label}</Select.ItemText>
                     {option.description && (
-                      <span className="mt-0.5 block text-xs text-muted">{option.description}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {option.description}
+                      </span>
                     )}
                   </span>
                   <Select.ItemIndicator className="absolute right-3">

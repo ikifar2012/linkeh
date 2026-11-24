@@ -39,6 +39,7 @@ export function TrackedLink({
   className,
   target,
   ariaLabel,
+  "data-glass-host": glassHost,
 }: {
   username: string;
   blockId: string;
@@ -48,6 +49,7 @@ export function TrackedLink({
   className?: string;
   target?: "_blank";
   ariaLabel?: string;
+  "data-glass-host"?: string;
 }) {
   function trackClick() {
     void fetch("/api/analytics/events", {
@@ -60,6 +62,7 @@ export function TrackedLink({
   return (
     <a
       href={href}
+      data-glass-host={glassHost}
       style={style}
       className={className}
       target={target}

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { webLinkSchema } from "./url";
+import { SOCIAL_PLATFORMS } from "./social-platforms";
 
 // Draft and published JSON share one D1 row. Leave room below D1's 2 MB row limit.
 export const MAX_PROFILE_BYTES = 900_000;
@@ -51,6 +52,7 @@ const linkBlock = z
         title: z.string().trim().min(1).max(120),
         url: safeUrl,
         description: z.string().max(240).optional(),
+        groupId: z.string().min(1).max(80).optional(),
       })
       .strict(),
   })
@@ -64,6 +66,7 @@ const headingBlock = z
       .object({
         text: z.string().trim().min(1).max(120),
         level: z.union([z.literal(2), z.literal(3)]).default(2),
+        groupId: z.string().min(1).max(80).optional(),
       })
       .strict(),
   })
@@ -79,19 +82,7 @@ const textBlock = z
 
 const socialItem = z
   .object({
-    platform: z.enum([
-      "instagram",
-      "tiktok",
-      "youtube",
-      "twitter",
-      "x",
-      "facebook",
-      "linkedin",
-      "github",
-      "twitch",
-      "spotify",
-      "other",
-    ]),
+    platform: z.enum(SOCIAL_PLATFORMS),
     url: safeUrl,
     label: z.string().trim().max(40).optional(),
   })
@@ -161,10 +152,28 @@ export const profileDocumentV1Schema = z
         font: "system",
         buttonStyle: "rounded",
       }),
+    linkGroups: z
+      .array(
+        z
+          .object({ id: z.string().min(1).max(80), name: z.string().trim().min(1).max(40) })
+          .strict(),
+      )
+      .max(12)
+      .optional(),
     blocks: z.array(profileBlockSchema),
   })
   .strict()
   .superRefine((doc, context) => {
+    const groupIds = new Set<string>();
+    for (const [index, group] of (doc.linkGroups ?? []).entries()) {
+      if (groupIds.has(group.id))
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["linkGroups", index, "id"],
+          message: "Group IDs must be unique",
+        });
+      groupIds.add(group.id);
+    }
     const ids = new Set<string>();
     for (const [index, block] of doc.blocks.entries()) {
       if (ids.has(block.id))
@@ -174,6 +183,16 @@ export const profileDocumentV1Schema = z
           message: "Block IDs must be unique",
         });
       ids.add(block.id);
+      if (
+        (block.type === "link" || block.type === "heading") &&
+        block.data.groupId &&
+        !groupIds.has(block.data.groupId)
+      )
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["blocks", index, "data", "groupId"],
+          message: "Link group does not exist",
+        });
     }
   });
 

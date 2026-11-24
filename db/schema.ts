@@ -124,7 +124,7 @@ export const profiles = sqliteTable(
   },
   (table) => [
     uniqueIndex("profiles_username_unique").on(table.username),
-    uniqueIndex("profiles_owner_unique").on(table.ownerId),
+    index("profiles_owner_idx").on(table.ownerId),
   ],
 );
 

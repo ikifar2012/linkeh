@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -34,20 +35,26 @@ export default function LoginForm({
   return (
     <main className="min-h-[100svh] bg-canvas px-5 py-6 text-ink sm:px-8 sm:py-8">
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
-        <Link href="/" className="text-2xl font-semibold tracking-[-.08em]">
-          linkeh<span className="text-accent">.</span>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-.08em]"
+        >
+          <BrandMark />
+          <span>
+            linkeh<span className="text-accent">.</span>
+          </span>
         </Link>
-        <span className="text-xs text-muted">Creator studio / Sign in</span>
+        <span className="text-xs text-muted-foreground">Creator studio / Sign in</span>
       </header>
       <section className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-6xl items-center gap-10 py-12 lg:grid-cols-[1fr_0.8fr] lg:gap-20">
         <div className="max-w-xl">
-          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted">
+          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted-foreground">
             <span className="h-px w-8 bg-accent" /> YOUR SPACE IS HERE
           </p>
           <h1 className="mt-6 text-5xl font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
             Welcome back.
           </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-muted">
+          <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
             Pick up where you left off and keep your page feeling like you.
           </p>
         </div>
@@ -58,7 +65,7 @@ export default function LoginForm({
             </span>
             <div>
               <h2 className="text-base font-semibold">Sign in with a passkey</h2>
-              <p className="mt-0.5 text-sm text-muted">Use your device or password manager.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Use your device or password manager.</p>
             </div>
           </div>
           <div className="mt-6 grid gap-3">
@@ -77,7 +84,7 @@ export default function LoginForm({
               {error}
             </p>
           )}
-          <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+          <p className="mt-6 border-t border-line pt-5 text-sm text-muted-foreground">
             New to Linkeh?{" "}
             <Link
               className="font-semibold text-accent underline underline-offset-4"

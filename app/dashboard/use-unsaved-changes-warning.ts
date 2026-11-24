@@ -42,10 +42,25 @@ export function useUnsavedChangesWarning(enabled: boolean, skipWarning?: { curre
       }
     };
 
+    const warnBeforePageSwitch = (event: SubmitEvent) => {
+      if (
+        skipWarning?.current ||
+        !(event.target instanceof HTMLFormElement) ||
+        !event.target.hasAttribute("data-page-switch")
+      )
+        return;
+      if (!window.confirm("You have unsaved changes. Leave without saving your draft?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
     window.addEventListener("beforeunload", warnBeforeLeaving);
+    window.document.addEventListener("submit", warnBeforePageSwitch, true);
     window.document.addEventListener("click", warnBeforeNavigation, true);
     return () => {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
+      window.document.removeEventListener("submit", warnBeforePageSwitch, true);
       window.document.removeEventListener("click", warnBeforeNavigation, true);
     };
   }, [enabled, skipWarning]);

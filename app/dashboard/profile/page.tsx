@@ -18,7 +18,13 @@ export default async function ProfilePage({
   const suggestedUsername = typeof username === "string" ? username : "";
   const candidate = validateUsername(suggestedUsername);
   if (initial.draftRecovery)
-    return <DraftRecovery recovery={initial.draftRecovery} revision={initial.revision} />;
+    return (
+      <DraftRecovery
+        profileId={initial.profileId!}
+        recovery={initial.draftRecovery}
+        revision={initial.revision}
+      />
+    );
   if (!initial.username)
     return (
       <Onboarding
@@ -29,6 +35,7 @@ export default async function ProfilePage({
     );
   return (
     <ProfileEditor
+      key={initial.profileId}
       baseDomain={env.BASE_DOMAIN}
       customDomain={await activeCustomDomain()}
       initial={{

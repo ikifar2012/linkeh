@@ -2,6 +2,8 @@
 
 Linkeh is a creator-first profile platform built with Vinext, React, TypeScript, Tailwind CSS v4, Cloudflare Workers, D1, R2, Drizzle, and Better Auth. The shadcn/ui component configuration explicitly selects Base UI primitives. Profile content is stored as a validated, versioned JSON document; draft and published snapshots are kept separately.
 
+One account can manage multiple pages. In the dashboard, choose **Create another page** and give it a unique username, then use the page selector to switch between pages. Each page has its own draft, published content, domains, and analytics.
+
 There is no plan-based block count limit. Each profile document is limited to 900,000 UTF-8 bytes to keep the draft and published snapshots within D1's row size limit.
 
 In the profile editor, creators can adjust the position and zoom of their hero image and upload a separately cropped browser icon. Without a custom icon, the profile image remains the favicon. Changes appear publicly after publishing.
@@ -139,7 +141,7 @@ bun run build
 bun run deploy:prebuilt --secrets-file .prod.secrets
 ```
 
-`bun run deploy` builds and deploys in one command; it needs the production build variables in the environment. To validate without uploading, run `bun run deploy:prebuilt --dry-run` after building. The Node invocation is required by the `cf` TypeScript configuration loader; Bun remains the package manager and script runner. Configure DNS and Worker routes for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca`, and `*.linkeh.ca` in Cloudflare. The Worker has `workersDev: false`, so it needs those routes before serving traffic. Creator subdomains require wildcard DNS and a Worker route. Custom domains must be activated in D1 and Cloudflare for SaaS by an operator; automated onboarding is not implemented.
+`bun run deploy` builds and deploys in one command; it needs the production build variables in the environment. To validate without uploading, run `bun run deploy:prebuilt --dry-run` after building. The Node invocation is required by the `cf` TypeScript configuration loader; Bun remains the package manager and script runner. Configure DNS and Worker routes for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca`, and `*.linkeh.ca` in Cloudflare. The Worker has `workersDev: false`, so it needs those routes before serving traffic. Creator subdomains require wildcard DNS and a Worker route. Custom domains use Cloudflare for SaaS; see the setup below.
 
 ### GitHub auto-deploy with Workers Builds
 
@@ -161,6 +163,7 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 
 - `bun run dev` — local Vinext dev server
 - `bun run build` — production Worker bundle
+- `bun test` — run unit and multiple-page integration tests
 - `bun run typecheck` — strict TypeScript check
 - `bun run lint` — ESLint
 - `bun run format` / `bun run format:check` — format or verify formatting with Prettier
@@ -169,4 +172,14 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 - `bun run deploy` — build and deploy the Vinext Worker and its self-contained response cache
 - `bun run deploy:prebuilt` — deploy an existing production build (used by Workers Builds)
 
-`bun.lock` is the package lockfile. No automated tests are included by design. Vinext's Cloudflare integration is beta; review Cloudflare's compatibility guidance before production use.
+`bun.lock` is the package lockfile. Vinext's Cloudflare integration is beta; review Cloudflare's compatibility guidance before production use.
+
+### Custom domains
+
+For the complete submission and launch checklist, see [the custom-domain launch guide](docs/custom-domain-launch-guide.md).
+
+Configure Cloudflare for SaaS on the Linkeh zone, including a working fallback origin and a route that sends custom-hostname traffic to this Worker. Set build variables `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CNAME_TARGET` (the SaaS routing hostname), and set the Worker secret `CLOUDFLARE_API_TOKEN` to a zone-scoped token with Custom Hostnames and SSL permissions. DNS at the customer remains under their control. Cloudflare for SaaS in this SDK supports subdomains; use a subdomain such as `links.example.com`, rather than assuming apex routing works.
+
+Linkeh first verifies a unique TXT challenge, then provisions the hostname and displays Cloudflare’s DNS records. The customer checks the connection again after adding them. A hostname is routed only when Cloudflare reports both the hostname and certificate active. Existing assisted-setup records can be checked through the same flow. `hasDomainAccess` in `lib/server/domains.ts` is the central entitlement boundary for future billing; removal remains available if access is revoked.
+
+Optional Domain Connect currently automates the ownership TXT step for eligible Cloudflare DNS zones; routing and certificate records still need manual setup. To enable it, submit `docs/linkeh.ca.customdomain.json` to the Domain Connect templates repository and have Cloudflare onboard it, generate an RSA signing key, publish its public key under `domainconnect.linkeh.ca` according to the Domain Connect specification, set build variable `DOMAIN_CONNECT_KEY_HOST` (for example `_dcpubkeyv1`), and set Worker secret `DOMAIN_CONNECT_PRIVATE_KEY` to the PEM private key. The template check must succeed before users can be redirected. Follow the [Domain SDK Domain Connect guide](https://www.domain-sdk.dev/blog/domain-connect) for key publication and Cloudflare onboarding. Without that setup the manual path works normally. Root domains are not supported by this automatic flow.

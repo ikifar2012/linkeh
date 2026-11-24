@@ -8,6 +8,9 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
+import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
+import { ownershipConnectUrl } from "@/lib/server/domain-connect";
+import { getOwnedProfile, getSelectedProfile } from "@/lib/server/selected-profile";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);
@@ -46,24 +49,48 @@ function normalizeCustomHostname(input: string): string | null {
   return hostname;
 }
 
-async function ownedProfile() {
+async function ownedProfile(profileId?: string) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
-  const [profile] = await db
-    .select()
-    .from(profiles)
-    .where(eq(profiles.ownerId, session.user.id))
-    .limit(1);
-  return profile ?? null;
+  return profileId
+    ? getOwnedProfile(session.user.id, profileId)
+    : getSelectedProfile(session.user.id);
 }
 
-export async function listCustomDomains() {
+export async function listCustomDomains(options: { includeProviderDetails?: boolean } = {}) {
   const profile = await ownedProfile();
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
   const rows = await db.select().from(customDomains).where(eq(customDomains.profileId, profile.id));
+  let initialDetails: {
+    status: Awaited<ReturnType<ReturnType<typeof domainClient>["get"]>>["status"];
+    records: Awaited<ReturnType<ReturnType<typeof domainClient>["get"]>>["records"];
+    issues: Awaited<ReturnType<ReturnType<typeof domainClient>["get"]>>["issues"];
+    certificate: Awaited<
+      ReturnType<ReturnType<typeof domainClient>["get"]>
+    >["certificate"]["status"];
+  } | null = null;
+  const verifiedDomain = rows.find((row) => row.verifiedAt !== null);
+  if (verifiedDomain && options.includeProviderDetails) {
+    try {
+      const domain = await domainClient().get(verifiedDomain.hostname, {
+        signal: AbortSignal.timeout(8000),
+      });
+      initialDetails = {
+        status: domain.status,
+        records: domain.records,
+        issues: domain.issues,
+        certificate: domain.certificate.status,
+      };
+    } catch {
+      // The next connection check can retry provisioning or fetching the provider state.
+    }
+  }
   return {
     ok: true as const,
+    profileId: profile.id,
+    cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
+    initialDetails,
     canAdd: true,
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
@@ -77,10 +104,12 @@ export async function listCustomDomains() {
   };
 }
 
-export async function addCustomDomain(input: string) {
-  const profile = await ownedProfile();
+export async function addCustomDomain(input: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  if (!(await hasDomainAccess(profile.id)))
+    return { ok: false as const, error: "Custom domains are not available on your plan." };
   const hostname = normalizeCustomHostname(input);
   if (!hostname)
     return {
@@ -116,11 +145,24 @@ export async function addCustomDomain(input: string) {
   };
 }
 
-export async function removeCustomDomain(domainId: string) {
-  const profile = await ownedProfile();
+export async function removeCustomDomain(domainId: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
   if (!/^[0-9a-f-]{36}$/i.test(domainId)) return { ok: false as const, error: "Invalid domain." };
+  const [domain] = await db
+    .select()
+    .from(customDomains)
+    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .limit(1);
+  if (!domain) return { ok: false as const, error: "Domain not found." };
+  if (domain.verifiedAt) {
+    try {
+      await domainClient().remove(domain.hostname);
+    } catch {
+      return { ok: false as const, error: "Could not disconnect this domain. Please try again." };
+    }
+  }
   const removed = await db
     .delete(customDomains)
     .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
@@ -129,8 +171,87 @@ export async function removeCustomDomain(domainId: string) {
   return { ok: true as const };
 }
 
-export async function saveLinkehAddress(input: string, revision: number) {
-  const profile = await ownedProfile();
+export async function connectDomainDns(domainId: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
+  if (!profile || !(await hasDomainAccess(profile.id)))
+    return { ok: false as const, error: "Custom domains are unavailable." };
+  const [row] = await db
+    .select()
+    .from(customDomains)
+    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .limit(1);
+  if (!row || row.verifiedAt)
+    return { ok: false as const, error: "Domain not found or already verified." };
+  try {
+    const url = await ownershipConnectUrl(row.hostname, row.id);
+    return url
+      ? { ok: true as const, url }
+      : {
+          ok: false as const,
+          error: "Automatic setup isn’t available for this domain yet. Use the DNS record below.",
+        };
+  } catch {
+    return {
+      ok: false as const,
+      error: "Automatic setup isn’t available right now. Use the DNS record below.",
+    };
+  }
+}
+
+/** Re-check DNS and provider state on demand; a redirect is never proof of ownership. */
+export async function refreshCustomDomain(domainId: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
+  if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  if (!(await hasDomainAccess(profile.id)))
+    return { ok: false as const, error: "Custom domains are not available on your plan." };
+  const [row] = await db
+    .select()
+    .from(customDomains)
+    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .limit(1);
+  if (!row) return { ok: false as const, error: "Domain not found." };
+  try {
+    if (!row.verifiedAt) {
+      if (!(await ownershipRecordExists(row.hostname, row.id)))
+        return {
+          ok: false as const,
+          error:
+            "We couldn’t find your verification record yet. Check the name and value, then try again.",
+        };
+      // Persist ownership before provisioning so retries and removal can reconcile an interrupted request.
+      await db
+        .update(customDomains)
+        .set({ verifiedAt: Date.now() })
+        .where(and(eq(customDomains.id, row.id), eq(customDomains.profileId, profile.id)));
+    }
+    const client = domainClient();
+    await client.add(row.hostname);
+    const domain = await client.refresh(row.hostname);
+    await db
+      .update(customDomains)
+      .set({ status: domain.status === "active" ? "active" : "pending" })
+      .where(and(eq(customDomains.id, row.id), eq(customDomains.profileId, profile.id)));
+    revalidatePath("/dashboard");
+    return {
+      ok: true as const,
+      domain: {
+        status: domain.status,
+        records: domain.records,
+        issues: domain.issues,
+        certificate: domain.certificate.status,
+      },
+    };
+  } catch (error) {
+    console.error("Domain refresh failed", error);
+    return {
+      ok: false as const,
+      error: "We couldn’t check your domain right now. Please try again shortly.",
+    };
+  }
+}
+
+export async function saveLinkehAddress(input: string, revision: number, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
   const candidate = validateUsername(input);
   if (!candidate.ok) return { ok: false as const, error: candidate.error };

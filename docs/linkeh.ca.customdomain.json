@@ -1,0 +1,21 @@
+{
+  "providerId": "linkeh.ca",
+  "providerName": "Linkeh",
+  "serviceId": "customdomain",
+  "serviceName": "Linkeh custom domain",
+  "version": 1,
+  "description": "Verify ownership of a domain for Linkeh.",
+  "variableDescription": "%token%: the Linkeh ownership challenge",
+  "syncPubKeyDomain": "domainconnect.linkeh.ca",
+  "syncRedirectDomain": "linkeh.ca",
+  "hostRequired": true,
+  "records": [
+    {
+      "type": "TXT",
+      "groupId": "ownership",
+      "host": "_linkeh-verification",
+      "data": "linkeh-verify=%token%",
+      "ttl": 3600
+    }
+  ]
+}

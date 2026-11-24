@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,26 +31,32 @@ export default function SignupForm({ username }: { username: string }) {
   return (
     <main className="min-h-[100svh] bg-canvas px-5 py-6 text-ink sm:px-8 sm:py-8">
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
-        <Link href="/" className="text-2xl font-semibold tracking-[-.08em]">
-          linkeh<span className="text-accent">.</span>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-.08em]"
+        >
+          <BrandMark />
+          <span>
+            linkeh<span className="text-accent">.</span>
+          </span>
         </Link>
-        <span className="text-xs text-muted">Creator studio / Create account</span>
+        <span className="text-xs text-muted-foreground">Creator studio / Create account</span>
       </header>
       <section className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-6xl items-center gap-10 py-12 lg:grid-cols-[1fr_0.8fr] lg:gap-20">
         <div className="max-w-xl">
-          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted">
+          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted-foreground">
             <span className="h-px w-8 bg-accent" /> START WITH YOUR NAME
           </p>
           <h1 className="mt-6 text-5xl font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
             Let’s make it yours.
           </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-muted">
+          <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
             Choose a passkey, then shape a page for the work and people you want to share.
           </p>
           {username && (
             <p className="mt-8 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-accent pl-4 text-sm">
               <span className="font-semibold break-all">{username.toLowerCase()}.linkeh.ca</span>
-              <span className="text-muted">is your starting idea</span>
+              <span className="text-muted-foreground">is your starting idea</span>
             </p>
           )}
         </div>
@@ -60,7 +67,7 @@ export default function SignupForm({ username }: { username: string }) {
             </span>
             <div>
               <h2 className="text-base font-semibold">Create your passkey</h2>
-              <p className="mt-0.5 text-sm text-muted">No password to remember.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">No password to remember.</p>
             </div>
           </div>
           <Button
@@ -77,11 +84,11 @@ export default function SignupForm({ username }: { username: string }) {
               {error}
             </p>
           )}
-          <p className="mt-5 text-xs leading-5 text-muted">
+          <p className="mt-5 text-xs leading-5 text-muted-foreground">
             Linkeh doesn’t offer account recovery yet. Keep your passkey safe and consider adding a
             second passkey from your account settings.
           </p>
-          <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+          <p className="mt-6 border-t border-line pt-5 text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
               className="font-semibold text-accent underline underline-offset-4"

@@ -3,6 +3,8 @@ import { borderRadiusFor } from "@/lib/profile/theme";
 import type { ProfileBlock } from "@/lib/profile/schema";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
 import { TrackedLink } from "@/components/public-profile-analytics";
+import { MotionProfileItem } from "@/components/motion-profile-link";
+import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 
 type SocialBlock = Extract<ProfileBlock, { type: "socials" }>;
 
@@ -21,6 +23,7 @@ export function ProfileSocialLinks({
     (block) => block.enabled && block.data.items.some((item) => item.url),
   );
   if (!visible.length) return null;
+  let itemIndex = 0;
   return (
     <div className="mb-7 space-y-3">
       {visible.map((block, blockIndex) => {
@@ -52,10 +55,29 @@ export function ProfileSocialLinks({
                 const label = item.label || socialPlatformNames[item.platform];
                 const className =
                   "profile-social public-profile-social inline-flex size-11 items-center justify-center rounded-full";
-                const icon = <SocialIcon platform={item.platform} />;
-                return preview ? (
+                const icon = (
+                  <>
+                    <GlassLayer
+                      tint={0.08}
+                      blur={2}
+                      pull={false}
+                      optics={{
+                        light: 0.8,
+                        rim: 0.8,
+                        bevel: 0.15,
+                        inner: 0,
+                        reflection: 0.5,
+                        refraction: 0.65,
+                        shadow: 0.25,
+                      }}
+                    />
+                    <SocialIcon platform={item.platform} label={item.label} />
+                  </>
+                );
+                const delay = 520 + itemIndex++ * 100;
+                const content = preview ? (
                   <span
-                    key={index}
+                    data-glass-host=""
                     className={className}
                     style={style}
                     aria-label={label}
@@ -65,8 +87,8 @@ export function ProfileSocialLinks({
                   </span>
                 ) : analyticsEnabled ? (
                   <TrackedLink
-                    key={index}
                     username={username}
+                    data-glass-host=""
                     blockId={block.id}
                     href={item.url}
                     target="_blank"
@@ -78,8 +100,8 @@ export function ProfileSocialLinks({
                   </TrackedLink>
                 ) : (
                   <a
-                    key={index}
                     href={item.url}
+                    data-glass-host=""
                     target="_blank"
                     rel="noopener noreferrer"
                     className={className}
@@ -89,6 +111,11 @@ export function ProfileSocialLinks({
                   >
                     {icon}
                   </a>
+                );
+                return (
+                  <MotionProfileItem key={index} delay={delay}>
+                    {content}
+                  </MotionProfileItem>
                 );
               })}
           </nav>

@@ -1,14 +1,17 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import Link from "next/link";
 import { restorePublishedDraft, saveProfile, validateImportedProfile } from "./actions";
 
 export default function DraftRecovery({
   recovery,
+  profileId,
   revision,
 }: {
   recovery: { raw: string | null; canRestore: boolean; username: string };
+  profileId: string;
   revision: number;
 }) {
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export default function DraftRecovery({
     setBusy(true);
     setError("");
     try {
-      const result = await restorePublishedDraft(revision);
+      const result = await restorePublishedDraft(profileId, revision);
       if (!result.ok) setError(result.error);
       else window.location.reload();
     } catch {
@@ -66,6 +69,7 @@ export default function DraftRecovery({
       )
         return;
       const saved = await saveProfile({
+        profileId,
         username: recovery.username,
         document: checked.document,
         revision,
@@ -81,9 +85,9 @@ export default function DraftRecovery({
 
   return (
     <main className="mx-auto max-w-2xl p-6 sm:p-10">
-      <p className="text-sm text-muted">Your profile</p>
+      <p className="text-sm text-muted-foreground">Your profile</p>
       <h1 className="mt-3 text-3xl font-medium tracking-[-.05em]">Let’s protect your work.</h1>
-      <p className="mt-4 text-sm leading-6 text-muted">
+      <p className="mt-4 text-sm leading-6 text-muted-foreground">
         {recovery.raw === null
           ? "We couldn’t find your draft. It hasn’t been replaced with an empty page."
           : "We couldn’t read your saved draft. It hasn’t been replaced with an empty page."}
@@ -92,13 +96,14 @@ export default function DraftRecovery({
       <div className="mt-7 flex flex-wrap gap-3">
         {recovery.raw !== null && (
           <>
-            <button
+            <Button
+              variant="secondary"
               type="button"
               onClick={downloadBackup}
               className="rounded-full border border-line px-5 py-3 text-sm font-medium"
             >
               Download draft backup
-            </button>
+            </Button>
             <label className="cursor-pointer rounded-full border border-line px-5 py-3 text-sm font-medium focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
               Import a backup
               <input
@@ -117,18 +122,18 @@ export default function DraftRecovery({
           </>
         )}
         {recovery.canRestore && (
-          <button
+          <Button
             type="button"
             disabled={busy}
             onClick={() => void restore()}
             className="rounded-full bg-accent px-5 py-3 text-sm font-medium text-accent-contrast disabled:opacity-50"
           >
             {busy ? "Restoring…" : "Restore published page"}
-          </button>
+          </Button>
         )}
       </div>
       {recovery.raw !== null && (
-        <p className="mt-4 text-xs leading-5 text-muted">
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">
           Restoring or importing replaces the damaged draft. Download it first to preserve its
           contents.
         </p>
@@ -140,7 +145,7 @@ export default function DraftRecovery({
       )}
       <Link
         href="/dashboard"
-        className="mt-8 inline-block text-sm text-muted underline underline-offset-4"
+        className="mt-8 inline-block text-sm text-muted-foreground underline underline-offset-4"
       >
         Back to your studio
       </Link>

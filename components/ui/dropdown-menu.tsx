@@ -9,7 +9,7 @@ export function DropdownMenuContent({ children }: { children: React.ReactNode })
   return (
     <Menu.Portal>
       <Menu.Positioner sideOffset={6} align="end" className="z-50">
-        <Menu.Popup className="min-w-48 rounded-xl border border-line bg-surface p-1.5 text-sm text-ink shadow-xl outline-none">
+        <Menu.Popup className="max-h-[min(20rem,var(--available-height))] max-w-[calc(100vw-2rem)] min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1.5 text-sm text-ink shadow-xl outline-none">
           {children}
         </Menu.Popup>
       </Menu.Positioner>
@@ -22,7 +22,7 @@ export function DropdownMenuItem({
 }: Omit<ComponentProps<typeof Menu.Item>, "className"> & { className?: string }) {
   return (
     <Menu.Item
-      className={`flex min-h-10 cursor-default items-center gap-2 rounded-md px-3 outline-none data-highlighted:bg-surface-raised data-disabled:pointer-events-none data-disabled:opacity-40 ${className}`}
+      className={`flex min-h-11 cursor-default items-center gap-2 rounded-md px-3 outline-none data-highlighted:bg-surface-raised data-disabled:pointer-events-none data-disabled:opacity-40 ${className}`}
       {...props}
     />
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import { squareCropPlacement } from "@/lib/client/image-crop";
 
 const formats = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
@@ -95,7 +96,7 @@ export function FaviconPicker({
       <h3 id="favicon-heading" className="text-sm font-medium">
         Browser icon
       </h3>
-      <p className="mt-1 text-xs leading-5 text-muted">
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
         Your favicon appears in browser tabs. Without a custom icon, your profile image is used.
       </p>
       <div className="mt-4 flex items-center gap-4">
@@ -106,7 +107,7 @@ export function FaviconPicker({
             className="size-12 shrink-0 rounded-lg border border-line object-cover"
           />
         ) : (
-          <div className="grid size-12 shrink-0 place-items-center rounded-lg border border-line text-xs text-muted">
+          <div className="grid size-12 shrink-0 place-items-center rounded-lg border border-line text-xs text-muted-foreground">
             Icon
           </div>
         )}
@@ -160,36 +161,37 @@ export function FaviconPicker({
             />
           </div>
           <div className="grid content-start gap-3">
-            {(["x", "y"] as const).map((axis) => (
-              <label key={axis} className="grid gap-1 text-xs text-muted">
-                {axis === "x" ? "Horizontal position" : "Vertical position"}
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={position[axis]}
-                  disabled={disabled || uploading}
-                  onChange={(event) =>
-                    setPosition((current) => ({ ...current, [axis]: Number(event.target.value) }))
-                  }
-                  className="w-full accent-accent"
-                />
-              </label>
-            ))}
-            <label className="grid gap-1 text-xs text-muted">
-              Zoom
-              <input
-                type="range"
+            {(["x", "y"] as const).map((axis) => {
+              const label = axis === "x" ? "Horizontal position" : "Vertical position";
+              return (
+                <div key={axis} className="grid gap-1 text-xs text-muted-foreground">
+                  <span>{label}</span>
+                  <Slider
+                    label={label}
+                    value={position[axis]}
+                    disabled={disabled || uploading}
+                    onValueChange={(value) =>
+                      setPosition((current) => ({ ...current, [axis]: value }))
+                    }
+                  />
+                </div>
+              );
+            })}
+            <div className="grid gap-1 text-xs text-muted-foreground">
+              <span>Zoom</span>
+              <Slider
+                label="Zoom"
                 min={1}
                 max={3}
                 step={0.05}
                 value={zoom}
                 disabled={disabled || uploading}
-                onChange={(event) => setZoom(Number(event.target.value))}
-                className="w-full accent-accent"
+                onValueChange={setZoom}
               />
-            </label>
-            <p className="text-xs text-muted">Animated images are saved as a still icon.</p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Animated images are saved as a still icon.
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button disabled={!loaded || disabled || uploading} onClick={apply}>
                 {uploading ? "Uploading…" : "Use cropped icon"}

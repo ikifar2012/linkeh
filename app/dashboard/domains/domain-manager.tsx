@@ -1,152 +1,721 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { addCustomDomain, removeCustomDomain } from "./actions";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Globe2,
+  Link2,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "@/components/ui/accordion";
+import {
+  addCustomDomain,
+  connectDomainDns,
+  refreshCustomDomain,
+  removeCustomDomain,
+} from "./actions";
 
 type Initial = Awaited<ReturnType<typeof import("./actions").listCustomDomains>>;
-export default function DomainManager({ initial }: { initial: Initial }) {
+type Details = Extract<Awaited<ReturnType<typeof refreshCustomDomain>>, { ok: true }>["domain"];
+
+function RecordValue({ label, value }: { label: string; value: string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus("copied");
+    } catch {
+      setStatus("error");
+    }
+  }
+  return (
+    <div className="min-w-0 py-3 sm:grid sm:grid-cols-[84px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <code className="mt-1 block min-w-0 break-all font-mono text-[13px] leading-5 text-ink sm:mt-0">
+        {value}
+      </code>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => void copy()}
+        aria-label={`Copy ${label}: ${value}`}
+        className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:mt-0"
+      >
+        {status === "copied" ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <Copy size={14} aria-hidden="true" />
+        )}
+        {status === "copied" ? "Copied" : "Copy"}
+      </Button>
+      <span
+        role="status"
+        className={status === "error" ? "text-xs text-danger sm:col-start-2" : "sr-only"}
+      >
+        {status === "error"
+          ? "Couldn’t copy. Select the value to copy it."
+          : status === "copied"
+            ? `${label} copied.`
+            : ""}
+      </span>
+    </div>
+  );
+}
+
+function DnsRecord({ type, name, value }: { type: string; name: string; value: string }) {
+  return (
+    <div className="mt-4 overflow-hidden rounded-xl border border-line bg-canvas px-4">
+      <div className="flex items-center gap-2 border-b border-line py-3">
+        <span className="rounded-md border border-line bg-surface-raised px-2 py-1 font-mono text-xs font-semibold text-ink">
+          {type}
+        </span>
+        <span className="text-xs text-muted-foreground">DNS record</span>
+      </div>
+      <div className="divide-y divide-line">
+        <RecordValue label="Name" value={name} />
+        <RecordValue label={type === "CNAME" ? "Target" : "Value"} value={value} />
+      </div>
+    </div>
+  );
+}
+
+function DomainIllustration() {
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl border border-line bg-canvas p-5 sm:p-6"
+      aria-label="Your domain connects visitors to your Linkeh page"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_75%_0%,rgba(255,255,255,0.06),transparent_65%)]"
+      />
+      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-line bg-surface-raised text-ink">
+            <Globe2 size={24} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink">Your address</p>
+            <p className="mt-1 break-all text-xs text-muted-foreground">links.yourname.com</p>
+          </div>
+        </div>
+        <div
+          className="flex items-center pl-4 text-muted-foreground sm:min-w-8 sm:flex-1 sm:gap-1 sm:pl-0"
+          aria-hidden="true"
+        >
+          <ArrowDown size={16} className="sm:hidden" />
+          <span className="hidden h-px flex-1 bg-current sm:block" />
+          <ArrowRight size={16} className="hidden sm:block" />
+        </div>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-line bg-surface-raised text-ink">
+            <Sparkles size={22} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink">Your page</p>
+            <p className="mt-1 text-xs text-muted-foreground">Made with Linkeh</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function DomainManager({
+  initial,
+  setup = false,
+}: {
+  initial: Initial;
+  setup?: boolean;
+}) {
   const [state, setState] = useState(initial);
   const [hostname, setHostname] = useState("");
+  const [details, setDetails] = useState<Details | null>(
+    initial.ok ? initial.initialDetails : null,
+  );
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [method, setMethod] = useState<"choose" | "manual" | "auto">("choose");
+  const [autoNotice, setAutoNotice] = useState("");
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const domain = initial.ok ? initial.domains.find((item) => !item.verified) : undefined;
+      if (domain && sessionStorage.getItem(`linkeh-domain-connect-${domain.id}`) === "started")
+        setMethod("auto");
+    } catch {
+      // Setup remains available when browser storage is blocked.
+    }
+  }, [initial]);
   async function add() {
     setBusy(true);
-    setNotice("");
-    setError("");
+    setMessage("");
     try {
-      const result = await addCustomDomain(hostname);
+      const result = await addCustomDomain(hostname, state.ok ? state.profileId : "");
       if (result.ok && state.ok) {
         setState({
           ...state,
           domains: [...state.domains, { ...result.domain, createdAt: Date.now(), verified: false }],
         });
         setHostname("");
-        setNotice(`${result.domain.hostname} was added for assisted setup. It isn’t live yet.`);
-      } else if (!result.ok) setError(result.error);
+      } else if (!result.ok) setMessage(result.error);
     } catch {
-      setError("Couldn’t add your domain. Please try again.");
+      setMessage("Couldn’t add your domain. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function refresh(id: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await refreshCustomDomain(id, state.ok ? state.profileId : "");
+      if (result.ok && state.ok) {
+        setDetails(result.domain);
+        try {
+          sessionStorage.removeItem(`linkeh-domain-connect-${id}`);
+        } catch {
+          /* Browser storage is optional. */
+        }
+        setAutoNotice("");
+        setState({
+          ...state,
+          domains: state.domains.map((d) =>
+            d.id === id
+              ? {
+                  ...d,
+                  verified: true,
+                  status: result.domain.status === "active" ? "active" : "pending",
+                }
+              : d,
+          ),
+        });
+      } else if (!result.ok) setMessage(result.error);
+    } catch {
+      setMessage("Couldn’t check your domain. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function connect(id: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await connectDomainDns(id, state.ok ? state.profileId : "");
+      if (result.ok) {
+        try {
+          sessionStorage.setItem(`linkeh-domain-connect-${id}`, "started");
+        } catch {
+          /* Browser storage is optional. */
+        }
+        setMethod("auto");
+        window.location.assign(result.url);
+      } else {
+        setMethod("manual");
+        setAutoNotice(
+          "Automatic setup isn’t available for this domain. Add the record below to continue.",
+        );
+      }
+    } catch {
+      setMethod("manual");
+      setAutoNotice("Automatic setup isn’t available right now. Add the record below to continue.");
     } finally {
       setBusy(false);
     }
   }
   async function remove(id: string) {
-    if (!window.confirm("Remove this domain? It will stop serving your page.")) return;
     setBusy(true);
-    setError("");
-    setNotice("");
+    setMessage("");
     try {
-      const result = await removeCustomDomain(id);
+      const result = await removeCustomDomain(id, state.ok ? state.profileId : "");
       if (result.ok && state.ok) {
-        setState({ ...state, domains: state.domains.filter((domain) => domain.id !== id) });
-        setNotice("Domain removed.");
-      } else if (!result.ok) setError(result.error);
+        setState({ ...state, domains: state.domains.filter((d) => d.id !== id) });
+        setDetails(null);
+        setMethod("choose");
+        setAutoNotice("");
+        try {
+          sessionStorage.removeItem(`linkeh-domain-connect-${id}`);
+        } catch {
+          /* Browser storage is optional. */
+        }
+      } else if (!result.ok) setMessage(result.error);
     } catch {
-      setError("Couldn’t remove your domain. Please try again.");
+      setMessage("Couldn’t remove your domain. Please try again.");
     } finally {
       setBusy(false);
     }
   }
-  return (
-    <>
+  if (!setup) {
+    const domain = state.ok ? state.domains[0] : undefined;
+    return (
       <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
-        {!state.ok ? (
-          <>
-            <>
-              <h2 className="font-medium">Create your page first</h2>
-              <p className="mt-2 text-sm text-muted">
-                Your Linkeh address is the first step toward connecting a domain.
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Custom domain</h2>
+            {!state.ok ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Create a page before connecting a domain.
               </p>
-              <Link
-                href="/dashboard/profile"
-                className="mt-4 inline-block text-sm font-medium underline underline-offset-4"
-              >
-                Create your page
-              </Link>
+            ) : domain ? (
+              <>
+                <p className="mt-2 break-all text-base font-medium">{domain.hostname}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {domain.verified && domain.status === "active"
+                    ? state.profileActive
+                      ? "Connected and ready"
+                      : "Connected; your page is unavailable"
+                    : "Setup in progress"}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Use a domain you own for your Linkeh page.
+              </p>
+            )}
+          </div>
+          <Link
+            href={state.ok ? "/dashboard/domains/connect" : "/dashboard/profile"}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+          >
+            {!state.ok
+              ? "Create your page"
+              : domain
+                ? domain.verified && domain.status === "active"
+                  ? "Manage domain"
+                  : "Continue setup"
+                : "Connect a domain"}
+          </Link>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-7">
+      {!state.ok ? (
+        <div>
+          <h2 className="text-base font-semibold">Create your page first</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You’ll be able to connect a domain after you create a page.
+          </p>
+          <Link
+            href="/dashboard/profile"
+            className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+          >
+            Create your page
+          </Link>
+        </div>
+      ) : (
+        <>
+          {state.domains.length === 0 && (
+            <>
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  Make your page feel like yours.
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Have a domain? Connect an address you own so visitors can find your Linkeh page
+                  there. Your Linkeh address will still work too.
+                </p>
+              </div>
+              <div className="mt-5">
+                <DomainIllustration />
+              </div>
             </>
-          </>
-        ) : (
-          <>
-            <>
-              <h2 className="font-medium">Connect a domain</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Setup is assisted: Linkeh must verify your domain and configure routing before it
-                can serve your page. Adding it here doesn’t activate it automatically.
+          )}
+          {state.domains.length === 0 && (
+            <div className="mt-6">
+              <aside className="mb-6 rounded-xl border border-line bg-canvas p-4 sm:p-5">
+                <h3 className="text-sm font-semibold">
+                  Need a domain? We recommend Cloudflare Registrar.
+                </h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  You can buy a domain and manage its DNS with Cloudflare. Already have a domain?
+                  Keep it with your current provider and connect it here.
+                </p>
+                <a
+                  href="https://www.cloudflare.com/products/registrar/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink hover:text-muted-foreground"
+                >
+                  Explore Cloudflare Registrar <ArrowUpRight size={14} aria-hidden="true" />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </aside>
+              <p className="mb-3 text-xs font-semibold text-muted-foreground">Step 1 of 3</p>
+              <label htmlFor="custom-domain" className="text-sm font-medium">
+                Domain address
+              </label>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Enter the address you want visitors to use, such as links.yourname.com.
               </p>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <input
-                  className="editor-input flex-1"
+              <form
+                className="mt-3 flex flex-col gap-2 sm:flex-row"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void add();
+                }}
+              >
+                <Input
+                  id="custom-domain"
+                  className="editor-input min-w-0 flex-1"
                   inputMode="url"
                   autoCapitalize="none"
                   autoCorrect="off"
-                  autoComplete="off"
                   spellCheck={false}
                   value={hostname}
-                  onChange={(e) => setHostname(e.target.value)}
-                  placeholder="yourname.com"
-                  aria-label="Custom domain hostname"
+                  onChange={(event) => setHostname(event.target.value)}
+                  placeholder="links.yourname.com"
                 />
-                <button
-                  disabled={busy || !hostname || state.domains.length > 0}
-                  onClick={() => void add()}
-                  className="min-h-11 shrink-0 rounded-lg bg-accent px-5 py-3 text-sm text-accent-contrast disabled:opacity-50"
-                >
-                  Add domain
-                </button>
-              </div>
-              {state.domains.length > 0 && (
-                <p className="mt-2 text-xs text-muted">
-                  Remove your current domain before adding another.
-                </p>
-              )}
-            </>
-            {state.domains.length > 0 && (
-              <div className="mt-6 space-y-3">
-                {state.domains.map((domain) => (
-                  <article key={domain.id} className="rounded-lg border border-line p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <strong className="min-w-0 break-all text-sm">{domain.hostname}</strong>
-                      <button
-                        disabled={busy}
-                        onClick={() => void remove(domain.id)}
-                        className="text-xs text-danger"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                    <p className="mt-2 text-xs text-muted">
-                      Status:{" "}
-                      {domain.status === "active" && !domain.verified
-                        ? "awaiting verification"
-                        : domain.status === "active" && !state.profileActive
-                          ? "inactive — profile unavailable"
-                          : domain.status}
-                      .
+                <Button type="submit" disabled={busy || !hostname.trim()}>
+                  {busy ? "Adding…" : "Continue"}
+                </Button>
+              </form>
+            </div>
+          )}
+          {state.domains.map((domain) => {
+            const connected = domain.status === "active" && domain.verified;
+            const remaining =
+              details?.records.filter(
+                (record) => !(record.type === "CNAME" && record.purpose === "routing"),
+              ) ?? [];
+            return (
+              <article key={domain.id} className="mt-6 border-t border-line pt-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="break-all text-lg font-semibold tracking-tight">
+                      {domain.hostname}
+                    </h3>
+                    <p
+                      className={`mt-1 flex items-center gap-2 text-sm ${connected && state.profileActive ? "text-success" : "text-muted-foreground"}`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${connected && state.profileActive ? "bg-success" : "bg-muted-foreground"}`}
+                        aria-hidden="true"
+                      />
+                      {connected
+                        ? state.profileActive
+                          ? "Connected and ready"
+                          : "Connected; your page is unavailable"
+                        : domain.verified
+                          ? "Waiting for connection"
+                          : "Verification needed"}
                     </p>
-                    {domain.status === "pending" && (
-                      <p className="mt-1 break-words text-xs leading-5 text-muted">
-                        Add a TXT record at <code>_linkeh-verification.{domain.hostname}</code> with
-                        the value <code>{domain.verificationTxt}</code>. Linkeh must verify and
-                        activate it before it goes live.
-                      </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setRemoveId(domain.id)}
+                    className="text-danger hover:text-danger"
+                  >
+                    Remove
+                  </Button>
+                </div>
+                {!connected && (
+                  <div className="mt-6">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      {domain.verified ? "Step 3 of 3" : "Step 2 of 3"}
+                    </p>
+                    {!domain.verified ? (
+                      <section aria-label="Verify ownership" className="mt-2">
+                        <h4 className="text-lg font-semibold tracking-tight">
+                          Verify you own this domain
+                        </h4>
+                        {method === "choose" && (
+                          <>
+                            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                              First, we need to confirm the address belongs to you. If your DNS is
+                              managed by Cloudflare, we can help add the verification record.
+                            </p>
+                            <div className="mt-5 flex flex-wrap gap-2">
+                              <Button disabled={busy} onClick={() => void connect(domain.id)}>
+                                <ShieldCheck size={16} aria-hidden="true" />
+                                {busy ? "Checking availability…" : "Continue with Cloudflare"}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => {
+                                  setMethod("manual");
+                                  setMessage("");
+                                }}
+                              >
+                                Set up manually
+                              </Button>
+                            </div>
+                            <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                              Using another DNS provider? Choose manual setup.
+                            </p>
+                          </>
+                        )}
+                        {method === "auto" && (
+                          <>
+                            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                              If you approved the change in Cloudflare, return here and check the
+                              record. Approval alone doesn’t verify ownership.
+                            </p>
+                            <div className="mt-5 flex flex-wrap gap-2">
+                              <Button disabled={busy} onClick={() => void refresh(domain.id)}>
+                                {busy ? "Checking…" : "Check verification"}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => {
+                                  setMethod("manual");
+                                  setMessage("");
+                                }}
+                              >
+                                Use manual setup
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                        {method === "manual" && (
+                          <>
+                            {autoNotice && (
+                              <p
+                                role="status"
+                                className="mt-3 rounded-lg border border-line bg-surface-raised p-3 text-sm leading-6 text-ink"
+                              >
+                                {autoNotice}
+                              </p>
+                            )}
+                            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                              Add this TXT record at the provider that manages your DNS. It acts
+                              like a note that tells us the address belongs to you.
+                            </p>
+                            <DnsRecord
+                              type="TXT"
+                              name={`_linkeh-verification.${domain.hostname}`}
+                              value={domain.verificationTxt}
+                            />
+                            <div className="mt-5 flex flex-wrap gap-2">
+                              <Button disabled={busy} onClick={() => void refresh(domain.id)}>
+                                {busy ? "Checking…" : "Check verification"}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                disabled={busy}
+                                onClick={() => {
+                                  setMethod("choose");
+                                  setMessage("");
+                                  setAutoNotice("");
+                                }}
+                              >
+                                Back
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </section>
+                    ) : (
+                      <section aria-label="Connect domain" className="mt-2">
+                        <h4 className="text-lg font-semibold tracking-tight">
+                          Point your domain to Linkeh
+                        </h4>
+                        <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+                          Ownership verified. Add this CNAME record at your DNS provider; it tells
+                          visitors’ browsers where to find your page.
+                        </p>
+                        {state.cnameTarget ? (
+                          <DnsRecord
+                            type="CNAME"
+                            name={domain.hostname}
+                            value={state.cnameTarget}
+                          />
+                        ) : (
+                          <p className="mt-3 text-sm text-muted-foreground">
+                            The connection target is not configured yet. Please try again later.
+                          </p>
+                        )}
+                        {remaining.length > 0 && (
+                          <div className="mt-5">
+                            <h5 className="text-sm font-medium">Additional records</h5>
+                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                              Add these records too, so your domain and certificate can be verified.
+                            </p>
+                            {remaining.map((record, index) => (
+                              <DnsRecord
+                                key={`${record.type}-${record.name}-${index}`}
+                                type={record.type}
+                                name={record.name}
+                                value={record.value}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                          DNS changes and the security certificate can take a little while to become
+                          ready.
+                        </p>
+                        <Button
+                          className="mt-5"
+                          disabled={busy}
+                          onClick={() => void refresh(domain.id)}
+                        >
+                          <Link2 size={15} aria-hidden="true" />
+                          {busy ? "Checking…" : "Check connection"}
+                        </Button>
+                      </section>
                     )}
-                  </article>
+                  </div>
+                )}
+                {connected && (
+                  <div className="mt-5 rounded-xl border border-line bg-canvas p-4 text-sm text-muted-foreground">
+                    Your domain is connected.{" "}
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void refresh(domain.id)}
+                      className="min-h-11 px-2 font-medium text-ink hover:text-muted-foreground"
+                    >
+                      {busy ? "Checking…" : "Check connection"}
+                    </Button>
+                    <Accordion className="mt-3 border-t border-line">
+                      <AccordionItem value="records" className="border-b-0">
+                        <AccordionTrigger>View DNS records</AccordionTrigger>
+                        <AccordionContent>
+                          {state.cnameTarget && (
+                            <DnsRecord
+                              type="CNAME"
+                              name={domain.hostname}
+                              value={state.cnameTarget}
+                            />
+                          )}
+                          {remaining.map((record, index) => (
+                            <DnsRecord
+                              key={`${record.type}-${record.name}-${index}`}
+                              type={record.type}
+                              name={record.name}
+                              value={record.value}
+                            />
+                          ))}
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
+                  </div>
+                )}
+                {details?.issues.map((issue, index) => (
+                  <p key={`${issue.code}-${index}`} className="mt-3 text-sm text-muted-foreground">
+                    {issue.message}
+                  </p>
                 ))}
-              </div>
-            )}
-          </>
-        )}
-        {notice && (
-          <p role="status" className="mt-4 rounded-xl bg-success/10 p-3 text-sm text-success">
-            {notice}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-4 rounded-xl bg-danger/10 p-3 text-sm text-danger">
-            {error}
-          </p>
-        )}
-      </section>
-    </>
+              </article>
+            );
+          })}
+          <Accordion className="mt-6 border-t border-line">
+            <AccordionItem value="dns">
+              <AccordionTrigger>Need help with DNS?</AccordionTrigger>
+              <AccordionContent>
+                <div className="mt-4 max-w-2xl space-y-4 text-sm leading-6 text-muted-foreground">
+                  <p>
+                    DNS records are settings that tell the internet what to do with your domain.
+                    Your DNS provider may be different from the company where you bought it.
+                  </p>
+                  <ol className="list-decimal space-y-2 pl-5">
+                    <li>
+                      Sign in to the service that manages your domain’s DNS and open its DNS records
+                      or zone settings.
+                    </li>
+                    <li>
+                      Add the TXT record shown in the verification step. Copy its name and value,
+                      save it, then return here and check verification.
+                    </li>
+                    <li>
+                      Once verified, add the CNAME record shown in the connection step. Add any
+                      additional records shown, then check the connection.
+                    </li>
+                  </ol>
+                  <p>
+                    Some providers add your domain to the name automatically. For example, for{" "}
+                    <code className="text-ink">links.example.com</code>, a provider may ask for{" "}
+                    <code className="text-ink">links</code> rather than the full name. Use the
+                    default or automatic TTL if asked.
+                  </p>
+                  <p>
+                    DNS changes can take time to appear. If a check fails, confirm the record type,
+                    name, and value, then try again later. An existing record at the same name can
+                    conflict with a CNAME; check with your DNS provider before changing it.
+                  </p>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="dnssec">
+              <AccordionTrigger>What is DNSSEC?</AccordionTrigger>
+              <AccordionContent>
+                <div className="mt-4 max-w-2xl space-y-3 text-sm leading-6 text-muted-foreground">
+                  <p>
+                    DNSSEC is a separate security feature that helps visitors verify that DNS
+                    answers for your domain are authentic. It is not the TXT or CNAME record used to
+                    connect your Linkeh page.
+                  </p>
+                  <p>
+                    If you choose to enable DNSSEC, follow your DNS provider’s instructions. If you
+                    move DNS providers, follow their migration steps carefully; mismatched DNSSEC
+                    settings can interrupt your website or email.
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    <a
+                      href="https://developers.cloudflare.com/registrar/get-started/enable-dnssec/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-ink hover:text-muted-foreground"
+                    >
+                      Cloudflare DNSSEC guide <ArrowUpRight size={13} aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                    <a
+                      href="https://developers.cloudflare.com/dns/dnssec/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-ink hover:text-muted-foreground"
+                    >
+                      DNSSEC and changing providers <ArrowUpRight size={13} aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </>
+      )}
+      <ConfirmDialog
+        open={removeId !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveId(null);
+        }}
+        title="Remove custom domain?"
+        description="This address will stop serving your page. Your Linkeh address will keep working."
+        actionLabel="Remove domain"
+        disabled={busy}
+        onConfirm={() => {
+          if (removeId) void remove(removeId);
+          setRemoveId(null);
+        }}
+      />
+      {message && (
+        <p
+          role="status"
+          className="mt-4 rounded-xl border border-danger/20 bg-danger/10 p-3 text-sm text-danger"
+        >
+          {message}
+        </p>
+      )}
+    </section>
   );
 }
