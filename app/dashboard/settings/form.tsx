@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { removePasskey as removePasskeyAction } from "./actions";
+import { RecoveryEmail } from "./recovery-email";
+import { DeleteAccount } from "./delete-account";
+import { AnalyticsPrivacy } from "./analytics-privacy";
 
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
 
@@ -90,7 +93,9 @@ export default function SettingsForm() {
       <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Your account.</h1>
       <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="font-medium">Sign out</h2>
-        <p className="mt-2 text-sm text-muted-foreground">End your current Linkeh session on this device.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          End your current Linkeh session on this device.
+        </p>
         <Button
           variant="secondary"
           onClick={() => void logout()}
@@ -107,7 +112,7 @@ export default function SettingsForm() {
         <h2 className="font-medium">Passkeys</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Use Face ID, Touch ID, Windows Hello, a device PIN, or a security key. Add a second
-          passkey so you have a backup; email recovery isn’t available.
+          passkey so you have a backup.
         </p>
         {loading && (
           <p role="status" className="mt-4 text-sm text-muted-foreground">
@@ -115,7 +120,9 @@ export default function SettingsForm() {
           </p>
         )}
         {!loading && !error && passkeys.length === 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">No passkeys are available on this account yet.</p>
+          <p className="mt-4 text-sm text-muted-foreground">
+            No passkeys are available on this account yet.
+          </p>
         )}
         <ul className="mt-4 space-y-2">
           {passkeys.map((passkey) => (
@@ -163,6 +170,9 @@ export default function SettingsForm() {
           </Button>
         </form>
       </section>
+      <AnalyticsPrivacy />
+      <RecoveryEmail />
+      <DeleteAccount />
       <ConfirmDialog
         open={pendingRemoval !== null}
         onOpenChange={(open) => {

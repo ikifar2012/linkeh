@@ -70,7 +70,18 @@ export async function reserveUploadAllowance(userId: string): Promise<void> {
     );
 }
 
+async function accountAcceptsUploads(userId: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT id FROM user WHERE id = ? AND NOT EXISTS (SELECT 1 FROM account_deletions WHERE user_id = ?)`,
+  )
+    .bind(userId, userId)
+    .first();
+  return Boolean(row);
+}
+
 export async function storeProfileImage(file: File, userId: string): Promise<{ url: string }> {
+  if (!(await accountAcceptsUploads(userId)))
+    throw new Error("Image uploads are unavailable while account deletion is in progress.");
   if (!allowedTypes.has(file.type))
     throw new Error("Choose a JPEG, PNG, WebP, AVIF, or GIF image.");
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES)
@@ -82,11 +93,18 @@ export async function storeProfileImage(file: File, userId: string): Promise<{ u
   await env.MEDIA.put(key, bytes, {
     httpMetadata: {
       contentType: file.type,
-      cacheControl: "public, max-age=31536000, immutable",
+      cacheControl: "public, max-age=3600",
       contentDisposition: "inline",
     },
     customMetadata: { owner: userId },
   });
+  // An upload may have started before deletion was requested. Never leave it behind.
+  try {
+    if (!(await accountAcceptsUploads(userId))) throw new Error("Account deletion is in progress.");
+  } catch (error) {
+    await env.MEDIA.delete(key);
+    throw error;
+  }
   const mediaOrigin = (env as unknown as { MEDIA_BASE_URL?: string }).MEDIA_BASE_URL?.replace(
     /\/$/,
     "",

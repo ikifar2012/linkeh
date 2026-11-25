@@ -96,7 +96,7 @@ export async function getPublishedProfile(username: string) {
       username: row.profile.username,
       document: migrateProfileDocument(JSON.parse(row.document.publishedJson)),
       publishedAt: row.document.publishedAt,
-      analyticsEnabled: true,
+      analyticsEnabled: row.profile.analyticsEnabled,
     };
   } catch {
     return null;

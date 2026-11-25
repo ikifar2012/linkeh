@@ -119,6 +119,7 @@ export const profiles = sqliteTable(
       .notNull()
       .default("active"),
     analyticsPrunedAt: integer("analytics_pruned_at").notNull().default(0),
+    analyticsEnabled: integer("analytics_enabled", { mode: "boolean" }).notNull().default(true),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -187,3 +188,99 @@ export const assetUploadLimits = sqliteTable("asset_upload_limits", {
 
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
+
+export const shortLinks = sqliteTable(
+  "short_links",
+  {
+    id: text("id").primaryKey(),
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    destination: text("destination").notNull(),
+    title: text("title").notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("short_links_profile_slug_unique").on(table.profileId, table.slug),
+    index("short_links_profile_idx").on(table.profileId),
+  ],
+);
+
+export const shortLinkClicks = sqliteTable(
+  "short_link_clicks",
+  {
+    shortLinkId: text("short_link_id")
+      .notNull()
+      .references(() => shortLinks.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    referrerHost: text("referrer_host").notNull().default(""),
+    clicks: integer("clicks").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("short_link_clicks_bucket_unique").on(
+      table.shortLinkId,
+      table.day,
+      table.referrerHost,
+    ),
+  ],
+);
+
+/** Recovery addresses are separate from Better Auth's passkey-only identity email. */
+export const recoveryEmails = sqliteTable(
+  "recovery_emails",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    verifiedAt: integer("verified_at").notNull(),
+  },
+  (table) => [uniqueIndex("recovery_emails_email_unique").on(table.email)],
+);
+
+export const recoveryEmailChallenges = sqliteTable("recovery_email_challenges", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+});
+
+export const recoveryTokens = sqliteTable(
+  "recovery_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (table) => [index("recovery_tokens_expires_idx").on(table.expiresAt)],
+);
+
+/** Keeps account deletion retryable while external assets are being removed. */
+export const accountDeletions = sqliteTable("account_deletions", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  requestedAt: integer("requested_at").notNull(),
+});
+
+/** In-flight uploads prevent final account deletion until their R2 writes finish. */
+export const assetUploadLeases = sqliteTable(
+  "asset_upload_leases",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    startedAt: integer("started_at").notNull(),
+  },
+  (table) => [index("asset_upload_leases_user_idx").on(table.userId)],
+);

@@ -1,4 +1,5 @@
 import SignupForm from "./form";
+import { privacyDetails } from "@/lib/server/privacy";
 import { validateUsername } from "@/lib/username";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -18,5 +19,10 @@ export default async function SignupPage({
         ? `/dashboard/profile?username=${encodeURIComponent(candidate.username)}`
         : "/dashboard/profile",
     );
-  return <SignupForm username={candidate.ok ? candidate.username : ""} />;
+  return (
+    <SignupForm
+      username={candidate.ok ? candidate.username : ""}
+      privacyAvailable={Boolean(privacyDetails())}
+    />
+  );
 }

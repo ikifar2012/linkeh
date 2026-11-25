@@ -39,3 +39,189 @@ export async function removePasskey(
     };
   return { ok: true };
 }
+
+const DELETE_WINDOW_MS = 5 * 60_000;
+
+/** Sign the pre-reauth session so a different account cannot be deleted accidentally. */
+async function deletionProof(userId: string, sessionId: string, issuedAt: number) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode((env as unknown as CloudflareEnv).BETTER_AUTH_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const value = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`delete-account:${userId}:${sessionId}:${issuedAt}`),
+  );
+  return Array.from(new Uint8Array(value), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function equalProof(a: string, b: string) {
+  if (!/^[a-f0-9]{64}$/.test(a) || !/^[a-f0-9]{64}$/.test(b)) return false;
+  let difference = 0;
+  for (let i = 0; i < 64; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+export async function prepareAccountDeletion() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return { ok: false as const, error: "Sign in to manage your account." };
+  const domain = await env.DB.prepare(
+    `SELECT d.hostname FROM custom_domains d INNER JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ? LIMIT 1`,
+  )
+    .bind(session.user.id)
+    .first<{ hostname: string }>();
+  if (domain)
+    return {
+      ok: false as const,
+      error:
+        "Remove your custom domains in Domains before deleting your account. This disconnects them from Linkeh.",
+    };
+  const issuedAt = Date.now();
+  return {
+    ok: true as const,
+    userId: session.user.id,
+    sessionId: session.session.id,
+    issuedAt,
+    proof: await deletionProof(session.user.id, session.session.id, issuedAt),
+  };
+}
+export async function deleteAccount(input: {
+  userId: string;
+  sessionId: string;
+  issuedAt: number;
+  proof: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (
+    !session?.user ||
+    !input ||
+    typeof input.userId !== "string" ||
+    typeof input.sessionId !== "string" ||
+    typeof input.proof !== "string" ||
+    !Number.isSafeInteger(input.issuedAt)
+  )
+    return { ok: false, error: "Sign in and try again." };
+  const now = Date.now();
+  const started = new Date(session.session.createdAt).getTime();
+  if (
+    !Number.isFinite(started) ||
+    input.userId !== session.user.id ||
+    input.sessionId === session.session.id ||
+    input.issuedAt > now ||
+    now - input.issuedAt > DELETE_WINDOW_MS ||
+    started < input.issuedAt - 1000 ||
+    now - started > DELETE_WINDOW_MS ||
+    !equalProof(input.proof, await deletionProof(input.userId, input.sessionId, input.issuedAt))
+  )
+    return { ok: false, error: "Verify with a passkey for this account and try again." };
+  // Serialize against domain creation before starting irreversible cleanup.
+  const locked = await env.DB.prepare(
+    `INSERT INTO account_deletions (user_id, requested_at)
+    SELECT ?, ? WHERE EXISTS (SELECT 1 FROM user WHERE id = ?)
+    AND NOT EXISTS (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?)
+    ON CONFLICT(user_id) DO UPDATE SET requested_at = excluded.requested_at RETURNING user_id`,
+  )
+    .bind(input.userId, now, input.userId, input.userId)
+    .first();
+  if (!locked)
+    return {
+      ok: false,
+      error: "Remove your custom domains in Domains before deleting your account.",
+    };
+  try {
+    // Expire abandoned leases only after a generous window; a live upload must finish first.
+    await env.DB.prepare("DELETE FROM asset_upload_leases WHERE user_id = ? AND started_at < ?")
+      .bind(input.userId, now - 24 * 3600_000)
+      .run();
+    const upload = await env.DB.prepare(
+      "SELECT id FROM asset_upload_leases WHERE user_id = ? LIMIT 1",
+    )
+      .bind(input.userId)
+      .first();
+    if (upload)
+      return {
+        ok: false,
+        error: "An image upload is still finishing. Wait a moment, then retry deletion.",
+      };
+    let cursor: string | undefined;
+    do {
+      const page = await env.MEDIA.list({
+        prefix: "profiles/",
+        include: ["customMetadata"],
+        limit: 1000,
+        cursor,
+      });
+      const owned = page.objects
+        .filter((object) => object.customMetadata?.owner === input.userId)
+        .map((object) => object.key);
+      if (owned.length) await env.MEDIA.delete(owned);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    // Refuse the final deletion if a domain was connected concurrently.
+    const guards = `EXISTS (SELECT 1 FROM user WHERE id = ?) AND NOT EXISTS
+      (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM asset_upload_leases WHERE user_id = ?)`;
+    const [, removed] = await env.DB.batch([
+      env.DB.prepare(
+        `DELETE FROM verification WHERE json_extract(CASE WHEN json_valid(value) THEN value ELSE '{}' END, '$.userData.id') = ? AND ${guards}`,
+      ).bind(input.userId, input.userId, input.userId, input.userId),
+      env.DB.prepare(`DELETE FROM user WHERE id = ? AND ${guards} RETURNING id`).bind(
+        input.userId,
+        input.userId,
+        input.userId,
+        input.userId,
+      ),
+    ]);
+    if (!removed.results.length)
+      return {
+        ok: false,
+        error:
+          "Remove your custom domains in Domains, then retry deletion. Image uploads are paused until deletion completes.",
+      };
+    return { ok: true };
+  } catch (error) {
+    console.error("Account deletion cleanup failed", error);
+    return {
+      ok: false,
+      error:
+        "Deletion couldn’t finish. Some images may already be removed and uploads are paused. Please retry.",
+    };
+  }
+}
+
+export async function analyticsPrivacySetting() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return null;
+  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const profile = await getSelectedProfile(session.user.id);
+  return profile ? { enabled: profile.analyticsEnabled, username: profile.username } : null;
+}
+export async function setAnalyticsPrivacy(enabled: boolean) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user || typeof enabled !== "boolean") return { ok: false };
+  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const profile = await getSelectedProfile(session.user.id);
+  if (!profile) return { ok: false };
+  await env.DB.prepare("UPDATE profiles SET analytics_enabled = ? WHERE id = ? AND owner_id = ?")
+    .bind(enabled ? 1 : 0, profile.id, session.user.id)
+    .run();
+  const { revalidatePath } = await import("next/cache");
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+export async function clearAnalyticsData() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return { ok: false };
+  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const profile = await getSelectedProfile(session.user.id);
+  if (!profile) return { ok: false };
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM analytics_events WHERE profile_id = ?").bind(profile.id),
+    env.DB.prepare(
+      "DELETE FROM short_link_clicks WHERE short_link_id IN (SELECT id FROM short_links WHERE profile_id = ?)",
+    ).bind(profile.id),
+  ]);
+  return { ok: true };
+}

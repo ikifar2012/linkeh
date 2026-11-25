@@ -12,6 +12,9 @@ export function proxy(request: NextRequest) {
   const authOrDashboardRoute =
     path === "/login" ||
     path === "/signup" ||
+    path === "/recovery" ||
+    path.startsWith("/recovery/") ||
+    path.startsWith("/api/recovery/") ||
     path === "/dashboard" ||
     path.startsWith("/dashboard/") ||
     path === "/api/auth" ||
@@ -33,6 +36,25 @@ export function proxy(request: NextRequest) {
     destination.protocol = "https:";
     destination.port = "";
     return NextResponse.redirect(destination, 308);
+  }
+
+  // Custom-domain root paths are short links. The destination route verifies
+  // that the hostname is connected and active before resolving the slug.
+  const customHost =
+    hostname !== "localhost" &&
+    hostname !== "127.0.0.1" &&
+    !hostname.endsWith(".localhost") &&
+    hostname !== "linkeh.ca" &&
+    !hostname.endsWith(".linkeh.ca");
+  if (customHost && path.startsWith("/s/")) return new NextResponse("Not found", { status: 404 });
+  if (
+    customHost &&
+    /^\/[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(path) &&
+    !["forgot-password", "reset-password"].includes(path.slice(1))
+  ) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = `/s${path}`;
+    return NextResponse.rewrite(destination);
   }
 
   if (hostname !== "www.linkeh.ca") return NextResponse.next();

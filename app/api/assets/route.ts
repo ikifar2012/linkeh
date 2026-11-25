@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
+import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
 import {
   reserveUploadAllowance,
@@ -13,10 +14,32 @@ export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user)
     return NextResponse.json({ error: "Sign in to upload images." }, { status: 401 });
+  const userId = session.user.id;
+  const leaseId = crypto.randomUUID();
+  const lease = await env.DB.prepare(
+    `INSERT INTO asset_upload_leases (id, user_id, started_at)
+    SELECT ?, id, ? FROM user WHERE id = ? AND NOT EXISTS
+      (SELECT 1 FROM account_deletions WHERE user_id = ?) RETURNING id`,
+  )
+    .bind(leaseId, Date.now(), userId, userId)
+    .first();
+  if (!lease)
+    return NextResponse.json(
+      { error: "Uploads are unavailable while account deletion is in progress." },
+      { status: 409 },
+    );
+  try {
+    return await processUpload(request, userId);
+  } finally {
+    await env.DB.prepare("DELETE FROM asset_upload_leases WHERE id = ?").bind(leaseId).run();
+  }
+}
+
+async function processUpload(request: Request, userId: string) {
   try {
     // Consume the per-account quota before reading or parsing attacker-controlled
     // multipart data, then cap the actual streamed body (Content-Length is optional).
-    await reserveUploadAllowance(session.user.id);
+    await reserveUploadAllowance(userId);
   } catch (error) {
     if (error instanceof UploadRateLimitError)
       return NextResponse.json(
@@ -74,7 +97,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File))
     return NextResponse.json({ error: "Select an image to upload." }, { status: 400 });
   try {
-    return NextResponse.json(await storeProfileImage(file, session.user.id), { status: 201 });
+    return NextResponse.json(await storeProfileImage(file, userId), { status: 201 });
   } catch (error) {
     if (error instanceof UploadRateLimitError)
       return NextResponse.json(

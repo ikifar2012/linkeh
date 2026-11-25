@@ -110,6 +110,14 @@ export async function addCustomDomain(input: string, profileId: string) {
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
   if (!(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are not available on your plan." };
+  const deletion = await env.DB.prepare("SELECT 1 FROM account_deletions WHERE user_id = ?")
+    .bind(profile.ownerId)
+    .first();
+  if (deletion)
+    return {
+      ok: false as const,
+      error: "Cannot add a domain while account deletion is in progress.",
+    };
   const hostname = normalizeCustomHostname(input);
   if (!hostname)
     return {

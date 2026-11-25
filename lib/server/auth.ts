@@ -1,4 +1,11 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import {
+  RECOVERY_CONTEXT,
+  RECOVERY_COOKIE,
+  recoveryTokenUser,
+  consumeRecoveryToken,
+} from "@/lib/server/recovery";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
@@ -44,10 +51,38 @@ export const auth = betterAuth({
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
       registration: {
         requireSession: false,
-        resolveUser: async () => ({ id: crypto.randomUUID(), name: "Linkeh creator" }),
-        afterVerification: async ({ ctx, user }) => {
+        resolveUser: async ({ ctx, context }) => {
+          if (context === RECOVERY_CONTEXT) {
+            const token = ctx.getCookie(RECOVERY_COOKIE);
+            const recovery = await recoveryTokenUser(token);
+            if (!recovery)
+              throw new APIError("UNAUTHORIZED", { message: "Recovery link expired or invalid." });
+            return { id: recovery.userId, name: "Linkeh creator" };
+          }
+          if (context)
+            throw new APIError("BAD_REQUEST", { message: "Invalid registration context." });
+          return { id: crypto.randomUUID(), name: "Linkeh creator" };
+        },
+        afterVerification: async ({ ctx, user, context }) => {
+          const deleting = await runtimeEnv.DB.prepare(
+            "SELECT 1 FROM account_deletions WHERE user_id = ?",
+          )
+            .bind(user.id)
+            .first();
+          if (deleting)
+            throw new APIError("FORBIDDEN", { message: "Account deletion is in progress." });
+          if (context === RECOVERY_CONTEXT) {
+            const consumed = await consumeRecoveryToken(ctx.getCookie(RECOVERY_COOKIE), user.id);
+            if (!consumed)
+              throw new APIError("UNAUTHORIZED", {
+                message: "Recovery link expired or already used.",
+              });
+            return { userId: user.id };
+          }
           const existing = await ctx.context.internalAdapter.findUserById(user.id);
           if (existing) return;
+          if (ctx.context.session?.user?.id)
+            throw new APIError("UNAUTHORIZED", { message: "This account is no longer available." });
           const created = await ctx.context.internalAdapter.createUser(
             {
               name: "Linkeh creator",

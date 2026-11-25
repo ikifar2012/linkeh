@@ -50,6 +50,14 @@ export default defineConfig(({ mode, isPreview }) => {
         BASE_DOMAIN: bindings.text(production ? "linkeh.ca" : "localhost"),
         MEDIA_BASE_URL: bindings.text(process.env.MEDIA_BASE_URL ?? ""),
         BETTER_AUTH_SECRET: bindings.secret(),
+        NIGHTMAIL_API_KEY: bindings.secret(),
+        NIGHTMAIL_FROM: bindings.text(process.env.NIGHTMAIL_FROM ?? ""),
+        PRIVACY_OPERATOR_NAME: bindings.text(
+          process.env.PRIVACY_OPERATOR_NAME ?? "Matheson Steplock",
+        ),
+        PRIVACY_CONTACT_EMAIL: bindings.text(
+          process.env.PRIVACY_CONTACT_EMAIL ?? "privacy@mathesonsteplock.ca",
+        ),
         CLOUDFLARE_API_TOKEN: bindings.secret(),
         DOMAIN_CONNECT_PRIVATE_KEY: bindings.secret(),
         DOMAIN_CONNECT_KEY_HOST: bindings.text(process.env.DOMAIN_CONNECT_KEY_HOST ?? ""),

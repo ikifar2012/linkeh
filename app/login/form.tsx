@@ -65,7 +65,9 @@ export default function LoginForm({
             </span>
             <div>
               <h2 className="text-base font-semibold">Sign in with a passkey</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">Use your device or password manager.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Use your device or password manager.
+              </p>
             </div>
           </div>
           <div className="mt-6 grid gap-3">
@@ -79,6 +81,14 @@ export default function LoginForm({
               {busy ? "Waiting for passkey…" : "Continue with passkey"}
             </Button>
           </div>
+          <p className="mt-4 text-sm">
+            <Link
+              href="/recovery"
+              className="text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Lost your passkey?
+            </Link>
+          </p>
           {error && (
             <p role="alert" className="mt-4 text-sm text-danger">
               {error}

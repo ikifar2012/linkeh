@@ -96,6 +96,8 @@ export async function POST(request: Request) {
     .limit(1);
   if (!row?.document.publishedJson)
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
+  if (!row.profile.analyticsEnabled)
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   let published;
   try {
     published = migrateProfileDocument(JSON.parse(row.document.publishedJson));
@@ -141,6 +143,7 @@ export async function POST(request: Request) {
     INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host)
     SELECT ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ? AND occurred_at >= ?) < 300
+      AND EXISTS (SELECT 1 FROM profiles WHERE id = ? AND analytics_enabled = 1)
   `,
   )
     .bind(
@@ -152,6 +155,7 @@ export async function POST(request: Request) {
       referrerHost,
       row.profile.id,
       windowStart,
+      row.profile.id,
     )
     .run();
   if (result.meta.changes === 0)

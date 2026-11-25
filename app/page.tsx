@@ -1,12 +1,13 @@
-import { BrandMark } from "@/components/brand-mark";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
+import { privacyDetails } from "@/lib/server/privacy";
 import { resolveHostname } from "@/lib/server/hostname";
 import {
   HomeSessionProvider,
+  HomeBrand,
   HomeNavAction,
   HomeHeroAction,
   HomeFooterActions,
@@ -54,15 +55,7 @@ export default async function Home() {
       <main className="relative bg-canvas text-ink">
         <header className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 sm:pt-6">
           <div className="home-nav mx-auto flex w-full max-w-5xl items-center justify-between rounded-full border border-white/15 px-5 py-2.5 sm:px-6">
-            <a
-              href="/"
-              className="home-logo inline-flex items-center gap-2 text-2xl font-semibold tracking-[-.07em]"
-            >
-              <BrandMark />
-              <span>
-                linkeh<span className="home-logo-dot text-accent">.</span>
-              </span>
-            </a>
+            <HomeBrand />
             <nav aria-label="Main navigation" className="flex items-center gap-5">
               <HomeNavAction />
             </nav>
@@ -92,6 +85,11 @@ export default async function Home() {
               <span className="ml-3">A little space for everything you are.</span>
             </div>
             <nav aria-label="Footer navigation" className="flex gap-6">
+              {privacyDetails() && (
+                <a href="/privacy" className="hover:text-ink">
+                  Privacy
+                </a>
+              )}
               <HomeFooterActions />
             </nav>
           </div>

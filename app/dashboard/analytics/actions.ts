@@ -35,7 +35,7 @@ export async function loadAnalyticsOverview(): Promise<Pick<
     .where(and(eq(analyticsEvents.profileId, profile.id), gte(analyticsEvents.occurredAt, since)))
     .groupBy(analyticsEvents.kind);
   return {
-    enabled: true,
+    enabled: profile.analyticsEnabled,
     views30d: counts.find((item) => item.kind === "view")?.count ?? 0,
     clicks30d: counts.find((item) => item.kind === "click")?.count ?? 0,
   };
@@ -150,7 +150,7 @@ export async function loadAnalytics(): Promise<AnalyticsSummary | null> {
   const unattributedViews = unattributed?.views ?? 0;
   const listedReferrerViews = referrers.reduce((total, item) => total + item.views, 0);
   return {
-    enabled: true,
+    enabled: profile.analyticsEnabled,
     views30d,
     clicks30d: counts.find((item) => item.kind === "click")?.count ?? 0,
     days: [...days.values()],

@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { privacyDetails } from "@/lib/server/privacy";
+
+export const metadata = {
+  title: "Privacy · Linkeh",
+  description: "How Linkeh handles information.",
+};
+export const dynamic = "force-dynamic";
+export default function PrivacyPage() {
+  const privacy = privacyDetails();
+  if (!privacy) notFound();
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
+      <Link href="/" className="text-sm text-muted-foreground hover:text-ink">
+        ← Back to Linkeh
+      </Link>
+      <h1 className="mt-8 text-4xl font-semibold tracking-tight">Privacy at Linkeh</h1>
+      <p className="mt-4 text-sm text-muted-foreground">Last updated November 24, 2026</p>
+      <div className="mt-8 space-y-8 text-sm leading-7 text-muted-foreground">
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Who we are</h2>
+          <p className="mt-2">
+            Linkeh is operated by {privacy.operator}. For privacy questions, access or correction
+            requests, or help deleting information, contact{" "}
+            <a className="text-ink underline" href={`mailto:${privacy.email}`}>
+              {privacy.email}
+            </a>
+            .
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Information we use</h2>
+          <p className="mt-2">
+            We store account and session information needed to provide the service, including
+            passkey public credentials, session IP addresses and browser information. Your passkey’s
+            private key stays with your authenticator. If you add a recovery email, we store the
+            verified address and use Nightmail to send verification and recovery messages.
+          </p>
+          <p className="mt-2">
+            We store the pages, links, uploaded images, custom domains, short links and other
+            information you choose to add. Published pages and images are public; anyone may view,
+            copy or share them. Please avoid publishing information you do not want to make public.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Analytics and cookies</h2>
+          <p className="mt-2">
+            When a creator has analytics enabled, Linkeh records page views and link clicks and may
+            record the referring domain. Short-link redirects record daily click counts and
+            referring domains. These analytics do not store visitor IP addresses, full referrer
+            paths, or fingerprints. Counts can include repeat visits and link previews. Creators can
+            turn collection off and clear their page’s analytics in account settings.
+          </p>
+          <p className="mt-2">
+            Linkeh uses essential cookies for sign-in, security, selecting a page, and account
+            recovery. Service providers may receive technical request information such as IP
+            addresses to operate and protect the service.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Service providers and sharing</h2>
+          <p className="mt-2">
+            We use Cloudflare for hosting, storage, security and domain services, and Nightmail for
+            recovery email delivery. When you import a Linktree page, we retrieve the page you
+            request. Linkeh may request a website’s favicon through DuckDuckGo; that request
+            contains the website’s hostname. Providers process information to deliver these services
+            and may handle it outside your jurisdiction.
+          </p>
+          <p className="mt-2">
+            Your published content is shared with visitors. We may also disclose information when
+            required by law or to protect the service and its users.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Retention and deletion</h2>
+          <p className="mt-2">
+            Profile analytics older than 90 days are pruned when later analytics events are
+            processed for that page; if no later event arrives, older records may remain until
+            cleared or the account is deleted. Short-link click summaries remain until you clear
+            analytics or delete the account. Session and security records have their own operational
+            lifetimes. Provider logs, email delivery records and backups may have separate retention
+            periods.
+          </p>
+          <p className="mt-2">
+            In account settings you can download a JSON export, clear page analytics, or delete your
+            account. Disconnect custom domains before deletion. Deletion removes the account’s
+            pages, passkeys, stored analytics and owned uploaded images from Linkeh’s primary
+            storage. Browser caches, copies made by visitors, provider records and backups may
+            persist separately; contact us for assistance.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold text-ink">Your choices and questions</h2>
+          <p className="mt-2">
+            You can edit your page, manage your recovery email and analytics, download your data, or
+            request deletion in settings. Contact us to ask about information we hold, correct it,
+            or raise a privacy concern. We may need to verify your identity before responding. We
+            may update this notice as the service changes.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}

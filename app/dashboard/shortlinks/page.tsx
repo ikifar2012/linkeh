@@ -1,0 +1,297 @@
+import Link from "next/link";
+import { ArrowUpRight, Link2, MousePointerClick } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CopyLink } from "@/components/copy-link";
+import { createShortLink, loadShortLinks, setShortLinkActive, updateShortLink } from "./actions";
+
+export default async function ShortLinksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; created?: string; saved?: string }>;
+}) {
+  const [{ profile, domain, links, stats }, params] = await Promise.all([
+    loadShortLinks(),
+    searchParams,
+  ]);
+  const origin = domain ? `https://${domain.hostname}` : null;
+  const total = stats.reduce((sum, item) => sum + item.clicks, 0);
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div>
+          <p className="text-sm text-muted-foreground">Creator studio</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Short links</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+            Create short links on your custom domain, then see where your clicks come from.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+          <MousePointerClick size={18} className="text-muted-foreground" aria-hidden="true" />
+          <div>
+            <p className="text-lg font-semibold leading-none">{total.toLocaleString()}</p>
+            <p className="mt-1 text-xs text-muted-foreground">clicks in the last 30 days</p>
+          </div>
+        </div>
+      </header>
+      {params.error && (
+        <p
+          role="alert"
+          className="mt-5 rounded-lg border border-danger/30 bg-surface p-3 text-sm text-danger"
+        >
+          {params.error}
+        </p>
+      )}
+      {(params.created || params.saved) && (
+        <p role="status" className="mt-5 rounded-lg border border-line bg-surface p-3 text-sm">
+          {params.created ? "Your short link is ready to share." : "Short link updated."}
+        </p>
+      )}
+      {profile && !domain && (
+        <div className="mt-5 rounded-xl border border-line bg-surface p-5">
+          <h2 className="font-semibold">Connect a custom domain</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Short links use your active, verified custom domain. Connect a domain to create and
+            share them.
+          </p>
+          <Link href="/dashboard/domains" className={`${buttonVariants("secondary")} mt-4`}>
+            Manage domains
+          </Link>
+        </div>
+      )}
+      {!profile ? (
+        <div className="mt-6 rounded-xl border border-line bg-surface p-6">
+          <h2 className="font-semibold">Set up your page first</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your short links belong to a page, so you can manage them together.
+          </p>
+          <Link className={`${buttonVariants("primary")} mt-4`} href="/dashboard/profile">
+            Set up your page
+          </Link>
+        </div>
+      ) : (
+        <>
+          <section className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
+            <div className="min-w-0 lg:order-2">
+              <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-lg bg-surface-raised">
+                    <Link2 size={18} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="font-semibold">Create a short link</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Your address will use your connected custom domain.
+                    </p>
+                  </div>
+                </div>
+                <form action={createShortLink} className="mt-5 grid gap-4">
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    Destination
+                    <Input
+                      name="destination"
+                      type="url"
+                      placeholder="https://example.com/your-link"
+                      required
+                      maxLength={2048}
+                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                    />
+                  </label>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    Title{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Optional, only visible to you
+                    </span>
+                    <Input
+                      name="title"
+                      maxLength={100}
+                      placeholder="e.g. Latest video"
+                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                    />
+                  </label>
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    Custom ending{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Optional · letters, numbers and hyphens
+                    </span>
+                    <span className="flex min-w-0 items-center rounded-lg border border-line bg-canvas">
+                      <span className="shrink-0 pl-3 text-sm text-muted-foreground">/</span>
+                      <Input
+                        name="slug"
+                        minLength={3}
+                        maxLength={40}
+                        pattern="[A-Za-z0-9][A-Za-z0-9-]{1,38}[A-Za-z0-9]"
+                        placeholder="generated for you"
+                        className="min-h-11 min-w-0 flex-1 border-0 bg-transparent px-2 text-base"
+                      />
+                    </span>
+                  </label>
+                  <Button type="submit" disabled={profile.status !== "active" || !domain}>
+                    Create short link
+                  </Button>
+                  {profile.status !== "active" && (
+                    <p className="text-xs text-muted-foreground">
+                      Your page must be active to create links.
+                    </p>
+                  )}
+                </form>
+              </div>
+            </div>
+            <div className="min-w-0 lg:order-1">
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold">Your links</h2>
+                <span className="text-xs text-muted-foreground">
+                  {links.length} {links.length === 1 ? "link" : "links"}
+                </span>
+              </div>
+              {links.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
+                  <Link2 size={24} className="mx-auto text-muted-foreground" aria-hidden="true" />
+                  <h3 className="mt-4 font-medium">Your first short link starts here</h3>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+                    Add a destination and we’ll give you a compact link you can share anywhere.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {links.map((link) => {
+                    const rows = stats
+                      .filter((item) => item.id === link.id)
+                      .sort((a, b) => b.clicks - a.clicks);
+                    const clicks = rows.reduce((sum, item) => sum + item.clicks, 0);
+                    const url = origin ? `${origin}/${link.slug}` : null;
+                    return (
+                      <article
+                        key={link.id}
+                        className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="break-words font-semibold">{link.title}</h3>
+                              <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted-foreground">
+                                {!domain
+                                  ? "Domain unavailable"
+                                  : link.active && profile.status === "active"
+                                    ? "Active"
+                                    : "Paused"}
+                              </span>
+                            </div>
+                            {url ? (
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-ink hover:underline"
+                              >
+                                {url}
+                                <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <p className="mt-2 text-sm text-muted-foreground">/{link.slug}</p>
+                            )}
+                            <p className="mt-1 break-all text-xs leading-5 text-muted-foreground">
+                              {link.destination}
+                            </p>
+                          </div>
+                          {url && <CopyLink url={url} compact />}
+                        </div>
+                        <Accordion className="mt-4 border-t border-line">
+                          <AccordionItem value="details" className="border-b-0">
+                            <AccordionTrigger>
+                              <span>
+                                {clicks.toLocaleString()} {clicks === 1 ? "click" : "clicks"}{" "}
+                                <span className="font-normal text-muted-foreground">
+                                  in the last 30 days · Manage link
+                                </span>
+                              </span>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                              <div className="grid gap-5 border-t border-line pt-4">
+                                <div>
+                                  <h4 className="font-medium text-ink">Traffic sources</h4>
+                                  {rows.length ? (
+                                    <ul className="mt-2 space-y-1">
+                                      {rows.slice(0, 5).map((row) => (
+                                        <li
+                                          key={row.referrer || "direct"}
+                                          className="flex justify-between gap-3 text-xs"
+                                        >
+                                          <span className="min-w-0 break-all">
+                                            {row.referrer === "(other)"
+                                              ? "Other sources"
+                                              : row.referrer || "Direct or private"}
+                                          </span>
+                                          <span className="shrink-0 tabular-nums">
+                                            {row.clicks.toLocaleString()}
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p className="mt-2 text-xs">
+                                      No clicks yet. Share your link to start seeing activity.
+                                    </p>
+                                  )}
+                                </div>
+                                <form action={updateShortLink} className="grid gap-3">
+                                  <input type="hidden" name="id" value={link.id} />
+                                  <label className="grid gap-1 text-xs">
+                                    Title
+                                    <Input
+                                      name="title"
+                                      defaultValue={link.title}
+                                      maxLength={100}
+                                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base text-ink"
+                                    />
+                                  </label>
+                                  <label className="grid gap-1 text-xs">
+                                    Destination
+                                    <Input
+                                      name="destination"
+                                      type="url"
+                                      required
+                                      maxLength={2048}
+                                      defaultValue={link.destination}
+                                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base text-ink"
+                                    />
+                                  </label>
+                                  <div>
+                                    <Button variant="secondary" type="submit">
+                                      Save changes
+                                    </Button>
+                                  </div>
+                                </form>
+                                <form action={setShortLinkActive}>
+                                  <input type="hidden" name="id" value={link.id} />
+                                  <input type="hidden" name="active" value={String(!link.active)} />
+                                  <Button variant="ghost" type="submit">
+                                    {link.active ? "Pause link" : "Resume link"}
+                                  </Button>
+                                </form>
+                              </div>
+                            </AccordionContent>
+                          </AccordionItem>
+                        </Accordion>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="mt-4 text-xs leading-5 text-muted-foreground">
+                Clicks are counted on redirects, including repeat visits and some link previews.
+                Sources show only the referring domain; no visitor IP addresses are stored.
+              </p>
+            </div>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

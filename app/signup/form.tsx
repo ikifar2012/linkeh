@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
 import { Fingerprint, KeyRound } from "lucide-react";
 
-export default function SignupForm({ username }: { username: string }) {
+export default function SignupForm({
+  username,
+  privacyAvailable,
+}: {
+  username: string;
+  privacyAvailable: boolean;
+}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const profilePath = username
@@ -85,9 +91,18 @@ export default function SignupForm({ username }: { username: string }) {
             </p>
           )}
           <p className="mt-5 text-xs leading-5 text-muted-foreground">
-            Linkeh doesn’t offer account recovery yet. Keep your passkey safe and consider adding a
-            second passkey from your account settings.
+            Keep your passkey safe. You can add a second passkey or a recovery email in your account
+            settings.
           </p>
+          {privacyAvailable && (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Learn how Linkeh handles your information in our{" "}
+              <Link href="/privacy" className="underline underline-offset-4">
+                privacy notice
+              </Link>
+              .
+            </p>
+          )}
           <p className="mt-6 border-t border-line pt-5 text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link

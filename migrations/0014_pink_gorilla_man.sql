@@ -1,0 +1,1 @@
+ALTER TABLE `profiles` ADD `analytics_enabled` integer DEFAULT true NOT NULL;

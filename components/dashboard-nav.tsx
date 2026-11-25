@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Link2,
   Palette,
+  Link as ShortLinkIcon,
   Settings,
   UserRound,
 } from "lucide-react";
@@ -19,6 +20,7 @@ const items = [
   ["My profile", "/dashboard/profile#details", UserRound],
   ["Links & blocks", "/dashboard/profile#blocks", Link2],
   ["Appearance", "/dashboard/profile#appearance", Palette],
+  ["Short links", "/dashboard/shortlinks", ShortLinkIcon],
   ["Domains", "/dashboard/domains", Globe],
   ["Analytics", "/dashboard/analytics", BarChart3],
   ["Account settings", "/dashboard/settings", Settings],
