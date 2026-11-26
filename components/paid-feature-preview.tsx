@@ -22,10 +22,10 @@ const features = {
 export function PaidFeaturePreview({ feature }: { feature: keyof typeof features }) {
   const content = features[feature];
   return (
-    <section className="relative mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+    <section className="mt-6 grid overflow-hidden rounded-2xl border border-line bg-surface">
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none p-5 opacity-55 blur-[4px] sm:p-8"
+        className="pointer-events-none col-start-1 row-start-1 min-w-0 select-none p-5 opacity-55 blur-[3px] sm:p-8"
       >
         <div className="flex items-center justify-between border-b border-line pb-5">
           <div>
@@ -38,10 +38,10 @@ export function PaidFeaturePreview({ feature }: { feature: keyof typeof features
         </div>
         {feature === "analytics" ? (
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            {["Page views", "Link clicks", "Top referrer"].map((label, index) => (
+            {["Page views", "Link clicks", "Click rate"].map((label, index) => (
               <div key={label} className="rounded-xl border border-line p-5">
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-4 text-3xl font-semibold">{["1,248", "386", "Social"][index]}</p>
+                <p className="mt-4 text-3xl font-semibold">{["1,248", "386", "30.9%"][index]}</p>
               </div>
             ))}
             <div className="h-40 rounded-xl border border-line p-5 sm:col-span-3">
@@ -57,24 +57,57 @@ export function PaidFeaturePreview({ feature }: { feature: keyof typeof features
               </div>
             </div>
           </div>
+        ) : feature === "shortlinks" ? (
+          <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(220px,320px)]">
+            <div>
+              <p className="text-lg font-semibold">Your links</p>
+              {["Latest video", "My newsletter"].map((title, index) => (
+                <div key={title} className="mt-3 rounded-xl border border-line p-5">
+                  <p className="font-medium">{title}</p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    yourdomain.ca/{index ? "newsletter" : "video"}
+                  </p>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {index ? "86" : "128"} clicks
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-xl border border-line p-5">
+              <p className="font-semibold">Create a short link</p>
+              {["Destination", "Title", "Link ending"].map((label) => (
+                <div key={label} className="mt-4">
+                  <p className="text-sm font-medium">{label}</p>
+                  <div className="mt-2 h-10 rounded-lg border border-line bg-canvas" />
+                </div>
+              ))}
+              <div className="mt-4 rounded-lg bg-accent px-4 py-3 text-center text-sm text-accent-contrast">
+                Create short link
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="mt-6 space-y-4">
             <div className="rounded-xl border border-line p-5">
-              <p className="text-sm text-muted-foreground">
-                {feature === "domains" ? "Your domain" : "Your short link"}
-              </p>
-              <p className="mt-3 text-lg font-medium">
-                {feature === "domains" ? "yourdomain.ca" : "yourdomain.ca/your-link"}
-              </p>
+              <p className="font-semibold">Make your page feel like yours.</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                {feature === "domains" ? "Connected and ready" : "Your destination · 128 clicks"}
+                Connect an address you own to your Linkeh page.
               </p>
             </div>
-            <div className="h-24 rounded-xl border border-line" />
+            <div className="rounded-xl border border-line p-5">
+              <p className="text-xs text-muted-foreground">Step 1 of 3</p>
+              <p className="mt-3 text-sm font-medium">Domain address</p>
+              <div className="mt-2 rounded-lg border border-line bg-canvas p-3 text-sm text-muted-foreground">
+                links.yourname.com
+              </div>
+              <div className="mt-4 inline-block rounded-lg bg-accent px-4 py-3 text-sm text-accent-contrast">
+                Continue
+              </div>
+            </div>
           </div>
         )}
       </div>
-      <div className="absolute inset-0 flex items-center justify-center bg-canvas/45 p-4">
+      <div className="z-10 col-start-1 row-start-1 flex min-h-[26rem] items-center justify-center bg-canvas/35 p-4 sm:min-h-[30rem]">
         <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-lg sm:p-8">
           <LockKeyhole size={20} className="mx-auto text-muted-foreground" aria-hidden="true" />
           <h2 className="mt-4 text-xl font-semibold tracking-tight">{content.title}</h2>

@@ -287,19 +287,13 @@ export default function DomainManager({
             )}
           </div>
           <Link
-            href={
-              !state.ok
-                ? "/dashboard/profile"
-                : !state.canAdd && !domain
-                  ? "/dashboard/billing"
-                  : "/dashboard/domains/connect"
-            }
+            href={!state.ok ? "/dashboard/profile" : "/dashboard/domains/connect"}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
           >
             {!state.ok
               ? "Create your page"
               : !state.canAdd && !domain
-                ? "View subscription"
+                ? "Preview custom domains"
                 : domain
                   ? domain.verified && domain.status === "active"
                     ? "Manage domain"
