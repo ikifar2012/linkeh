@@ -163,7 +163,6 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 
 - `bun run dev` — local Vinext dev server
 - `bun run build` — production Worker bundle
-- `bun test` — run unit and multiple-page integration tests
 - `bun run typecheck` — strict TypeScript check
 - `bun run lint` — ESLint
 - `bun run format` / `bun run format:check` — format or verify formatting with Prettier
