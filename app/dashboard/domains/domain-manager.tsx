@@ -285,18 +285,64 @@ export default function DomainManager({
             )}
           </div>
           <Link
-            href={state.ok ? "/dashboard/domains/connect" : "/dashboard/profile"}
+            href={
+              !state.ok
+                ? "/dashboard/profile"
+                : !state.canAdd && !domain
+                  ? "/dashboard/billing"
+                  : "/dashboard/domains/connect"
+            }
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
           >
             {!state.ok
               ? "Create your page"
-              : domain
-                ? domain.verified && domain.status === "active"
-                  ? "Manage domain"
-                  : "Continue setup"
-                : "Connect a domain"}
+              : !state.canAdd && !domain
+                ? "View subscription"
+                : domain
+                  ? domain.verified && domain.status === "active"
+                    ? "Manage domain"
+                    : "Continue setup"
+                  : "Connect a domain"}
           </Link>
         </div>
+      </section>
+    );
+  }
+  if (state.ok && !state.canAdd) {
+    const domain = state.domains[0];
+    return (
+      <section className="mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7">
+        <h2 className="text-xl font-semibold">Custom domains are included with a subscription</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Subscribe to connect and manage a custom domain, create short links, and view analytics.
+        </p>
+        <Link
+          href="/dashboard/billing"
+          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+        >
+          View subscription
+        </Link>
+        {domain && (
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="break-all text-sm font-medium">{domain.hostname}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You can disconnect this domain at any time.
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-3"
+              disabled={busy}
+              onClick={() => void remove(domain.id)}
+            >
+              {busy ? "Removing…" : "Disconnect domain"}
+            </Button>
+          </div>
+        )}
+        {message && (
+          <p role="status" className="mt-4 text-sm">
+            {message}
+          </p>
+        )}
       </section>
     );
   }
