@@ -6,7 +6,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { passkeys } from "@/db/schema";
+import { billingAccounts, passkeys } from "@/db/schema";
 
 export async function removePasskey(
   id: string,
@@ -117,22 +117,22 @@ export async function deleteAccount(input: {
   )
     return { ok: false, error: "Verify with a passkey for this account and try again." };
   // Do not orphan a subscription or a pending Checkout session when deleting an account.
-  const billing = await env.DB.prepare(
-    "SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?",
-  )
-    .bind(input.userId)
-    .first<{ stripe_customer_id: string }>();
+  const [billing] = await drizzle(env.DB)
+    .select({ stripeCustomerId: billingAccounts.stripeCustomerId })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.userId, input.userId))
+    .limit(1);
   if (billing) {
     try {
       const { stripeClient } = await import("@/lib/server/billing");
       const stripe = stripeClient();
       const subscriptions = await stripe.subscriptions.list({
-        customer: billing.stripe_customer_id,
+        customer: billing.stripeCustomerId,
         status: "all",
         limit: 100,
       });
       const sessions = await stripe.checkout.sessions.list({
-        customer: billing.stripe_customer_id,
+        customer: billing.stripeCustomerId,
         status: "open",
         limit: 1,
       });

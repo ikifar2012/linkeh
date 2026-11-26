@@ -1,11 +1,15 @@
 "use server";
 
 import { env } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { accountDeletions, billingAccounts } from "@/db/schema";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
-import { stripeClient, syncCustomer, hasPaidAccess } from "@/lib/server/billing";
+import { stripeClient, syncCustomer, hasPaidAccess, getBillingAccount } from "@/lib/server/billing";
 
+const db = drizzle(env.DB);
 const config = env as unknown as CloudflareEnv;
 async function account() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -18,9 +22,11 @@ export async function checkout(form: FormData) {
   const priceId =
     interval === "year" ? config.STRIPE_YEARLY_PRICE_ID : config.STRIPE_MONTHLY_PRICE_ID;
   if (!priceId || !config.APP_URL) redirect("/dashboard/billing?error=configuration");
-  const deleting = await env.DB.prepare("SELECT 1 FROM account_deletions WHERE user_id = ?")
-    .bind(user.id)
-    .first();
+  const [deleting] = await db
+    .select({ userId: accountDeletions.userId })
+    .from(accountDeletions)
+    .where(eq(accountDeletions.userId, user.id))
+    .limit(1);
   if (deleting) redirect("/dashboard/billing?error=deletion");
   const stripe = stripeClient();
   const price = await stripe.prices.retrieve(priceId);
@@ -32,30 +38,28 @@ export async function checkout(form: FormData) {
     price.recurring.interval_count !== 1
   )
     redirect("/dashboard/billing?error=configuration");
-  let row = await env.DB.prepare(
-    "SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?",
-  )
-    .bind(user.id)
-    .first<{ stripe_customer_id: string }>();
+  let row = await getBillingAccount(user.id);
   if (!row) {
     const customer = await stripe.customers.create(
       { email: user.email, metadata: { userId: user.id } },
       { idempotencyKey: `linkeh-customer-${user.id}` },
     );
-    await env.DB.prepare(
-      "INSERT INTO billing_accounts (user_id, stripe_customer_id, status, updated_at) VALUES (?, ?, 'inactive', ?) ON CONFLICT(user_id) DO NOTHING",
-    )
-      .bind(user.id, customer.id, Date.now())
-      .run();
-    row = await env.DB.prepare("SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?")
-      .bind(user.id)
-      .first<{ stripe_customer_id: string }>();
+    await db
+      .insert(billingAccounts)
+      .values({
+        userId: user.id,
+        stripeCustomerId: customer.id,
+        status: "inactive",
+        updatedAt: Date.now(),
+      })
+      .onConflictDoNothing({ target: billingAccounts.userId });
+    row = await getBillingAccount(user.id);
   }
   if (!row) throw new Error("Could not create billing account");
-  await syncCustomer(row.stripe_customer_id);
+  await syncCustomer(row.stripeCustomerId);
   if (await hasPaidAccess(user.id)) redirect("/dashboard/billing");
   const open = await stripe.checkout.sessions.list({
-    customer: row.stripe_customer_id,
+    customer: row.stripeCustomerId,
     status: "open",
     limit: 100,
   });
@@ -64,7 +68,7 @@ export async function checkout(form: FormData) {
   const checkoutSession = await stripe.checkout.sessions.create(
     {
       mode: "subscription",
-      customer: row.stripe_customer_id,
+      customer: row.stripeCustomerId,
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${config.APP_URL}/dashboard/billing?success=1`,
       cancel_url: `${config.APP_URL}/dashboard/billing?canceled=1`,
@@ -78,14 +82,10 @@ export async function checkout(form: FormData) {
 }
 export async function portal() {
   const user = await account();
-  const row = await env.DB.prepare(
-    "SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?",
-  )
-    .bind(user.id)
-    .first<{ stripe_customer_id: string }>();
+  const row = await getBillingAccount(user.id);
   if (!row || !config.APP_URL) redirect("/dashboard/billing");
   const session = await stripeClient().billingPortal.sessions.create({
-    customer: row.stripe_customer_id,
+    customer: row.stripeCustomerId,
     return_url: `${config.APP_URL}/dashboard/billing`,
   });
   redirect(session.url);

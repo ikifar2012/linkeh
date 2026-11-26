@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { hasPaidAccess } from "@/lib/server/billing";
+import { getBillingAccount, hasPaidAccess } from "@/lib/server/billing";
 import { checkout, portal } from "./actions";
 
 export default async function BillingPage({
@@ -15,9 +14,7 @@ export default async function BillingPage({
   const [paid, params, customer] = await Promise.all([
     hasPaidAccess(session.user.id),
     searchParams,
-    env.DB.prepare("SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?")
-      .bind(session.user.id)
-      .first(),
+    getBillingAccount(session.user.id),
   ]);
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">

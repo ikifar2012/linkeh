@@ -1,16 +1,26 @@
 import { env } from "cloudflare:workers";
 import Stripe from "stripe";
+import { and, eq, lte } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { billingAccounts } from "@/db/schema";
 
+const db = drizzle(env.DB);
 const config = env as unknown as CloudflareEnv;
 export function stripeClient() {
   if (!config.STRIPE_SECRET_KEY) throw new Error("Stripe is not configured");
   return new Stripe(config.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
 }
+export async function getBillingAccount(userId: string) {
+  const [account] = await db
+    .select()
+    .from(billingAccounts)
+    .where(eq(billingAccounts.userId, userId))
+    .limit(1);
+  return account;
+}
 export async function hasPaidAccess(userId: string) {
-  const row = await env.DB.prepare("SELECT status FROM billing_accounts WHERE user_id = ?")
-    .bind(userId)
-    .first<{ status: string }>();
-  return row?.status === "active" || row?.status === "trialing";
+  const account = await getBillingAccount(userId);
+  return account?.status === "active" || account?.status === "trialing";
 }
 export async function requirePaidAccess(userId: string) {
   if (!(await hasPaidAccess(userId))) {
@@ -37,9 +47,13 @@ export async function syncCustomer(customerId: string) {
         [config.STRIPE_MONTHLY_PRICE_ID, config.STRIPE_YEARLY_PRICE_ID].includes(item.price.id),
       ),
   );
-  await env.DB.prepare(
-    "UPDATE billing_accounts SET status = ?, updated_at = ? WHERE stripe_customer_id = ? AND updated_at <= ?",
-  )
-    .bind(eligible?.status ?? "inactive", startedAt, customerId, startedAt)
-    .run();
+  await db
+    .update(billingAccounts)
+    .set({ status: eligible?.status ?? "inactive", updatedAt: startedAt })
+    .where(
+      and(
+        eq(billingAccounts.stripeCustomerId, customerId),
+        lte(billingAccounts.updatedAt, startedAt),
+      ),
+    );
 }
