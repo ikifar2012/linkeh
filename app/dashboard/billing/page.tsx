@@ -54,7 +54,7 @@ export default async function BillingPage({
                 className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-canvas"
                 type="submit"
               >
-                CA$5 / month
+                CA$3.50 / month
               </button>
               <button
                 name="interval"
@@ -62,7 +62,7 @@ export default async function BillingPage({
                 className="ml-3 rounded-lg border border-line px-4 py-2 text-sm font-medium"
                 type="submit"
               >
-                CA$55.11 / year
+                CA$37.58 / year
               </button>
             </form>
           )}
