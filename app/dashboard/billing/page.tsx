@@ -109,22 +109,30 @@ export default async function BillingPage({
                 : "Billing is unavailable right now. Please try again later."}
             </p>
           )}
-          {!paid && order && (
+          {order && (
             <div className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
               <p>
                 You have a {order.interval === "year" ? "yearly" : "monthly"} checkout in progress.
               </p>
+              {paid && !order.stripeSessionId && (
+                <p className="mt-2 text-muted-foreground">
+                  Your subscription is active, but this checkout is still being reconciled. Contact
+                  support if it does not clear.
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap gap-3">
-                <form action={checkout}>
-                  <button
-                    type="submit"
-                    name="interval"
-                    value={order.interval}
-                    className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
-                  >
-                    Resume checkout
-                  </button>
-                </form>
+                {!paid && (
+                  <form action={checkout}>
+                    <button
+                      type="submit"
+                      name="interval"
+                      value={order.interval}
+                      className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+                    >
+                      Resume checkout
+                    </button>
+                  </form>
+                )}
                 {order.stripeSessionId && (
                   <form action={cancelCheckout}>
                     <button
