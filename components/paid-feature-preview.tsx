@@ -119,7 +119,9 @@ export function PaidFeaturePreview({ feature }: { feature: keyof typeof features
           >
             View subscription
           </Link>
-          <p className="mt-3 text-xs text-muted-foreground">CA$3.50/month or CA$37.58/year</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            CA$3.50/month or CA$30/year · Save CA$12 yearly
+          </p>
         </div>
       </div>
     </section>

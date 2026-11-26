@@ -33,7 +33,7 @@ export async function checkout(form: FormData) {
   if (
     !price.active ||
     price.currency !== "cad" ||
-    price.unit_amount !== (interval === "year" ? 3758 : 350) ||
+    price.unit_amount !== (interval === "year" ? 3000 : 350) ||
     price.recurring?.interval !== interval ||
     price.recurring.interval_count !== 1
   )
