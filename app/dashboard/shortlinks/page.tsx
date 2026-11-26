@@ -1,3 +1,8 @@
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { auth } from "@/lib/server/auth";
+import { hasPaidAccess } from "@/lib/server/billing";
+import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
@@ -20,6 +25,15 @@ export default async function ShortLinksPage({
 }: {
   searchParams: Promise<{ error?: string; created?: string; saved?: string }>;
 }) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/login?next=/dashboard/shortlinks");
+  if (!(await hasPaidAccess(session.user.id)))
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <h1 className="text-3xl font-semibold tracking-[-.04em]">Short links</h1>
+        <PaidFeaturePreview feature="shortlinks" />
+      </main>
+    );
   const [{ profile, domain, links, stats }, params] = await Promise.all([
     loadShortLinks(),
     searchParams,

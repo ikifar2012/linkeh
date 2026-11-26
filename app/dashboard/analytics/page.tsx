@@ -1,3 +1,7 @@
+import { headers } from "next/headers";
+import { auth } from "@/lib/server/auth";
+import { hasPaidAccess } from "@/lib/server/billing";
+import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import { redirect } from "next/navigation";
 import Eye from "lucide-react/icons/eye";
@@ -12,6 +16,15 @@ const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
   );
 
 export default async function AnalyticsPage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/login?next=/dashboard/analytics");
+  if (!(await hasPaidAccess(session.user.id)))
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <h1 className="text-3xl font-semibold tracking-[-.04em]">Analytics</h1>
+        <PaidFeaturePreview feature="analytics" />
+      </main>
+    );
   const summary = await loadAnalytics();
   if (!summary) redirect("/login?next=/dashboard/analytics");
 

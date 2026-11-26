@@ -1,4 +1,6 @@
 "use client";
+
+import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ArrowDown from "lucide-react/icons/arrow-down";
@@ -311,17 +313,8 @@ export default function DomainManager({
   if (state.ok && !state.canAdd) {
     const domain = state.domains[0];
     return (
-      <section className="mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">Custom domains are included with a subscription</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Subscribe to connect and manage a custom domain, create short links, and view analytics.
-        </p>
-        <Link
-          href="/dashboard/billing"
-          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
-        >
-          View subscription
-        </Link>
+      <section>
+        <PaidFeaturePreview feature="domains" />
         {domain && (
           <div className="mt-6 border-t border-line pt-5">
             <p className="break-all text-sm font-medium">{domain.hostname}</p>
