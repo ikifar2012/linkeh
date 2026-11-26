@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Globe } from "lucide-react";
+import Globe from "lucide-react/icons/globe";
 import { SocialIcon } from "@/components/social-icon";
 import { linkHostname, publicFaviconHost, socialPlatformForLink } from "@/lib/profile/link-icons";
 

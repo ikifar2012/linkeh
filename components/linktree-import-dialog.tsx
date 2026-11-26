@@ -9,7 +9,12 @@ import {
   DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
-import { ArrowDownToLine, ArrowLeft, Search, Link2, LoaderCircle, X } from "lucide-react";
+import ArrowDownToLine from "lucide-react/icons/arrow-down-to-line";
+import ArrowLeft from "lucide-react/icons/arrow-left";
+import Search from "lucide-react/icons/search";
+import Link2 from "lucide-react/icons/link-2";
+import LoaderCircle from "lucide-react/icons/loader-circle";
+import X from "lucide-react/icons/x";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";

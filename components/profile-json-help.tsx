@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import Check from "lucide-react/icons/check";
+import Copy from "lucide-react/icons/copy";
 import { profileGenerationPrompt } from "@/lib/profile/example";
 import { Button } from "@/components/ui/button";
 import {

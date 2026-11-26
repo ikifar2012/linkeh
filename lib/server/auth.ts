@@ -5,6 +5,7 @@ import {
   RECOVERY_COOKIE,
   recoveryTokenUser,
   consumeRecoveryToken,
+  recoveryConfigured,
 } from "@/lib/server/recovery";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -61,6 +62,11 @@ export const auth = betterAuth({
           }
           if (context)
             throw new APIError("BAD_REQUEST", { message: "Invalid registration context." });
+          if (!recoveryConfigured())
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              message:
+                "Account creation is temporarily unavailable while recovery email is being configured.",
+            });
           return { id: crypto.randomUUID(), name: "Linkeh creator" };
         },
         afterVerification: async ({ ctx, user, context }) => {

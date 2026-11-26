@@ -2,7 +2,12 @@ import type { CSSProperties } from "react";
 import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import { ProfileLinkGroups, ProfileGroupedLink } from "@/components/profile-link-groups";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
-import { borderRadiusFor, fontFamilyFor, hasLightBackground } from "@/lib/profile/theme";
+import {
+  borderRadiusFor,
+  fontFamilyFor,
+  hasLightBackground,
+  resolveGlassSettings,
+} from "@/lib/profile/theme";
 import { LinkIcon } from "@/components/link-icon";
 import { ProfileHero } from "@/components/profile-hero";
 import { ProfileSocialLinks } from "@/components/profile-social-links";
@@ -96,12 +101,14 @@ export function PublicProfile({
                     username={profile.username}
                     analyticsEnabled={profile.analyticsEnabled}
                     preview={preview}
+                    theme={document.theme}
                   />
                 )}
                 <ProfileLinkGroups groups={document.linkGroups ?? []}>
                   <div className="space-y-3 text-center">
                     {blocks.map(({ block, delay }) => {
                       if (block.type === "link") {
+                        const glass = resolveGlassSettings(document.theme, block.style.glass);
                         const style: CSSProperties & { "--profile-link-fill": string } = {
                           borderRadius: borderRadiusFor(
                             block.style.radius ?? document.theme.buttonStyle,
@@ -119,8 +126,10 @@ export function PublicProfile({
                         const content = (
                           <>
                             <GlassLayer
-                              tint={0.08}
-                              blur={2}
+                              key={block.style.radius ?? document.theme.buttonStyle}
+                              tint={glass.tint}
+                              blur={glass.blur}
+                              swell={glass.swell}
                               pull={false}
                               optics={{
                                 light: 0.8,
@@ -128,7 +137,7 @@ export function PublicProfile({
                                 bevel: 0.15,
                                 inner: 0,
                                 reflection: 0.5,
-                                refraction: 0.65,
+                                refraction: glass.refraction,
                                 shadow: 0.25,
                               }}
                             />

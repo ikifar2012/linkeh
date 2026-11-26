@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Radio } from "@base-ui/react/radio";
-import { Check } from "lucide-react";
+import Check from "lucide-react/icons/check";
 
 export type VisualChoice = {
   value: string;

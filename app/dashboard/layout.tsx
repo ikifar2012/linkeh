@@ -8,6 +8,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { profiles } from "@/db/schema";
 import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery-requirement";
 import { selectPage } from "./pages/actions";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,18 @@ import { PageSwitcher } from "@/components/page-switcher";
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) redirect("/login?next=/dashboard");
+  const requested = safeRecoveryReturn(requestHeaders.get("x-linkeh-request-path"));
+  const pathname = new URL(requested, "https://linkeh.invalid").pathname;
+  const accountAccess =
+    pathname === "/dashboard/settings" ||
+    pathname.startsWith("/dashboard/settings/") ||
+    pathname === "/dashboard/domains" ||
+    pathname.startsWith("/dashboard/domains/");
+  if (!accountAccess && (await recoverySetupRequired(session.user.id)))
+    redirect(`/recovery/setup?next=${encodeURIComponent(requested)}`);
   const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [pages, selected] = await Promise.all([
     db
@@ -40,7 +51,9 @@ export default async function DashboardLayout({
               linkeh<span className="text-accent">.</span>
             </span>
           </Link>
-          <span className="text-xs font-medium text-muted-foreground md:mt-2 md:block">Creator studio</span>
+          <span className="text-xs font-medium text-muted-foreground md:mt-2 md:block">
+            Creator studio
+          </span>
         </div>
         <div className="border-b border-line px-4 py-3">
           {pages.length > 0 && (

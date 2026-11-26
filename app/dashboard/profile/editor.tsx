@@ -33,23 +33,22 @@ import {
 } from "@/lib/profile/schema";
 import { blockRegistry } from "@/lib/profile/registry";
 import { creatorAddress } from "@/lib/profile/address";
-import { sameTheme } from "@/lib/profile/theme";
-import {
-  Download,
-  Eye,
-  Plus,
-  Upload,
-  X,
-  Link2,
-  Type,
-  AlignLeft,
-  ImageIcon,
-  Share2,
-  UserRound,
-  Palette,
-  Layers,
-  ExternalLink,
-} from "lucide-react";
+import { sameTheme, resolveGlassSettings } from "@/lib/profile/theme";
+import { GlassSettingsControls } from "@/components/glass-settings";
+import Download from "lucide-react/icons/download";
+import Eye from "lucide-react/icons/eye";
+import Plus from "lucide-react/icons/plus";
+import Upload from "lucide-react/icons/upload";
+import X from "lucide-react/icons/x";
+import Link2 from "lucide-react/icons/link-2";
+import Type from "lucide-react/icons/type";
+import AlignLeft from "lucide-react/icons/text-align-start";
+import ImageIcon from "lucide-react/icons/image";
+import Share2 from "lucide-react/icons/share-2";
+import UserRound from "lucide-react/icons/user-round";
+import Palette from "lucide-react/icons/palette";
+import Layers from "lucide-react/icons/layers";
+import ExternalLink from "lucide-react/icons/external-link";
 import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
 import { PublicProfile } from "@/components/public-profile";
@@ -124,8 +123,7 @@ export default function ProfileEditor({
   }, []);
   const selectSection = (next: string) => {
     setSection(next);
-    window.history.replaceState(window.history.state, "", `#${next}`);
-    window.dispatchEvent(new Event("hashchange"));
+    if (window.location.hash !== `#${next}`) window.location.hash = next;
   };
   const blockIcons = {
     link: Link2,
@@ -1036,7 +1034,10 @@ export default function ProfileEditor({
                     onChange={(theme) => {
                       if (sameTheme(theme, document.theme)) return;
                       setPreviousTheme(document.theme);
-                      setDocument((current) => ({ ...current, theme }));
+                      setDocument((current) => ({
+                        ...current,
+                        theme: { ...theme, glass: current.theme.glass },
+                      }));
                     }}
                   />
                 </div>
@@ -1111,6 +1112,37 @@ export default function ProfileEditor({
                       }))
                     }
                   />
+                </div>
+                <div className="mt-6 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-medium">Liquid glass</h3>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      Set the default glass for links and social icons. Individual blocks can
+                      override these settings.
+                    </p>
+                  </div>
+                  <GlassSettingsControls
+                    value={resolveGlassSettings(document.theme)}
+                    disabled={!initial.advancedCustomization}
+                    onChange={(glass) =>
+                      setDocument((current) => ({ ...current, theme: { ...current.theme, glass } }))
+                    }
+                  />
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    disabled={!initial.advancedCustomization || !document.theme.glass}
+                    className="text-xs text-muted-foreground"
+                    onClick={() =>
+                      setDocument((current) => {
+                        const theme = { ...current.theme };
+                        delete theme.glass;
+                        return { ...current, theme };
+                      })
+                    }
+                  >
+                    Reset glass settings
+                  </Button>
                 </div>
                 <div className="mt-6 space-y-3">
                   <div>

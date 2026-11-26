@@ -1,4 +1,5 @@
 import SignupForm from "./form";
+import { recoveryConfigured } from "@/lib/server/recovery";
 import { privacyDetails } from "@/lib/server/privacy";
 import { validateUsername } from "@/lib/username";
 import { headers } from "next/headers";
@@ -23,6 +24,7 @@ export default async function SignupPage({
     <SignupForm
       username={candidate.ok ? candidate.username : ""}
       privacyAvailable={Boolean(privacyDetails())}
+      recoveryAvailable={recoveryConfigured()}
     />
   );
 }

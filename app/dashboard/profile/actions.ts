@@ -1,6 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 import { revalidatePath } from "next/cache";
 import { and, eq, exists } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -22,8 +24,10 @@ import { validateUsername } from "@/lib/username";
 const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);
 
-async function currentUser() {
+async function currentUser(requireRecovery = true) {
   const session = await auth.api.getSession({ headers: await headers() });
+  if (session?.user && requireRecovery && (await recoverySetupRequired(session.user.id)))
+    redirect("/recovery/setup?next=%2Fdashboard%2Fprofile");
   return session?.user ?? null;
 }
 
@@ -38,7 +42,7 @@ export async function loadProfile(): Promise<{
   advancedCustomization: boolean;
   draftRecovery: { raw: string | null; canRestore: boolean; username: string } | null;
 } | null> {
-  const user = await currentUser();
+  const user = await currentUser(false);
   if (!user) return null;
   const profile = await getSelectedProfile(user.id);
   if (!profile)

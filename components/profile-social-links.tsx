@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { borderRadiusFor } from "@/lib/profile/theme";
-import type { ProfileBlock } from "@/lib/profile/schema";
+import { borderRadiusFor, resolveGlassSettings } from "@/lib/profile/theme";
+import type { ProfileBlock, ProfileDocument } from "@/lib/profile/schema";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
 import { TrackedLink } from "@/components/public-profile-analytics";
 import { MotionProfileItem } from "@/components/motion-profile-link";
@@ -13,11 +13,13 @@ export function ProfileSocialLinks({
   username,
   analyticsEnabled,
   preview,
+  theme,
 }: {
   blocks: SocialBlock[];
   username: string;
   analyticsEnabled: boolean;
   preview: boolean;
+  theme: ProfileDocument["theme"];
 }) {
   const visible = blocks.filter(
     (block) => block.enabled && block.data.items.some((item) => item.url),
@@ -27,6 +29,7 @@ export function ProfileSocialLinks({
   return (
     <div className="mb-7 space-y-3">
       {visible.map((block, blockIndex) => {
+        const glass = resolveGlassSettings(theme, block.style.glass);
         const style: CSSProperties = {
           backgroundColor: block.style.background,
           color: block.style.foreground,
@@ -58,8 +61,10 @@ export function ProfileSocialLinks({
                 const icon = (
                   <>
                     <GlassLayer
-                      tint={0.08}
-                      blur={2}
+                      key={block.style.radius ?? "default"}
+                      tint={glass.tint}
+                      blur={glass.blur}
+                      swell={glass.swell}
                       pull={false}
                       optics={{
                         light: 0.8,
@@ -67,7 +72,7 @@ export function ProfileSocialLinks({
                         bevel: 0.15,
                         inner: 0,
                         reflection: 0.5,
-                        refraction: 0.65,
+                        refraction: glass.refraction,
                         shadow: 0.25,
                       }}
                     />

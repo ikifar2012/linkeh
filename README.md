@@ -186,9 +186,9 @@ Optional Domain Connect currently automates the ownership TXT step for eligible 
 
 ### Passkey recovery email
 
-Passkeys remain the sign-in method. Creators may verify a recovery email in account settings. If they lose their passkeys, an email link permits a single replacement passkey registration; the link itself does not create a session. Recovery links and verification codes expire after 15 minutes. Verification codes are limited to five attempts and recovery requests are rate-limited. Linkeh stores keyed hashes of recovery secrets, not the secrets themselves.
+Passkeys remain the sign-in method. Creators must verify a recovery email during account setup; existing creators are prompted when email delivery is configured. If they lose their passkeys, an email link permits a single replacement passkey registration; the link itself does not create a session. Recovery links and verification codes expire after 15 minutes. Verification codes are limited to five attempts and recovery requests are rate-limited. Linkeh stores keyed hashes of recovery secrets, not the secrets themselves.
 
-For Nightmail, verify the sending domain in your Nightmail workspace, create a send-only API key, and set `NIGHTMAIL_API_KEY` as a runtime secret. Set `NIGHTMAIL_FROM` to a verified sender address as a production build variable (or in local development configuration). Apply D1 migrations before enabling the feature. Without both settings, the app continues to support passkey sign-in but reports email recovery as unavailable. Nightmail accepting a request means the message is queued, not that it has been delivered.
+For Nightmail, verify the sending domain in your Nightmail workspace, create a send-only API key, and set `NIGHTMAIL_API_KEY` as a runtime secret. Set `NIGHTMAIL_FROM` to a verified sender address as a production build variable (or in local development configuration). Apply D1 migrations before enabling the feature. Without both settings, existing creators can still sign in and manage their accounts, but account creation is unavailable until recovery email is configured. Nightmail accepting a request means the message is queued, not that it has been delivered.
 
 ### Privacy and account deletion
 

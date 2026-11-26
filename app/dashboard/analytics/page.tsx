@@ -1,5 +1,8 @@
+import { DashboardNumber } from "@/components/dashboard-number";
 import { redirect } from "next/navigation";
-import { Eye, MousePointerClick, Percent } from "lucide-react";
+import Eye from "lucide-react/icons/eye";
+import MousePointerClick from "lucide-react/icons/mouse-pointer-click";
+import Percent from "lucide-react/icons/percent";
 import { loadAnalytics } from "./actions";
 
 const number = (value: number) => value.toLocaleString("en-US");
@@ -61,19 +64,22 @@ export default async function AnalyticsPage() {
       <section aria-label="Performance summary" className="mt-6 grid gap-4 sm:grid-cols-3">
         <Metric
           label="Page views"
-          value={number(summary.views30d)}
+          value={summary.views30d}
+          animateOnMount
           detail="Total visits to your page"
           icon={<Eye size={17} aria-hidden="true" />}
         />
         <Metric
           label="Link clicks"
-          value={number(summary.clicks30d)}
+          value={summary.clicks30d}
           detail="Clicks on links and social blocks"
           icon={<MousePointerClick size={17} aria-hidden="true" />}
         />
         <Metric
           label="Click rate"
-          value={`${clickRate.toFixed(1)}%`}
+          value={clickRate}
+          decimals={1}
+          suffix="%"
           detail="Clicks ÷ page views"
           icon={<Percent size={17} aria-hidden="true" />}
         />
@@ -194,7 +200,10 @@ export default async function AnalyticsPage() {
                         {source.label}
                       </span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {number(source.views)} <span className="text-xs">· {share}%</span>
+                        <DashboardNumber value={source.views} />{" "}
+                        <span className="text-xs">
+                          · <DashboardNumber value={share} suffix="%" />
+                        </span>
                       </span>
                     </div>
                     <div
@@ -219,8 +228,10 @@ export default async function AnalyticsPage() {
           )}
           {sourceRows.length > 0 && (
             <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted-foreground">
-              {number(sourceTotal + summary.otherReferrerViews + summary.unattributedViews)} tracked
-              page views represented here.
+              <DashboardNumber
+                value={sourceTotal + summary.otherReferrerViews + summary.unattributedViews}
+              />{" "}
+              tracked page views represented here.
             </p>
           )}
         </article>
@@ -271,7 +282,7 @@ export default async function AnalyticsPage() {
                         </span>
                       </th>
                       <td className="break-all px-2 py-4 text-right tabular-nums sm:px-6">
-                        {number(link.clicks)}
+                        <DashboardNumber value={link.clicks} />
                       </td>
                       <td className="px-3 py-4 sm:px-6">
                         <div className="flex items-center gap-3">
@@ -314,9 +325,15 @@ function Metric({
   value,
   detail,
   icon,
+  decimals,
+  suffix,
+  animateOnMount,
 }: {
   label: string;
-  value: string;
+  value: number;
+  decimals?: number;
+  suffix?: string;
+  animateOnMount?: boolean;
   detail: string;
   icon: React.ReactNode;
 }) {
@@ -326,7 +343,14 @@ function Metric({
         <p className="text-sm text-muted-foreground">{label}</p>
         <span className="text-accent">{icon}</span>
       </div>
-      <p className="mt-4 text-3xl font-semibold tracking-[-.045em] tabular-nums">{value}</p>
+      <p className="mt-4 text-3xl font-semibold tracking-[-.045em] tabular-nums">
+        <DashboardNumber
+          value={value}
+          decimals={decimals}
+          suffix={suffix}
+          animateOnMount={animateOnMount}
+        />
+      </p>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{detail}</p>
     </article>
   );

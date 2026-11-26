@@ -10,6 +10,18 @@ import type { ProfileDocument } from "./schema";
 
 type Theme = ProfileDocument["theme"];
 
+export type GlassSettings = NonNullable<Theme["glass"]>;
+export const defaultGlassSettings: GlassSettings = {
+  tint: 0.08,
+  blur: 2,
+  refraction: 0.65,
+  swell: true,
+};
+
+export function resolveGlassSettings(theme: Theme, override?: GlassSettings): GlassSettings {
+  return override ?? theme.glass ?? defaultGlassSettings;
+}
+
 export function fontFamilyFor(font: Theme["font"]): string {
   return font === "serif"
     ? "Georgia,serif"

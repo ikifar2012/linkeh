@@ -8,20 +8,24 @@ type HomePage = { name: string; avatar: string | null; url: string; published: b
 
 const HomeSession = createContext<{
   signedIn: boolean;
+  loading: boolean;
   dashboardUrl: string;
   page: HomePage | null;
 }>({
   signedIn: false,
+  loading: true,
   dashboardUrl: "/dashboard",
   page: null,
 });
 
 export function HomeSessionProvider({ appUrl, children }: { appUrl: string; children: ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<HomePage | null>(null);
   const dashboardUrl = new URL("/dashboard", appUrl).toString();
   useEffect(() => {
     const controller = new AbortController();
+    const fallback = window.setTimeout(() => setLoading(false), 3000);
     fetch(new URL("/api/home-session", appUrl), {
       credentials: "include",
       cache: "no-store",
@@ -43,11 +47,20 @@ export function HomeSessionProvider({ appUrl, children }: { appUrl: string; chil
           setPage(data.page);
         }
       })
-      .catch(() => {});
-    return () => controller.abort();
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(fallback);
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => {
+      controller.abort();
+      window.clearTimeout(fallback);
+    };
   }, [appUrl]);
   return (
-    <HomeSession.Provider value={{ signedIn, dashboardUrl, page }}>{children}</HomeSession.Provider>
+    <HomeSession.Provider value={{ signedIn, loading, dashboardUrl, page }}>
+      {children}
+    </HomeSession.Provider>
   );
 }
 
@@ -91,7 +104,16 @@ export function HomeBrand() {
 }
 
 export function HomeNavAction() {
-  const { signedIn, dashboardUrl } = useContext(HomeSession);
+  const { signedIn, loading, dashboardUrl } = useContext(HomeSession);
+  if (loading)
+    return (
+      <>
+        <span aria-hidden="true" className="h-10 w-24 rounded-full bg-white/10" />
+        <noscript>
+          <a href="/login">Log in</a>
+        </noscript>
+      </>
+    );
   return (
     <a
       href={signedIn ? dashboardUrl : "/login"}
@@ -103,7 +125,21 @@ export function HomeNavAction() {
 }
 
 export function HomeHeroAction() {
-  const { signedIn, dashboardUrl } = useContext(HomeSession);
+  const { signedIn, loading, dashboardUrl } = useContext(HomeSession);
+  if (loading)
+    return (
+      <div className="mt-12 min-h-48" role="status">
+        <span className="sr-only">Loading your account</span>
+        <noscript>
+          <a
+            href="/signup"
+            className="home-address-button inline-flex rounded-full bg-accent px-7 py-3.5 text-sm font-semibold text-accent-contrast"
+          >
+            Get started
+          </a>
+        </noscript>
+      </div>
+    );
   if (!signedIn)
     return (
       <>
@@ -128,7 +164,8 @@ export function HomeHeroAction() {
 }
 
 export function HomeFooterActions() {
-  const { signedIn, dashboardUrl } = useContext(HomeSession);
+  const { signedIn, loading, dashboardUrl } = useContext(HomeSession);
+  if (loading) return null;
   return signedIn ? (
     <a href={dashboardUrl} className="hover:text-ink">
       Dashboard

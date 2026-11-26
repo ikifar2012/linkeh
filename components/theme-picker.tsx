@@ -1,6 +1,6 @@
 import { basicThemes, sameTheme } from "@/lib/profile/theme";
 import type { ProfileDocument } from "@/lib/profile/schema";
-import { Check } from "lucide-react";
+import Check from "lucide-react/icons/check";
 import { Button } from "@/components/ui/button";
 
 export function ThemePicker({

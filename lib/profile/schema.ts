@@ -24,6 +24,15 @@ const safeImageRef = z
     }
   }, "Use an HTTPS image URL or a Linkeh media path");
 
+const glassSettings = z
+  .object({
+    tint: z.number().min(0).max(1),
+    blur: z.number().min(0).max(10),
+    refraction: z.number().min(0).max(1),
+    swell: z.boolean(),
+  })
+  .strict();
+
 const blockBase = {
   id: z
     .string()
@@ -38,6 +47,7 @@ const blockBase = {
       accent: z.string().max(32).optional(),
       radius: z.enum(["none", "small", "medium", "large", "pill"]).optional(),
       alignment: z.enum(["left", "center", "right"]).optional(),
+      glass: glassSettings.optional(),
     })
     .strict()
     .default({}),
@@ -143,6 +153,7 @@ export const profileDocumentV1Schema = z
         accent: color.default("#2563EB"),
         font: z.enum(["system", "serif", "mono"]).default("system"),
         buttonStyle: z.enum(["square", "rounded", "pill"]).default("rounded"),
+        glass: glassSettings.optional(),
       })
       .strict()
       .default({

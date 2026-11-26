@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
-import { Fingerprint, KeyRound } from "lucide-react";
+import Fingerprint from "lucide-react/icons/fingerprint-pattern";
+import KeyRound from "lucide-react/icons/key-round";
 
 export default function LoginForm({
   returnPath,

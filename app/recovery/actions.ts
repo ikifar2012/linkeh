@@ -14,7 +14,7 @@ import {
 } from "@/lib/server/recovery";
 
 const runtime = env as unknown as CloudflareEnv;
-const unavailable = "Recovery email is not configured yet. Add another passkey as a backup.";
+const unavailable = "Recovery email is not configured yet. Please try again later.";
 async function currentUser() {
   return (await auth.api.getSession({ headers: await headers() }))?.user ?? null;
 }
@@ -48,7 +48,7 @@ export async function sendRecoveryVerification(
     await sendRecoveryMail(
       parsed.data,
       "Confirm your Linkeh recovery email",
-      `Your Linkeh recovery email verification code is ${code}.\n\nEnter this code in your account settings within 15 minutes. If you didn't request it, you can ignore this email.`,
+      `Your Linkeh recovery email verification code is ${code}.\n\nEnter this code in Linkeh within 15 minutes. If you didn't request it, you can ignore this email.`,
     );
     return { ok: true };
   } catch {
@@ -93,16 +93,6 @@ export async function verifyRecoveryEmail(
   } catch {
     return { ok: false, error: "Couldn’t save that address. It may already be in use." };
   }
-}
-export async function removeRecoveryEmail(): Promise<{ ok: boolean }> {
-  const user = await currentUser();
-  if (!user) return { ok: false };
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM recovery_email_challenges WHERE user_id = ?").bind(user.id),
-    env.DB.prepare("DELETE FROM recovery_tokens WHERE user_id = ?").bind(user.id),
-    env.DB.prepare("DELETE FROM recovery_emails WHERE user_id = ?").bind(user.id),
-  ]);
-  return { ok: true };
 }
 export async function requestPasskeyRecovery(
   input: string,

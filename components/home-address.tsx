@@ -20,14 +20,7 @@ export function HomeAddress() {
   return (
     <div className="home-address mt-12 w-full max-w-lg">
       <div
-        className="flex min-w-0 items-baseline justify-center whitespace-nowrap text-[clamp(1.8rem,6vw,4.5rem)] font-medium tracking-[-.065em]"
-        style={
-          name
-            ? {
-                fontSize: `clamp(0.9rem, ${Math.min(6, 75 / (name.length + 10))}vw, ${Math.min(4.5, 55 / (name.length + 10))}rem)`,
-              }
-            : undefined
-        }
+        className="flex min-w-0 flex-wrap items-baseline justify-center break-all text-[clamp(1.8rem,6vw,4.5rem)] font-medium tracking-[-.065em]"
         aria-label="Your Linkeh address"
       >
         {name ? (

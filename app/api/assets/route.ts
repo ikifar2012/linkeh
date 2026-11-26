@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
+import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 import {
   reserveUploadAllowance,
   storeProfileImage,
@@ -15,6 +16,11 @@ export async function POST(request: Request) {
   if (!session?.user)
     return NextResponse.json({ error: "Sign in to upload images." }, { status: 401 });
   const userId = session.user.id;
+  if (await recoverySetupRequired(userId))
+    return NextResponse.json(
+      { error: "Verify your recovery email before uploading images." },
+      { status: 403 },
+    );
   const leaseId = crypto.randomUUID();
   const lease = await env.DB.prepare(
     `INSERT INTO asset_upload_leases (id, user_id, started_at)

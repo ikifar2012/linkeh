@@ -3,15 +3,19 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   recoveryEmailStatus,
-  removeRecoveryEmail,
   sendRecoveryVerification,
   verifyRecoveryEmail,
 } from "@/app/recovery/actions";
 
-export function RecoveryEmail() {
+export function RecoveryEmail({
+  required = false,
+  returnTo = "/dashboard",
+}: {
+  required?: boolean;
+  returnTo?: string;
+}) {
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState<string | null>(null);
@@ -19,7 +23,6 @@ export function RecoveryEmail() {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -60,27 +63,14 @@ export function RecoveryEmail() {
         setSent(false);
         setCode("");
         setCandidate("");
+        if (required) {
+          window.location.assign(returnTo);
+          return;
+        }
         setMessage("Recovery email verified.");
       }
     } catch {
       setError("Couldn’t verify the code. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove() {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const result = await removeRecoveryEmail();
-      if (!result.ok) setError("Couldn’t remove your recovery email.");
-      else {
-        setEmail(null);
-        setMessage("Recovery email removed.");
-      }
-    } catch {
-      setError("Couldn’t remove your recovery email.");
     } finally {
       setBusy(false);
     }
@@ -108,21 +98,17 @@ export function RecoveryEmail() {
               <span className="min-w-0 break-all text-sm">
                 {email} <span className="text-xs text-muted-foreground">· Verified</span>
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => setConfirmRemove(true)}
-                className="text-danger"
-              >
-                Remove
-              </Button>
             </div>
+          )}
+          {required && email && (
+            <Button type="button" onClick={() => window.location.assign(returnTo)} className="mt-4">
+              Continue
+            </Button>
           )}
           {!configured && (
             <p className="mt-4 text-sm text-muted-foreground">
-              Recovery email isn’t available until the site owner configures email delivery. Add
-              another passkey as a backup.
+              Recovery email isn’t available until the site owner configures email delivery. Your
+              existing recovery address, if any, remains unchanged.
             </p>
           )}
           {configured && (
@@ -197,18 +183,6 @@ export function RecoveryEmail() {
           {error}
         </p>
       )}
-      <ConfirmDialog
-        open={confirmRemove}
-        onOpenChange={setConfirmRemove}
-        title="Remove recovery email?"
-        description="You’ll need another passkey to regain access if you lose this one."
-        actionLabel="Remove email"
-        disabled={busy}
-        onConfirm={() => {
-          setConfirmRemove(false);
-          void remove();
-        }}
-      />
     </section>
   );
 }

@@ -34,8 +34,8 @@ export default function PrivacyPage() {
           <p className="mt-2">
             We store account and session information needed to provide the service, including
             passkey public credentials, session IP addresses and browser information. Your passkey’s
-            private key stays with your authenticator. If you add a recovery email, we store the
-            verified address and use Nightmail to send verification and recovery messages.
+            private key stays with your authenticator. We require a verified recovery email and use
+            Nightmail to send verification and recovery messages.
           </p>
           <p className="mt-2">
             We store the pages, links, uploaded images, custom domains, short links and other
@@ -93,10 +93,10 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-lg font-semibold text-ink">Your choices and questions</h2>
           <p className="mt-2">
-            You can edit your page, manage your recovery email and analytics, download your data, or
-            request deletion in settings. Contact us to ask about information we hold, correct it,
-            or raise a privacy concern. We may need to verify your identity before responding. We
-            may update this notice as the service changes.
+            You can edit your page, change your recovery email and manage analytics, download your
+            data, or request deletion in settings. Contact us to ask about information we hold,
+            correct it, or raise a privacy concern. We may need to verify your identity before
+            responding. We may update this notice as the service changes.
           </p>
         </section>
       </div>

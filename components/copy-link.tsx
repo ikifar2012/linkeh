@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import Check from "lucide-react/icons/check";
+import Copy from "lucide-react/icons/copy";
 import { Button } from "@/components/ui/button";
 
 export function CopyLink({ url, compact = false }: { url: string; compact?: boolean }) {

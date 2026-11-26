@@ -1,9 +1,11 @@
+import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";
 import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Eye from "lucide-react/icons/eye";
-import { MousePointer2, Plus } from "lucide-react";
+import MousePointer2 from "lucide-react/icons/mouse-pointer-2";
+import Plus from "lucide-react/icons/plus";
 import { loadAnalyticsOverview } from "./analytics/actions";
 import { listCustomDomains } from "./domains/actions";
 import { loadProfile } from "./profile/actions";
@@ -247,7 +249,11 @@ export default async function DashboardPage() {
               </span>
             </p>
             <p className="mt-2 text-3xl font-semibold tracking-[-.04em]">
-              {analytics?.enabled ? analytics.views30d.toLocaleString("en-US") : "—"}
+              {analytics?.enabled ? (
+                <DashboardNumber value={analytics.views30d} animateOnMount />
+              ) : (
+                "—"
+              )}
             </p>
           </div>
           <span className="grid size-11 place-items-center rounded-xl bg-accent/10 text-accent">
@@ -263,7 +269,7 @@ export default async function DashboardPage() {
               </span>
             </p>
             <p className="mt-2 text-3xl font-semibold tracking-[-.04em]">
-              {analytics?.enabled ? analytics.clicks30d.toLocaleString("en-US") : "—"}
+              {analytics?.enabled ? <DashboardNumber value={analytics.clicks30d} /> : "—"}
             </p>
           </div>
           <span className="grid size-11 place-items-center rounded-xl bg-accent/10 text-accent">

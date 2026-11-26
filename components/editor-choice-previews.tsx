@@ -1,4 +1,7 @@
-import { AlignLeft, AlignCenter, AlignRight, RotateCcw } from "lucide-react";
+import AlignLeft from "lucide-react/icons/text-align-start";
+import AlignCenter from "lucide-react/icons/text-align-center";
+import AlignRight from "lucide-react/icons/text-align-end";
+import RotateCcw from "lucide-react/icons/rotate-ccw";
 import { borderRadiusFor, fontFamilyFor } from "@/lib/profile/theme";
 import type { VisualChoice } from "@/components/ui/visual-choices";
 

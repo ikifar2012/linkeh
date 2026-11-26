@@ -2,7 +2,8 @@
 
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import type { ComponentProps } from "react";
-import { Check, Minus } from "lucide-react";
+import Check from "lucide-react/icons/check";
+import Minus from "lucide-react/icons/minus";
 
 export function Checkbox({
   className = "",

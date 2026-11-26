@@ -11,6 +11,7 @@ import { auth } from "@/lib/server/auth";
 import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
 import { ownershipConnectUrl } from "@/lib/server/domain-connect";
 import { getOwnedProfile, getSelectedProfile } from "@/lib/server/selected-profile";
+import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);
@@ -108,6 +109,8 @@ export async function addCustomDomain(input: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  if (await recoverySetupRequired(profile.ownerId))
+    return { ok: false as const, error: "Verify your recovery email before making changes." };
   if (!(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are not available on your plan." };
   const deletion = await env.DB.prepare("SELECT 1 FROM account_deletions WHERE user_id = ?")
@@ -183,6 +186,8 @@ export async function connectDomainDns(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile || !(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are unavailable." };
+  if (await recoverySetupRequired(profile.ownerId))
+    return { ok: false as const, error: "Verify your recovery email before making changes." };
   const [row] = await db
     .select()
     .from(customDomains)
@@ -210,6 +215,8 @@ export async function connectDomainDns(domainId: string, profileId: string) {
 export async function refreshCustomDomain(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  if (await recoverySetupRequired(profile.ownerId))
+    return { ok: false as const, error: "Verify your recovery email before making changes." };
   if (!(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are not available on your plan." };
   const [row] = await db
@@ -261,6 +268,8 @@ export async function refreshCustomDomain(domainId: string, profileId: string) {
 export async function saveLinkehAddress(input: string, revision: number, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  if (await recoverySetupRequired(profile.ownerId))
+    return { ok: false as const, error: "Verify your recovery email before making changes." };
   const candidate = validateUsername(input);
   if (!candidate.ok) return { ok: false as const, error: candidate.error };
   if (!Number.isSafeInteger(revision) || revision < 1)

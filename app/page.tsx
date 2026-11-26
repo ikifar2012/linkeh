@@ -70,12 +70,66 @@ export default async function Home() {
             <br />A lot of you.
           </h1>
           <p className="home-enter home-enter-copy relative mt-6 max-w-md text-base leading-7 text-muted-foreground sm:text-lg">
-            Everything you make, love, and share. All together in a place that feels like you.
+            Bring your links, content, and custom domain together on one page that feels like you.
           </p>
           <div className="home-enter home-enter-action relative w-full max-w-lg">
             <HomeHeroAction />
           </div>
         </HomeHero>
+        <section
+          className="border-t border-white/10 px-6 py-20 sm:py-28"
+          aria-labelledby="home-example-heading"
+        >
+          <div className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2 md:gap-20">
+            <div>
+              <h2
+                id="home-example-heading"
+                className="max-w-md text-3xl font-semibold leading-tight tracking-[-.04em] sm:text-4xl"
+              >
+                One address for everything you want to share.
+              </h2>
+              <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
+                Give people a simple way to find your work, follow along, and discover what matters
+                to you.
+              </p>
+              <ul className="mt-8 space-y-4 text-sm text-ink">
+                <li className="border-t border-line pt-4">
+                  Arrange links, images, and text your way
+                </li>
+                <li className="border-t border-line pt-4">
+                  Make it yours with colors, fonts, and a custom domain
+                </li>
+                <li className="border-t border-line pt-4">
+                  See how people find and visit your links
+                </li>
+              </ul>
+            </div>
+            <div
+              className="mx-auto w-full max-w-sm rounded-[2rem] border border-white/15 bg-surface p-6 shadow-2xl sm:p-8"
+              aria-label="Example profile"
+            >
+              <div className="mx-auto grid size-16 place-items-center rounded-full bg-[#c8d9ef] text-xl font-semibold text-[#18304d]">
+                M
+              </div>
+              <p className="mt-4 text-center text-lg font-semibold">Maya Chen</p>
+              <p className="mt-1 text-center text-sm text-muted-foreground">
+                Designer, maker, curious human.
+              </p>
+              <div className="mt-7 space-y-2.5 text-center text-sm font-medium" aria-hidden="true">
+                <div className="rounded-xl bg-[#dce9fa] px-4 py-3 text-[#18304d]">
+                  Explore my work
+                </div>
+                <div className="rounded-xl border border-white/15 px-4 py-3">
+                  Notes from the studio
+                </div>
+                <div className="rounded-xl border border-white/15 px-4 py-3">Say hello</div>
+              </div>
+              <p className="mt-6 text-center text-xs text-muted-foreground">
+                An example page on Linkeh
+              </p>
+            </div>
+          </div>
+        </section>
         <footer className="border-t border-white/10 bg-canvas px-6 py-8">
           <div className="mx-auto flex max-w-6xl flex-col gap-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <div>

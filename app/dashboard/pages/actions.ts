@@ -11,6 +11,7 @@ import { profiles, profileDocuments } from "@/db/schema";
 import { defaultProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 import { getOwnedProfile, SELECTED_PROFILE_COOKIE } from "@/lib/server/selected-profile";
+import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 
 const db = drizzle((env as unknown as CloudflareEnv).DB);
 
@@ -37,6 +38,8 @@ export async function selectPage(form: FormData) {
 export async function createPage(form: FormData) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/pages/new");
+  if (await recoverySetupRequired(session.user.id))
+    redirect("/recovery/setup?next=%2Fdashboard%2Fpages%2Fnew");
   const raw = form.get("username");
   const name = validateUsername(typeof raw === "string" ? raw : "");
   if (!name.ok) redirect(`/dashboard/pages/new?error=${encodeURIComponent(name.error)}`);
@@ -44,24 +47,20 @@ export async function createPage(form: FormData) {
   const now = Date.now();
   try {
     await db.batch([
-      db
-        .insert(profiles)
-        .values({
-          id,
-          ownerId: session.user.id,
-          username: name.username,
-          createdAt: now,
-          updatedAt: now,
-        }),
-      db
-        .insert(profileDocuments)
-        .values({
-          profileId: id,
-          draftJson: JSON.stringify(defaultProfileDocument),
-          draftUsername: name.username,
-          draftRevision: 1,
-          updatedAt: now,
-        }),
+      db.insert(profiles).values({
+        id,
+        ownerId: session.user.id,
+        username: name.username,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      db.insert(profileDocuments).values({
+        profileId: id,
+        draftJson: JSON.stringify(defaultProfileDocument),
+        draftUsername: name.username,
+        draftRevision: 1,
+        updatedAt: now,
+      }),
     ]);
   } catch (error) {
     console.error("Failed to create page", error);

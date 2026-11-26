@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
-import { Fingerprint, KeyRound } from "lucide-react";
+import Fingerprint from "lucide-react/icons/fingerprint-pattern";
+import KeyRound from "lucide-react/icons/key-round";
 
 export default function SignupForm({
   username,
   privacyAvailable,
+  recoveryAvailable,
 }: {
   username: string;
   privacyAvailable: boolean;
+  recoveryAvailable: boolean;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +29,7 @@ export default function SignupForm({
     try {
       const result = await authClient.passkey.addPasskey({ createSession: true });
       if (result.error) setError(result.error.message ?? "Could not create your passkey.");
-      else window.location.assign(profilePath);
+      else window.location.assign(`/recovery/setup?next=${encodeURIComponent(profilePath)}`);
     } catch {
       setError("Could not create your passkey. Please try again.");
     } finally {
@@ -78,21 +81,26 @@ export default function SignupForm({
           </div>
           <Button
             type="button"
-            disabled={busy}
+            disabled={busy || !recoveryAvailable}
             onClick={() => void signUpWithPasskey()}
             className="mt-6 min-h-12 w-full"
           >
             <KeyRound size={16} aria-hidden="true" />
             {busy ? "Creating passkey…" : "Create account with passkey"}
           </Button>
+          {!recoveryAvailable && (
+            <p role="status" className="mt-4 text-sm text-muted-foreground">
+              Account creation is temporarily unavailable while recovery email is being configured.
+            </p>
+          )}
           {error && (
             <p role="alert" className="mt-4 text-sm text-danger">
               {error}
             </p>
           )}
           <p className="mt-5 text-xs leading-5 text-muted-foreground">
-            Keep your passkey safe. You can add a second passkey or a recovery email in your account
-            settings.
+            After creating your passkey, you’ll verify a recovery email so you can regain access if
+            you lose it.
           </p>
           {privacyAvailable && (
             <p className="mt-4 text-xs text-muted-foreground">

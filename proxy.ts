@@ -4,6 +4,12 @@ import { NextRequest, NextResponse } from "next/server";
 export function proxy(request: NextRequest) {
   const hostname = request.nextUrl.hostname.toLowerCase().replace(/\.$/, "");
   const path = request.nextUrl.pathname;
+  const forward = () => {
+    const requestHeaders = new Headers(request.headers);
+    // Never trust a client-supplied copy of this internal routing hint.
+    requestHeaders.set("x-linkeh-request-path", `${path}${request.nextUrl.search}`);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  };
   if (hostname === "media.linkeh.ca") {
     const destination = request.nextUrl.clone();
     destination.pathname = `/api/media/${path.replace(/^\//, "")}`;
@@ -20,12 +26,12 @@ export function proxy(request: NextRequest) {
     path === "/api/auth" ||
     path.startsWith("/api/auth/");
 
-  if (hostname === "app.linkeh.ca") return NextResponse.next();
+  if (hostname === "app.linkeh.ca") return forward();
 
   if (authOrDashboardRoute) {
     // Passkeys and their cookies belong to one origin. Local creator hosts
     // must return to the same localhost origin used by Better Auth.
-    if (hostname === "localhost") return NextResponse.next();
+    if (hostname === "localhost") return forward();
     const destination = request.nextUrl.clone();
     if (hostname === "127.0.0.1" || hostname.endsWith(".localhost")) {
       destination.hostname = "localhost";
@@ -57,7 +63,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(destination);
   }
 
-  if (hostname !== "www.linkeh.ca") return NextResponse.next();
+  if (hostname !== "www.linkeh.ca") return forward();
 
   const destination = request.nextUrl.clone();
   destination.hostname = "linkeh.ca";

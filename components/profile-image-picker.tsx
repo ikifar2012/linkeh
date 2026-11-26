@@ -8,7 +8,13 @@ import {
   ImageCropperViewport,
   ImageCropperZoom,
 } from "@ui-sdk/react/image-cropper";
-import { ImageIcon, ImagePlus, Monitor, RotateCcw, Smartphone, Upload, X } from "lucide-react";
+import ImageIcon from "lucide-react/icons/image";
+import ImagePlus from "lucide-react/icons/image-plus";
+import Monitor from "lucide-react/icons/monitor";
+import RotateCcw from "lucide-react/icons/rotate-ccw";
+import Smartphone from "lucide-react/icons/smartphone";
+import Upload from "lucide-react/icons/upload";
+import X from "lucide-react/icons/x";
 import { PublicProfile } from "@/components/public-profile";
 import { Button } from "@/components/ui/button";
 import {

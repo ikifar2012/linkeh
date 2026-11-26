@@ -1,5 +1,8 @@
+import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";
-import { ArrowUpRight, Link2, MousePointerClick } from "lucide-react";
+import ArrowUpRight from "lucide-react/icons/arrow-up-right";
+import Link2 from "lucide-react/icons/link-2";
+import MousePointerClick from "lucide-react/icons/mouse-pointer-click";
 import {
   Accordion,
   AccordionContent,
@@ -10,6 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CopyLink } from "@/components/copy-link";
 import { createShortLink, loadShortLinks, setShortLinkActive, updateShortLink } from "./actions";
+import { ShortLinkEnding } from "./short-link-ending";
 
 export default async function ShortLinksPage({
   searchParams,
@@ -35,7 +39,9 @@ export default async function ShortLinksPage({
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
           <MousePointerClick size={18} className="text-muted-foreground" aria-hidden="true" />
           <div>
-            <p className="text-lg font-semibold leading-none">{total.toLocaleString()}</p>
+            <p className="text-lg font-semibold leading-none">
+              <DashboardNumber value={total} />
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">clicks in the last 30 days</p>
           </div>
         </div>
@@ -81,13 +87,15 @@ export default async function ShortLinksPage({
             <div className="min-w-0 lg:order-2">
               <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-lg bg-surface-raised">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-raised">
                     <Link2 size={18} aria-hidden="true" />
                   </span>
                   <div>
                     <h2 className="font-semibold">Create a short link</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Your address will use your connected custom domain.
+                      {domain
+                        ? `Your links will use ${domain.hostname}.`
+                        : "Connect a domain to create links."}
                     </p>
                   </div>
                 </div>
@@ -115,29 +123,24 @@ export default async function ShortLinksPage({
                       className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
                     />
                   </label>
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Custom ending{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      Optional · letters, numbers and hyphens
-                    </span>
-                    <span className="flex min-w-0 items-center rounded-lg border border-line bg-canvas">
-                      <span className="shrink-0 pl-3 text-sm text-muted-foreground">/</span>
-                      <Input
-                        name="slug"
-                        minLength={3}
-                        maxLength={40}
-                        pattern="[A-Za-z0-9][A-Za-z0-9-]{1,38}[A-Za-z0-9]"
-                        placeholder="generated for you"
-                        className="min-h-11 min-w-0 flex-1 border-0 bg-transparent px-2 text-base"
-                      />
-                    </span>
-                  </label>
+                  <ShortLinkEnding hostname={domain?.hostname} />
                   <Button type="submit" disabled={profile.status !== "active" || !domain}>
                     Create short link
                   </Button>
                   {profile.status !== "active" && (
                     <p className="text-xs text-muted-foreground">
                       Your page must be active to create links.
+                    </p>
+                  )}
+                  {!domain && (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Connect an active domain to create a short link.{" "}
+                      <Link
+                        href="/dashboard/domains"
+                        className="text-ink underline underline-offset-4"
+                      >
+                        Manage domains
+                      </Link>
                     </p>
                   )}
                 </form>
@@ -155,7 +158,8 @@ export default async function ShortLinksPage({
                   <Link2 size={24} className="mx-auto text-muted-foreground" aria-hidden="true" />
                   <h3 className="mt-4 font-medium">Your first short link starts here</h3>
                   <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                    Add a destination and we’ll give you a compact link you can share anywhere.
+                    Add a destination and choose a short ending to create a link you can share
+                    anywhere.
                   </p>
                 </div>
               ) : (
@@ -206,7 +210,8 @@ export default async function ShortLinksPage({
                           <AccordionItem value="details" className="border-b-0">
                             <AccordionTrigger>
                               <span>
-                                {clicks.toLocaleString()} {clicks === 1 ? "click" : "clicks"}{" "}
+                                <DashboardNumber value={clicks} />{" "}
+                                {clicks === 1 ? "click" : "clicks"}{" "}
                                 <span className="font-normal text-muted-foreground">
                                   in the last 30 days · Manage link
                                 </span>
@@ -229,7 +234,7 @@ export default async function ShortLinksPage({
                                               : row.referrer || "Direct or private"}
                                           </span>
                                           <span className="shrink-0 tabular-nums">
-                                            {row.clicks.toLocaleString()}
+                                            <DashboardNumber value={row.clicks} />
                                           </span>
                                         </li>
                                       ))}

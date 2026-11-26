@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import ArrowLeft from "lucide-react/icons/arrow-left";
 import { listCustomDomains } from "../actions";
 import DomainManager from "../domain-manager";
 

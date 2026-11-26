@@ -10,11 +10,14 @@ import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 
 const db = drizzle(env.DB);
 async function selected() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/shortlinks");
+  if (await recoverySetupRequired(session.user.id))
+    redirect("/recovery/setup?next=%2Fdashboard%2Fshortlinks");
   return getSelectedProfile(session.user.id);
 }
 function fail(message: string): never {
@@ -26,11 +29,6 @@ function parse(form: FormData) {
   const title = String(form.get("title") ?? "").trim();
   if (title.length > 100) fail("Keep the title under 100 characters.");
   return { destination: destination.data, title: title || new URL(destination.data).hostname };
-}
-function makeSlug() {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-  return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join("");
 }
 export async function createShortLink(form: FormData) {
   const profile = await selected();
@@ -52,7 +50,7 @@ export async function createShortLink(form: FormData) {
   const custom = String(form.get("slug") ?? "")
     .trim()
     .toLowerCase();
-  if (custom && !/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(custom))
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(custom))
     fail("Use 3–40 letters, numbers, or hyphens; start and end with a letter or number.");
   if (
     [
@@ -67,34 +65,30 @@ export async function createShortLink(form: FormData) {
   )
     fail("That address is reserved. Choose another ending.");
   const now = Date.now();
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const slug = custom || makeSlug();
-    try {
-      await db.insert(shortLinks).values({
-        id: crypto.randomUUID(),
-        profileId: profile.id,
-        slug,
-        ...values,
-        createdAt: now,
-        updatedAt: now,
-      });
-    } catch (error) {
-      const [existing] = await db
-        .select({ id: shortLinks.id })
-        .from(shortLinks)
-        .where(and(eq(shortLinks.slug, slug), eq(shortLinks.profileId, profile.id)))
-        .limit(1);
-      if (!existing) {
-        console.error("Failed to create short link", error);
-        fail("Couldn’t create your short link. Please try again.");
-      }
-      if (custom) fail("That short address is already in use. Try another.");
-      continue;
+  const slug = custom;
+  try {
+    await db.insert(shortLinks).values({
+      id: crypto.randomUUID(),
+      profileId: profile.id,
+      slug,
+      ...values,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (error) {
+    const [existing] = await db
+      .select({ id: shortLinks.id })
+      .from(shortLinks)
+      .where(and(eq(shortLinks.slug, slug), eq(shortLinks.profileId, profile.id)))
+      .limit(1);
+    if (!existing) {
+      console.error("Failed to create short link", error);
+      fail("Couldn’t create your short link. Please try again.");
     }
-    revalidatePath("/dashboard/shortlinks");
-    redirect("/dashboard/shortlinks?created=1");
+    fail("That short address is already in use. Try another.");
   }
-  fail("Couldn’t create your short link. Please try again.");
+  revalidatePath("/dashboard/shortlinks");
+  redirect("/dashboard/shortlinks?created=1");
 }
 export async function updateShortLink(form: FormData) {
   const profile = await selected();

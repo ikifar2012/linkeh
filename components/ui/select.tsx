@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { Select } from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
+import Check from "lucide-react/icons/check";
+import ChevronDown from "lucide-react/icons/chevron-down";
 
 export function SelectField({
   value,

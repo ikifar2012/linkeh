@@ -3,20 +3,18 @@
 import { useEffect, useState, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  ChevronDown,
-  GripVertical,
-  Copy,
-  MoreHorizontal,
-  ArrowUp,
-  ArrowDown,
-  Trash2,
-  Link2,
-  Type,
-  AlignLeft,
-  ImageIcon,
-  Share2,
-} from "lucide-react";
+import ChevronDown from "lucide-react/icons/chevron-down";
+import GripVertical from "lucide-react/icons/grip-vertical";
+import Copy from "lucide-react/icons/copy";
+import MoreHorizontal from "lucide-react/icons/ellipsis";
+import ArrowUp from "lucide-react/icons/arrow-up";
+import ArrowDown from "lucide-react/icons/arrow-down";
+import Trash2 from "lucide-react/icons/trash";
+import Link2 from "lucide-react/icons/link-2";
+import Type from "lucide-react/icons/type";
+import AlignLeft from "lucide-react/icons/text-align-start";
+import ImageIcon from "lucide-react/icons/image";
+import Share2 from "lucide-react/icons/share-2";
 import type { ProfileBlock, ProfileDocument } from "@/lib/profile/schema";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,6 +39,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { normalizeWebAddress } from "@/lib/profile/url";
 import { useLinkTitle } from "@/lib/client/use-link-title";
+import { resolveGlassSettings } from "@/lib/profile/theme";
+import { GlassSettingsControls } from "@/components/glass-settings";
 
 export function SortableBlock({
   block,
@@ -648,7 +648,9 @@ export function SortableBlock({
           </TabsContent>
           <TabsContent value="style" keepMounted className="pt-4">
             {!advancedCustomization && (
-              <p className="mb-3 text-xs text-muted-foreground">Save your page to unlock block styling.</p>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Save your page to unlock block styling.
+              </p>
             )}
             <fieldset disabled={!advancedCustomization} className="space-y-5">
               <div
@@ -703,6 +705,36 @@ export function SortableBlock({
                       onChange({ ...block, style });
                     }}
                   />
+                </div>
+              )}
+              {(block.type === "link" || block.type === "socials") && (
+                <div className="space-y-3 border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h4 className="text-sm font-medium">Liquid glass</h4>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Override the page settings for this block.
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Override page glass settings"
+                      checked={Boolean(block.style.glass)}
+                      disabled={!advancedCustomization}
+                      onCheckedChange={(checked) => {
+                        const style = { ...block.style };
+                        if (checked) style.glass = { ...resolveGlassSettings(theme) };
+                        else delete style.glass;
+                        onChange({ ...block, style });
+                      }}
+                    />
+                  </div>
+                  {block.style.glass && (
+                    <GlassSettingsControls
+                      value={block.style.glass}
+                      disabled={!advancedCustomization}
+                      onChange={(glass) => onChange({ ...block, style: { ...block.style, glass } })}
+                    />
+                  )}
                 </div>
               )}
               <div className="space-y-3">
