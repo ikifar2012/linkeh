@@ -1,6 +1,22 @@
 @layer ui-sdk;
 @import "tailwindcss";
 
+@layer base {
+  :where(button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]) {
+    cursor: pointer;
+  }
+
+  :where(
+    button,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    [role="button"]
+  ):where(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: not-allowed;
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
