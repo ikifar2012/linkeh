@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { profileDocuments, profiles } from "@/db/schema";
+import { analyticsEvents, profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 import { findSocialTarget } from "@/lib/profile/social-analytics";
@@ -136,17 +136,25 @@ export async function POST(request: Request) {
   }
   const now = Date.now();
   const pruneBefore = now - 90 * 24 * 60 * 60 * 1000;
-  const pruneClaim = await env.DB.prepare(
-    `UPDATE profiles SET analytics_pruned_at = ?
-     WHERE id = ? AND analytics_pruned_at < ? RETURNING id`,
-  )
-    .bind(now, row.profile.id, now - 24 * 60 * 60 * 1000)
-    .run();
-  if (pruneClaim.meta.changes > 0) {
-    await env.DB.prepare("DELETE FROM analytics_events WHERE profile_id = ? AND occurred_at < ?")
-      .bind(row.profile.id, pruneBefore)
-      .run();
-  }
+  const pruneClaim = await db
+    .update(profiles)
+    .set({ analyticsPrunedAt: now })
+    .where(
+      and(
+        eq(profiles.id, row.profile.id),
+        lt(profiles.analyticsPrunedAt, now - 24 * 60 * 60 * 1000),
+      ),
+    )
+    .returning({ id: profiles.id });
+  if (pruneClaim.length)
+    await db
+      .delete(analyticsEvents)
+      .where(
+        and(
+          eq(analyticsEvents.profileId, row.profile.id),
+          lt(analyticsEvents.occurredAt, pruneBefore),
+        ),
+      );
   const windowStart = now - 60_000;
   const referrerHost =
     body.data.kind === "view"
@@ -156,28 +164,11 @@ export async function POST(request: Request) {
           (env as unknown as CloudflareEnv).BASE_DOMAIN,
         )
       : null;
-  const result = await env.DB.prepare(
-    `
-    INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host, social_target, social_label)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ? AND occurred_at >= ?) < 300
-      AND EXISTS (SELECT 1 FROM profiles WHERE id = ? AND analytics_enabled = 1)
-  `,
-  )
-    .bind(
-      crypto.randomUUID(),
-      row.profile.id,
-      body.data.kind,
-      body.data.kind === "click" ? body.data.blockId : null,
-      now,
-      referrerHost,
-      socialTarget,
-      socialLabel,
-      row.profile.id,
-      windowStart,
-      row.profile.id,
-    )
-    .run();
+  const result =
+    await db.run(sql`INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host, social_target, social_label)
+    SELECT ${crypto.randomUUID()}, ${row.profile.id}, ${body.data.kind}, ${body.data.kind === "click" ? body.data.blockId : null}, ${now}, ${referrerHost}, ${socialTarget}, ${socialLabel}
+    WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ${row.profile.id} AND occurred_at >= ${windowStart}) < 300
+      AND EXISTS (SELECT 1 FROM profiles WHERE id = ${row.profile.id} AND analytics_enabled = 1)`);
   if (result.meta.changes === 0)
     return NextResponse.json(
       { error: "Analytics event limit reached." },

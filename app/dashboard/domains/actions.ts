@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, profileDocuments, profiles } from "@/db/schema";
+import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
 import { ownershipConnectUrl } from "@/lib/server/domain-connect";
@@ -113,9 +113,11 @@ export async function addCustomDomain(input: string, profileId: string) {
     return { ok: false as const, error: "Verify your recovery email before making changes." };
   if (!(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are not available on your plan." };
-  const deletion = await env.DB.prepare("SELECT 1 FROM account_deletions WHERE user_id = ?")
-    .bind(profile.ownerId)
-    .first();
+  const [deletion] = await db
+    .select({ userId: accountDeletions.userId })
+    .from(accountDeletions)
+    .where(eq(accountDeletions.userId, profile.ownerId))
+    .limit(1);
   if (deletion)
     return {
       ok: false as const,

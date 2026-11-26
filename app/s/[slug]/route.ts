@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { getRequestExecutionContext } from "vinext/shims/request-context";
@@ -78,17 +78,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
   const day = new Date().toISOString().slice(0, 10);
   // Bound cardinality even when an attacker supplies arbitrary Referer headers.
-  const count = env.DB.prepare(
-    `INSERT INTO short_link_clicks (short_link_id, day, referrer_host, clicks)
-    SELECT ?, ?, CASE WHEN ? = '' OR EXISTS (
-      SELECT 1 FROM short_link_clicks WHERE short_link_id = ? AND day = ? AND referrer_host = ?
-    ) OR (SELECT COUNT(*) FROM short_link_clicks WHERE short_link_id = ? AND day = ?) < 25
-    THEN ? ELSE '(other)' END, 1
-    WHERE EXISTS (SELECT 1 FROM short_links l JOIN profiles p ON p.id = l.profile_id WHERE l.id = ? AND p.analytics_enabled = 1)
+  const count = drizzle(env.DB)
+    .run(
+      sql`INSERT INTO short_link_clicks (short_link_id, day, referrer_host, clicks)
+    SELECT ${link.id}, ${day}, CASE WHEN ${referrer} = '' OR EXISTS (
+      SELECT 1 FROM short_link_clicks WHERE short_link_id = ${link.id} AND day = ${day} AND referrer_host = ${referrer}
+    ) OR (SELECT COUNT(*) FROM short_link_clicks WHERE short_link_id = ${link.id} AND day = ${day}) < 25
+    THEN ${referrer} ELSE '(other)' END, 1
+    WHERE EXISTS (SELECT 1 FROM short_links l JOIN profiles p ON p.id = l.profile_id WHERE l.id = ${link.id} AND p.analytics_enabled = 1)
     ON CONFLICT (short_link_id, day, referrer_host) DO UPDATE SET clicks = clicks + 1`,
-  )
-    .bind(link.id, day, referrer, link.id, day, referrer, link.id, day, referrer, link.id)
-    .run()
+    )
     .catch((error: unknown) => {
       console.error("Short link analytics failed", error);
     });

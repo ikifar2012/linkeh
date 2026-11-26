@@ -1,6 +1,10 @@
 import { env } from "cloudflare:workers";
+import { and, eq, exists, gt, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { rateLimits, recoveryEmails, recoveryTokens } from "@/db/schema";
 import { z } from "zod";
 
+const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;
 export const RECOVERY_COOKIE = runtime.APP_URL.startsWith("https://")
   ? "__Host-linkeh-recovery"
@@ -50,13 +54,17 @@ export async function recoveryRateLimit(
 ) {
   const key = `recovery:${scope}:${await recoveryDigest(value)}`;
   const now = Date.now();
-  const row = await runtime.DB.prepare(
-    `INSERT INTO rate_limit (id, key, count, last_request) VALUES (?, ?, 1, ?)
-    ON CONFLICT(key) DO UPDATE SET count = CASE WHEN last_request <= ? THEN 1 ELSE count + 1 END,
-    last_request = CASE WHEN last_request <= ? THEN excluded.last_request ELSE last_request END RETURNING count`,
-  )
-    .bind(crypto.randomUUID(), key, now, now - windowMs, now - windowMs)
-    .first<{ count: number }>();
+  const [row] = await db
+    .insert(rateLimits)
+    .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: now })
+    .onConflictDoUpdate({
+      target: rateLimits.key,
+      set: {
+        count: sql`CASE WHEN ${rateLimits.lastRequest} <= ${now - windowMs} THEN 1 ELSE ${rateLimits.count} + 1 END`,
+        lastRequest: sql`CASE WHEN ${rateLimits.lastRequest} <= ${now - windowMs} THEN excluded.last_request ELSE ${rateLimits.lastRequest} END`,
+      },
+    })
+    .returning({ count: rateLimits.count });
   return (row?.count ?? limit + 1) <= limit;
 }
 export async function sendRecoveryMail(to: string, subject: string, text: string) {
@@ -76,23 +84,43 @@ export async function sendRecoveryMail(to: string, subject: string, text: string
 export async function recoveryTokenUser(token: string | null | undefined) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const hash = await recoveryDigest(`token:${token}`);
-  return runtime.DB.prepare(
-    `SELECT t.user_id AS userId FROM recovery_tokens t
-    INNER JOIN recovery_emails e ON e.user_id = t.user_id AND e.email = t.email
-    WHERE t.token_hash = ? AND t.expires_at > ? LIMIT 1`,
-  )
-    .bind(hash, Date.now())
-    .first<{ userId: string }>();
+  const [row] = await db
+    .select({ userId: recoveryTokens.userId })
+    .from(recoveryTokens)
+    .innerJoin(
+      recoveryEmails,
+      and(
+        eq(recoveryEmails.userId, recoveryTokens.userId),
+        eq(recoveryEmails.email, recoveryTokens.email),
+      ),
+    )
+    .where(and(eq(recoveryTokens.tokenHash, hash), gt(recoveryTokens.expiresAt, Date.now())))
+    .limit(1);
+  return row ?? null;
 }
 export async function consumeRecoveryToken(token: string | null | undefined, userId: string) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
   const hash = await recoveryDigest(`token:${token}`);
-  const row = await runtime.DB.prepare(
-    `DELETE FROM recovery_tokens WHERE token_hash = ? AND user_id = ? AND expires_at > ?
-    AND EXISTS (SELECT 1 FROM recovery_emails e WHERE e.user_id = recovery_tokens.user_id AND e.email = recovery_tokens.email)
-    RETURNING user_id`,
-  )
-    .bind(hash, userId, Date.now())
-    .first();
-  return Boolean(row);
+  const rows = await db
+    .delete(recoveryTokens)
+    .where(
+      and(
+        eq(recoveryTokens.tokenHash, hash),
+        eq(recoveryTokens.userId, userId),
+        gt(recoveryTokens.expiresAt, Date.now()),
+        exists(
+          db
+            .select({ userId: recoveryEmails.userId })
+            .from(recoveryEmails)
+            .where(
+              and(
+                eq(recoveryEmails.userId, recoveryTokens.userId),
+                eq(recoveryEmails.email, recoveryTokens.email),
+              ),
+            ),
+        ),
+      ),
+    )
+    .returning({ userId: recoveryTokens.userId });
+  return rows.length > 0;
 }

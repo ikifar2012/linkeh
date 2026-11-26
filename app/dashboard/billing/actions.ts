@@ -44,8 +44,27 @@ export async function checkout(form: FormData) {
       order = await reconcileOrder(order);
       if (order.state === "complete" || order.state === "expired") order = undefined;
     }
-    order ??= await reserveOrder(user.id, email, priceId, interval);
-    if (!order) destination = "/dashboard/billing?error=deletion";
+    // Avoid reserving a checkout for a customer who already has a subscription.
+    // The reservation still guards the actual creation against concurrent requests.
+    if (!order) {
+      const billing = await getBillingAccount(user.id);
+      if (billing) {
+        for await (const subscription of stripe.subscriptions.list({
+          customer: billing.stripeCustomerId,
+          status: "all",
+          limit: 100,
+        })) {
+          if (!["canceled", "incomplete_expired"].includes(subscription.status)) {
+            destination = "/dashboard/billing?existing=1";
+            break;
+          }
+        }
+      }
+    }
+    if (!order && !destination) order = await reserveOrder(user.id, email, priceId, interval);
+    if (destination) {
+      /* Existing subscription can be managed in the portal. */
+    } else if (!order) destination = "/dashboard/billing?error=deletion";
     else if (order.interval !== interval) destination = "/dashboard/billing?error=open_checkout";
     else {
       const result = await createOrResumeCheckout(order, config.APP_URL);

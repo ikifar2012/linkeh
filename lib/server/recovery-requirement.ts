@@ -1,12 +1,17 @@
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { recoveryEmails } from "@/db/schema";
 import { env } from "cloudflare:workers";
 import { recoveryConfigured } from "@/lib/server/recovery";
 
 /** Existing accounts remain manageable if the email provider is not configured. */
 export async function recoverySetupRequired(userId: string) {
   if (!recoveryConfigured()) return false;
-  const verified = await env.DB.prepare("SELECT 1 FROM recovery_emails WHERE user_id = ? LIMIT 1")
-    .bind(userId)
-    .first();
+  const [verified] = await drizzle(env.DB)
+    .select({ userId: recoveryEmails.userId })
+    .from(recoveryEmails)
+    .where(eq(recoveryEmails.userId, userId))
+    .limit(1);
   return !verified;
 }
 

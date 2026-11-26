@@ -104,7 +104,6 @@ async function customerForOrder(order: Order) {
       const [owner] = await db
         .select({ id: users.id })
         .from(users)
-        .innerJoin(recoveryEmails, eq(recoveryEmails.userId, users.id))
         .where(eq(users.id, ownerId))
         .limit(1);
       if (owner) continue;
@@ -178,10 +177,8 @@ export async function createOrResumeCheckout(order: Order, appUrl: string) {
     limit: 100,
   })) {
     if (!["canceled", "incomplete_expired"].includes(subscription.status)) {
-      await db
-        .update(billingOrders)
-        .set({ state: "complete", stripeSubscriptionId: subscription.id, updatedAt: Date.now() })
-        .where(and(eq(billingOrders.id, order.id), eq(billingOrders.state, "creating")));
+      // Keep the reservation until its Checkout session is resolved. Another request
+      // may still be creating that session, even if this request has not seen its ID.
       return { kind: "subscription" as const };
     }
   }

@@ -1,12 +1,23 @@
 "use server";
 
 import { headers } from "next/headers";
-import { and, eq, exists, ne } from "drizzle-orm";
+import { and, eq, exists, inArray, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { billingAccounts, passkeys } from "@/db/schema";
+import {
+  analyticsEvents,
+  assetUploadLeases,
+  billingAccounts,
+  customDomains,
+  passkeys,
+  profiles,
+  shortLinkClicks,
+  shortLinks,
+  users,
+  verifications,
+} from "@/db/schema";
 
 export async function removePasskey(
   id: string,
@@ -67,11 +78,12 @@ function equalProof(a: string, b: string) {
 export async function prepareAccountDeletion() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return { ok: false as const, error: "Sign in to manage your account." };
-  const domain = await env.DB.prepare(
-    `SELECT d.hostname FROM custom_domains d INNER JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ? LIMIT 1`,
-  )
-    .bind(session.user.id)
-    .first<{ hostname: string }>();
+  const [domain] = await drizzle(env.DB)
+    .select({ hostname: customDomains.hostname })
+    .from(customDomains)
+    .innerJoin(profiles, eq(profiles.id, customDomains.profileId))
+    .where(eq(profiles.ownerId, session.user.id))
+    .limit(1);
   if (domain)
     return {
       ok: false as const,
@@ -164,15 +176,12 @@ export async function deleteAccount(input: {
     return { ok: false, error: "Could not verify your billing status. Please try again later." };
   }
   // Serialize against domain creation before starting irreversible cleanup.
-  const locked = await env.DB.prepare(
-    `INSERT INTO account_deletions (user_id, requested_at)
-    SELECT ?, ? WHERE EXISTS (SELECT 1 FROM user WHERE id = ?)
-    AND NOT EXISTS (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?)
-    AND NOT EXISTS (SELECT 1 FROM billing_orders WHERE user_id = ? AND state IN ('creating', 'open'))
-    ON CONFLICT(user_id) DO UPDATE SET requested_at = excluded.requested_at RETURNING user_id`,
-  )
-    .bind(input.userId, now, input.userId, input.userId, input.userId)
-    .first();
+  const db = drizzle(env.DB);
+  const locked = await db.get(sql`INSERT INTO account_deletions (user_id, requested_at)
+    SELECT ${input.userId}, ${now} WHERE EXISTS (SELECT 1 FROM user WHERE id = ${input.userId})
+    AND NOT EXISTS (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ${input.userId})
+    AND NOT EXISTS (SELECT 1 FROM billing_orders WHERE user_id = ${input.userId} AND state IN ('creating', 'open'))
+    ON CONFLICT(user_id) DO UPDATE SET requested_at = excluded.requested_at RETURNING user_id`);
   if (!locked)
     return {
       ok: false,
@@ -208,14 +217,19 @@ export async function deleteAccount(input: {
   }
   try {
     // Expire abandoned leases only after a generous window; a live upload must finish first.
-    await env.DB.prepare("DELETE FROM asset_upload_leases WHERE user_id = ? AND started_at < ?")
-      .bind(input.userId, now - 24 * 3600_000)
-      .run();
-    const upload = await env.DB.prepare(
-      "SELECT id FROM asset_upload_leases WHERE user_id = ? LIMIT 1",
-    )
-      .bind(input.userId)
-      .first();
+    await db
+      .delete(assetUploadLeases)
+      .where(
+        and(
+          eq(assetUploadLeases.userId, input.userId),
+          lt(assetUploadLeases.startedAt, now - 24 * 3600_000),
+        ),
+      );
+    const [upload] = await db
+      .select({ id: assetUploadLeases.id })
+      .from(assetUploadLeases)
+      .where(eq(assetUploadLeases.userId, input.userId))
+      .limit(1);
     if (upload)
       return {
         ok: false,
@@ -236,21 +250,24 @@ export async function deleteAccount(input: {
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     // Refuse the final deletion if a domain was connected concurrently.
-    const guards = `EXISTS (SELECT 1 FROM user WHERE id = ?) AND NOT EXISTS
-      (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?)
-      AND NOT EXISTS (SELECT 1 FROM asset_upload_leases WHERE user_id = ?)`;
-    const [, removed] = await env.DB.batch([
-      env.DB.prepare(
-        `DELETE FROM verification WHERE json_extract(CASE WHEN json_valid(value) THEN value ELSE '{}' END, '$.userData.id') = ? AND ${guards}`,
-      ).bind(input.userId, input.userId, input.userId, input.userId),
-      env.DB.prepare(`DELETE FROM user WHERE id = ? AND ${guards} RETURNING id`).bind(
-        input.userId,
-        input.userId,
-        input.userId,
-        input.userId,
-      ),
+    const guards = sql`EXISTS (SELECT 1 FROM user WHERE id = ${input.userId}) AND NOT EXISTS
+      (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ${input.userId})
+      AND NOT EXISTS (SELECT 1 FROM asset_upload_leases WHERE user_id = ${input.userId})`;
+    const [, removed] = await db.batch([
+      db
+        .delete(verifications)
+        .where(
+          and(
+            sql`json_extract(CASE WHEN json_valid(${verifications.value}) THEN ${verifications.value} ELSE '{}' END, '$.userData.id') = ${input.userId}`,
+            guards,
+          ),
+        ),
+      db
+        .delete(users)
+        .where(and(eq(users.id, input.userId), guards))
+        .returning({ id: users.id }),
     ]);
-    if (!removed.results.length)
+    if (!removed.length)
       return {
         ok: false,
         error:
@@ -280,9 +297,10 @@ export async function setAnalyticsPrivacy(enabled: boolean) {
   const { getSelectedProfile } = await import("@/lib/server/selected-profile");
   const profile = await getSelectedProfile(session.user.id);
   if (!profile) return { ok: false };
-  await env.DB.prepare("UPDATE profiles SET analytics_enabled = ? WHERE id = ? AND owner_id = ?")
-    .bind(enabled ? 1 : 0, profile.id, session.user.id)
-    .run();
+  await drizzle(env.DB)
+    .update(profiles)
+    .set({ analyticsEnabled: enabled })
+    .where(and(eq(profiles.id, profile.id), eq(profiles.ownerId, session.user.id)));
   const { revalidatePath } = await import("next/cache");
   revalidatePath("/", "layout");
   return { ok: true };
@@ -293,11 +311,20 @@ export async function clearAnalyticsData() {
   const { getSelectedProfile } = await import("@/lib/server/selected-profile");
   const profile = await getSelectedProfile(session.user.id);
   if (!profile) return { ok: false };
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM analytics_events WHERE profile_id = ?").bind(profile.id),
-    env.DB.prepare(
-      "DELETE FROM short_link_clicks WHERE short_link_id IN (SELECT id FROM short_links WHERE profile_id = ?)",
-    ).bind(profile.id),
+  const db = drizzle(env.DB);
+  await db.batch([
+    db.delete(analyticsEvents).where(eq(analyticsEvents.profileId, profile.id)),
+    db
+      .delete(shortLinkClicks)
+      .where(
+        inArray(
+          shortLinkClicks.shortLinkId,
+          db
+            .select({ id: shortLinks.id })
+            .from(shortLinks)
+            .where(eq(shortLinks.profileId, profile.id)),
+        ),
+      ),
   ]);
   return { ok: true };
 }

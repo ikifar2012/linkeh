@@ -1,9 +1,6 @@
 import { env } from "cloudflare:workers";
 import Stripe from "stripe";
-import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { billingOrders } from "@/db/schema";
-import { stripeClient, syncCustomer } from "@/lib/server/billing";
+import { stripeClient } from "@/lib/server/billing";
 
 export async function POST(request: Request) {
   const config = env as unknown as CloudflareEnv;
@@ -32,34 +29,31 @@ export async function POST(request: Request) {
     ) {
       const object = event.data.object as Stripe.Subscription | Stripe.Checkout.Session;
       const customer = typeof object.customer === "string" ? object.customer : object.customer?.id;
-      if (object.object === "checkout.session" && object.metadata?.linkeh_order_id && customer) {
+      if (customer) {
+        const session = object.object === "checkout.session" ? object : null;
         const state =
-          object.status === "expired"
-            ? "expired"
-            : object.status === "complete"
-              ? "complete"
-              : null;
-        if (state)
-          await drizzle(env.DB)
-            .update(billingOrders)
-            .set({
-              state,
-              stripeSessionId: object.id,
-              stripeSubscriptionId:
-                typeof object.subscription === "string"
-                  ? object.subscription
-                  : (object.subscription?.id ?? null),
-              updatedAt: Date.now(),
-            })
-            .where(
-              and(
-                eq(billingOrders.id, object.metadata.linkeh_order_id),
-                eq(billingOrders.stripeCustomerId, customer),
-                inArray(billingOrders.state, ["creating", "open"]),
-              ),
-            );
+          session?.status === "complete"
+            ? "complete"
+            : session?.status === "expired"
+              ? "expired"
+              : undefined;
+        await config.PAYMENT_WORKFLOW.create({
+          params: {
+            customerId: customer,
+            ...(session?.metadata?.linkeh_order_id && state
+              ? {
+                  orderId: session.metadata.linkeh_order_id,
+                  sessionId: session.id,
+                  subscriptionId:
+                    typeof session.subscription === "string"
+                      ? session.subscription
+                      : (session.subscription?.id ?? null),
+                  state,
+                }
+              : {}),
+          },
+        });
       }
-      if (customer) await syncCustomer(customer);
     }
   } catch (error) {
     console.error("Stripe webhook reconciliation failed", error);

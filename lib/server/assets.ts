@@ -1,3 +1,6 @@
+import { and, eq, lt, notExists, or, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { accountDeletions, assetUploadLimits, users } from "@/db/schema";
 import { env } from "cloudflare:workers";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -49,33 +52,47 @@ export class UploadRateLimitError extends Error {
 export async function reserveUploadAllowance(userId: string): Promise<void> {
   const now = Date.now();
   const windowStart = Math.floor(now / UPLOAD_WINDOW_MS) * UPLOAD_WINDOW_MS;
-  const result = await env.DB.prepare(
-    `INSERT INTO asset_upload_limits (user_id, window_start, upload_count)
-     VALUES (?, ?, 1)
-     ON CONFLICT(user_id) DO UPDATE SET
-       window_start = excluded.window_start,
-       upload_count = CASE
-         WHEN asset_upload_limits.window_start < excluded.window_start THEN 1
-         ELSE asset_upload_limits.upload_count + 1
-       END
-     WHERE asset_upload_limits.window_start < excluded.window_start
-        OR (asset_upload_limits.window_start = excluded.window_start AND asset_upload_limits.upload_count < ?)
-     RETURNING upload_count`,
-  )
-    .bind(userId, windowStart, UPLOAD_LIMIT_PER_WINDOW)
-    .run();
-  if (result.meta.changes === 0)
+  const rows = await drizzle(env.DB)
+    .insert(assetUploadLimits)
+    .values({ userId, windowStart, uploadCount: 1 })
+    .onConflictDoUpdate({
+      target: assetUploadLimits.userId,
+      set: {
+        windowStart,
+        uploadCount: sql`CASE WHEN ${assetUploadLimits.windowStart} < excluded.window_start THEN 1 ELSE ${assetUploadLimits.uploadCount} + 1 END`,
+      },
+      setWhere: or(
+        lt(assetUploadLimits.windowStart, windowStart),
+        and(
+          eq(assetUploadLimits.windowStart, windowStart),
+          lt(assetUploadLimits.uploadCount, UPLOAD_LIMIT_PER_WINDOW),
+        ),
+      ),
+    })
+    .returning({ count: assetUploadLimits.uploadCount });
+  if (!rows.length)
     throw new UploadRateLimitError(
       Math.max(1, Math.ceil((windowStart + UPLOAD_WINDOW_MS - now) / 1000)),
     );
 }
 
 async function accountAcceptsUploads(userId: string): Promise<boolean> {
-  const row = await env.DB.prepare(
-    `SELECT id FROM user WHERE id = ? AND NOT EXISTS (SELECT 1 FROM account_deletions WHERE user_id = ?)`,
-  )
-    .bind(userId, userId)
-    .first();
+  const db = drizzle(env.DB);
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, userId),
+        notExists(
+          db
+            .select({ userId: accountDeletions.userId })
+            .from(accountDeletions)
+            .where(eq(accountDeletions.userId, userId)),
+        ),
+      ),
+    )
+    .limit(1);
   return Boolean(row);
 }
 

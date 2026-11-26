@@ -1,3 +1,6 @@
+import { and, eq, notExists, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { accountDeletions, assetUploadLeases, users } from "@/db/schema";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
@@ -22,13 +25,30 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   const leaseId = crypto.randomUUID();
-  const lease = await env.DB.prepare(
-    `INSERT INTO asset_upload_leases (id, user_id, started_at)
-    SELECT ?, id, ? FROM user WHERE id = ? AND NOT EXISTS
-      (SELECT 1 FROM account_deletions WHERE user_id = ?) RETURNING id`,
-  )
-    .bind(leaseId, Date.now(), userId, userId)
-    .first();
+  const db = drizzle(env.DB);
+  const [lease] = await db
+    .insert(assetUploadLeases)
+    .select(
+      db
+        .select({
+          id: sql<string>`${leaseId}`.as("id"),
+          userId: users.id,
+          startedAt: sql<number>`${Date.now()}`.as("startedAt"),
+        })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, userId),
+            notExists(
+              db
+                .select({ userId: accountDeletions.userId })
+                .from(accountDeletions)
+                .where(eq(accountDeletions.userId, userId)),
+            ),
+          ),
+        ),
+    )
+    .returning({ id: assetUploadLeases.id });
   if (!lease)
     return NextResponse.json(
       { error: "Uploads are unavailable while account deletion is in progress." },
@@ -37,7 +57,7 @@ export async function POST(request: Request) {
   try {
     return await processUpload(request, userId);
   } finally {
-    await env.DB.prepare("DELETE FROM asset_upload_leases WHERE id = ?").bind(leaseId).run();
+    await db.delete(assetUploadLeases).where(eq(assetUploadLeases.id, leaseId));
   }
 }
 

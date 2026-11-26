@@ -1,5 +1,15 @@
 "use server";
 
+import { and, eq, gt, inArray, lt, notExists, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import {
+  accountDeletions,
+  billingOrders,
+  recoveryEmails,
+  recoveryEmailChallenges,
+  recoveryTokens,
+  users,
+} from "@/db/schema";
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
@@ -13,6 +23,7 @@ import {
   sendRecoveryMail,
 } from "@/lib/server/recovery";
 
+const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;
 const unavailable = "Recovery email is not configured yet. Please try again later.";
 async function currentUser() {
@@ -21,9 +32,11 @@ async function currentUser() {
 export async function recoveryEmailStatus() {
   const user = await currentUser();
   if (!user) return { configured: false, email: null };
-  const row = await env.DB.prepare("SELECT email FROM recovery_emails WHERE user_id = ?")
-    .bind(user.id)
-    .first<{ email: string }>();
+  const [row] = await db
+    .select({ email: recoveryEmails.email })
+    .from(recoveryEmails)
+    .where(eq(recoveryEmails.userId, user.id))
+    .limit(1);
   return { configured: recoveryConfigured(), email: row?.email ?? null };
 }
 export async function sendRecoveryVerification(
@@ -38,12 +51,19 @@ export async function sendRecoveryVerification(
     return { ok: false, error: "Too many requests. Try again later." };
   const code = randomRecoveryCode();
   const codeHash = await recoveryDigest(`verify:${user.id}:${code}`);
-  await env.DB.prepare(
-    `INSERT INTO recovery_email_challenges (user_id, email, code_hash, expires_at, attempts) VALUES (?, ?, ?, ?, 0)
-    ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0`,
-  )
-    .bind(user.id, parsed.data, codeHash, Date.now() + 15 * 60_000)
-    .run();
+  await db
+    .insert(recoveryEmailChallenges)
+    .values({
+      userId: user.id,
+      email: parsed.data,
+      codeHash,
+      expiresAt: Date.now() + 15 * 60_000,
+      attempts: 0,
+    })
+    .onConflictDoUpdate({
+      target: recoveryEmailChallenges.userId,
+      set: { email: parsed.data, codeHash, expiresAt: Date.now() + 15 * 60_000, attempts: 0 },
+    });
   try {
     await sendRecoveryMail(
       parsed.data,
@@ -52,11 +72,14 @@ export async function sendRecoveryVerification(
     );
     return { ok: true };
   } catch {
-    await env.DB.prepare(
-      "DELETE FROM recovery_email_challenges WHERE user_id = ? AND code_hash = ?",
-    )
-      .bind(user.id, codeHash)
-      .run();
+    await db
+      .delete(recoveryEmailChallenges)
+      .where(
+        and(
+          eq(recoveryEmailChallenges.userId, user.id),
+          eq(recoveryEmailChallenges.codeHash, codeHash),
+        ),
+      );
     return { ok: false, error: "Couldn’t send the verification email. Please try again." };
   }
 }
@@ -68,30 +91,69 @@ export async function verifyRecoveryEmail(
   if (!/^\d{8}$/.test(code.trim()))
     return { ok: false, error: "Enter the eight-digit code from your email." };
   const hash = await recoveryDigest(`verify:${user.id}:${code.trim()}`);
-  const challenge = await env.DB.prepare(
-    `DELETE FROM recovery_email_challenges WHERE user_id = ? AND code_hash = ? AND expires_at > ? AND attempts < 5 RETURNING email`,
-  )
-    .bind(user.id, hash, Date.now())
-    .first<{ email: string }>();
-  if (!challenge) {
-    await env.DB.prepare(
-      "UPDATE recovery_email_challenges SET attempts = attempts + 1 WHERE user_id = ? AND attempts < 5",
+  const [challenge] = await db
+    .delete(recoveryEmailChallenges)
+    .where(
+      and(
+        eq(recoveryEmailChallenges.userId, user.id),
+        eq(recoveryEmailChallenges.codeHash, hash),
+        gt(recoveryEmailChallenges.expiresAt, Date.now()),
+        lt(recoveryEmailChallenges.attempts, 5),
+      ),
     )
-      .bind(user.id)
-      .run();
+    .returning({ email: recoveryEmailChallenges.email });
+  if (!challenge) {
+    await db
+      .update(recoveryEmailChallenges)
+      .set({ attempts: sql`${recoveryEmailChallenges.attempts} + 1` })
+      .where(
+        and(eq(recoveryEmailChallenges.userId, user.id), lt(recoveryEmailChallenges.attempts, 5)),
+      );
     return { ok: false, error: "That code is invalid or expired. Request a new one." };
   }
   try {
-    const [saved] = await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO recovery_emails (user_id, email, verified_at)
-        SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM account_deletions WHERE user_id = ?)
-        AND NOT EXISTS (SELECT 1 FROM billing_orders WHERE user_id = ? AND state IN ('creating', 'open'))
-        ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, verified_at = excluded.verified_at RETURNING email`,
-      ).bind(user.id, challenge.email, Date.now(), user.id, user.id),
-      env.DB.prepare("DELETE FROM recovery_tokens WHERE user_id = ?").bind(user.id),
+    const [saved] = await db.batch([
+      db
+        .insert(recoveryEmails)
+        .select(
+          db
+            .select({
+              userId: users.id,
+              email: sql<string>`${challenge.email}`.as("email"),
+              verifiedAt: sql<number>`${Date.now()}`.as("verifiedAt"),
+            })
+            .from(users)
+            .where(
+              and(
+                eq(users.id, user.id),
+                notExists(
+                  db
+                    .select({ userId: accountDeletions.userId })
+                    .from(accountDeletions)
+                    .where(eq(accountDeletions.userId, user.id)),
+                ),
+                notExists(
+                  db
+                    .select({ id: billingOrders.id })
+                    .from(billingOrders)
+                    .where(
+                      and(
+                        eq(billingOrders.userId, user.id),
+                        inArray(billingOrders.state, ["creating", "open"]),
+                      ),
+                    ),
+                ),
+              ),
+            ),
+        )
+        .onConflictDoUpdate({
+          target: recoveryEmails.userId,
+          set: { email: challenge.email, verifiedAt: sql`excluded.verified_at` },
+        })
+        .returning({ email: recoveryEmails.email }),
+      db.delete(recoveryTokens).where(eq(recoveryTokens.userId, user.id)),
     ]);
-    if (!saved.results.length)
+    if (!saved.length)
       return {
         ok: false,
         error: "Finish any checkout or account deletion before changing your recovery email.",
@@ -115,18 +177,21 @@ export async function requestPasskeyRecovery(
   )
     return { ok: true };
   if (!parsed.success) return { ok: true };
-  const account = await env.DB.prepare("SELECT user_id FROM recovery_emails WHERE email = ?")
-    .bind(email)
-    .first<{ user_id: string }>();
+  const [account] = await db
+    .select({ userId: recoveryEmails.userId })
+    .from(recoveryEmails)
+    .where(eq(recoveryEmails.email, email))
+    .limit(1);
   if (!account) return { ok: true };
   const token = randomRecoveryToken();
   const hash = await recoveryDigest(`token:${token}`);
-  await env.DB.prepare("DELETE FROM recovery_tokens WHERE expires_at < ?").bind(Date.now()).run();
-  await env.DB.prepare(
-    "INSERT INTO recovery_tokens (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(hash, account.user_id, email, Date.now() + 15 * 60_000)
-    .run();
+  await db.delete(recoveryTokens).where(lt(recoveryTokens.expiresAt, Date.now()));
+  await db.insert(recoveryTokens).values({
+    tokenHash: hash,
+    userId: account.userId,
+    email,
+    expiresAt: Date.now() + 15 * 60_000,
+  });
   const url = new URL("/recovery/restore", runtime.APP_URL);
   url.hash = token;
   try {
@@ -136,7 +201,7 @@ export async function requestPasskeyRecovery(
       `Open this link to create a replacement passkey for your Linkeh account:\n\n${url}\n\nThe link expires in 15 minutes and can be used once. If you didn't request it, you can ignore this email.`,
     );
   } catch {
-    await env.DB.prepare("DELETE FROM recovery_tokens WHERE token_hash = ?").bind(hash).run();
+    await db.delete(recoveryTokens).where(eq(recoveryTokens.tokenHash, hash));
   }
   return { ok: true };
 }

@@ -1,5 +1,8 @@
+import { eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
+import * as schema from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
@@ -11,42 +14,162 @@ export async function GET() {
       headers: { "Cache-Control": "no-store" },
     });
   const id = session.user.id;
+  const db = drizzle(env.DB);
   const queries = [
-    env.DB.prepare(
-      "SELECT id, name, email, email_verified, image, created_at, updated_at FROM user WHERE id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT id, name, credential_id, public_key, counter, device_type, backed_up, transports, created_at, aaguid FROM passkey WHERE user_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT id, account_id, provider_id, scope, created_at, updated_at FROM account WHERE user_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT id, ip_address, user_agent, created_at, updated_at, expires_at FROM session WHERE user_id = ?",
-    ).bind(id),
-    env.DB.prepare("SELECT email, verified_at FROM recovery_emails WHERE user_id = ?").bind(id),
-    env.DB.prepare(
-      "SELECT stripe_customer_id, status, updated_at FROM billing_accounts WHERE user_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT id, email, price_id, interval, state, stripe_customer_id, stripe_session_id, stripe_subscription_id, created_at, updated_at FROM billing_orders WHERE user_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      `SELECT p.id, p.username, p.status, p.analytics_enabled, p.created_at, p.updated_at, d.draft_json, d.draft_username, d.draft_revision, d.published_json, d.published_revision, d.published_at FROM profiles p LEFT JOIN profile_documents d ON d.profile_id = p.id WHERE p.owner_id = ?`,
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT d.profile_id, d.hostname, d.verified_at, d.status, d.created_at FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT l.* FROM short_links l JOIN profiles p ON p.id = l.profile_id WHERE p.owner_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      "SELECT c.* FROM short_link_clicks c JOIN short_links l ON l.id = c.short_link_id JOIN profiles p ON p.id = l.profile_id WHERE p.owner_id = ?",
-    ).bind(id),
-    env.DB.prepare(
-      `SELECT e.profile_id, e.kind, e.block_id, e.social_target, e.social_label, e.referrer_host, date(e.occurred_at / 1000, 'unixepoch') AS day, count(*) AS events FROM analytics_events e JOIN profiles p ON p.id = e.profile_id WHERE p.owner_id = ? GROUP BY e.profile_id, e.kind, e.block_id, e.social_target, e.social_label, e.referrer_host, day`,
-    ).bind(id),
-  ];
+    db
+      .select({
+        id: schema.users.id,
+        name: schema.users.name,
+        email: schema.users.email,
+        email_verified: sql<number>`${schema.users.emailVerified}`,
+        image: schema.users.image,
+        created_at: sql<number>`${schema.users.createdAt}`,
+        updated_at: sql<number>`${schema.users.updatedAt}`,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.id, id)),
+    db
+      .select({
+        id: schema.passkeys.id,
+        name: schema.passkeys.name,
+        credential_id: schema.passkeys.credentialID,
+        public_key: schema.passkeys.publicKey,
+        counter: schema.passkeys.counter,
+        device_type: schema.passkeys.deviceType,
+        backed_up: sql<number>`${schema.passkeys.backedUp}`,
+        transports: schema.passkeys.transports,
+        created_at: sql<number | null>`${schema.passkeys.createdAt}`,
+        aaguid: schema.passkeys.aaguid,
+      })
+      .from(schema.passkeys)
+      .where(eq(schema.passkeys.userId, id)),
+    db
+      .select({
+        id: schema.accounts.id,
+        account_id: schema.accounts.accountId,
+        provider_id: schema.accounts.providerId,
+        scope: schema.accounts.scope,
+        created_at: sql<number>`${schema.accounts.createdAt}`,
+        updated_at: sql<number>`${schema.accounts.updatedAt}`,
+      })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.userId, id)),
+    db
+      .select({
+        id: schema.sessions.id,
+        ip_address: schema.sessions.ipAddress,
+        user_agent: schema.sessions.userAgent,
+        created_at: sql<number>`${schema.sessions.createdAt}`,
+        updated_at: sql<number>`${schema.sessions.updatedAt}`,
+        expires_at: sql<number>`${schema.sessions.expiresAt}`,
+      })
+      .from(schema.sessions)
+      .where(eq(schema.sessions.userId, id)),
+    db
+      .select({ email: schema.recoveryEmails.email, verified_at: schema.recoveryEmails.verifiedAt })
+      .from(schema.recoveryEmails)
+      .where(eq(schema.recoveryEmails.userId, id)),
+    db
+      .select({
+        stripe_customer_id: schema.billingAccounts.stripeCustomerId,
+        status: schema.billingAccounts.status,
+        updated_at: schema.billingAccounts.updatedAt,
+      })
+      .from(schema.billingAccounts)
+      .where(eq(schema.billingAccounts.userId, id)),
+    db
+      .select({
+        id: schema.billingOrders.id,
+        email: schema.billingOrders.email,
+        price_id: schema.billingOrders.priceId,
+        interval: schema.billingOrders.interval,
+        state: schema.billingOrders.state,
+        stripe_customer_id: schema.billingOrders.stripeCustomerId,
+        stripe_session_id: schema.billingOrders.stripeSessionId,
+        stripe_subscription_id: schema.billingOrders.stripeSubscriptionId,
+        created_at: schema.billingOrders.createdAt,
+        updated_at: schema.billingOrders.updatedAt,
+      })
+      .from(schema.billingOrders)
+      .where(eq(schema.billingOrders.userId, id)),
+    db
+      .select({
+        id: schema.profiles.id,
+        username: schema.profiles.username,
+        status: schema.profiles.status,
+        analytics_enabled: sql<number>`${schema.profiles.analyticsEnabled}`,
+        created_at: schema.profiles.createdAt,
+        updated_at: schema.profiles.updatedAt,
+        draft_json: schema.profileDocuments.draftJson,
+        draft_username: schema.profileDocuments.draftUsername,
+        draft_revision: schema.profileDocuments.draftRevision,
+        published_json: schema.profileDocuments.publishedJson,
+        published_revision: schema.profileDocuments.publishedRevision,
+        published_at: schema.profileDocuments.publishedAt,
+      })
+      .from(schema.profiles)
+      .leftJoin(schema.profileDocuments, eq(schema.profileDocuments.profileId, schema.profiles.id))
+      .where(eq(schema.profiles.ownerId, id)),
+    db
+      .select({
+        profile_id: schema.customDomains.profileId,
+        hostname: schema.customDomains.hostname,
+        verified_at: schema.customDomains.verifiedAt,
+        status: schema.customDomains.status,
+        created_at: schema.customDomains.createdAt,
+      })
+      .from(schema.customDomains)
+      .innerJoin(schema.profiles, eq(schema.customDomains.profileId, schema.profiles.id))
+      .where(eq(schema.profiles.ownerId, id)),
+    db
+      .select({
+        id: schema.shortLinks.id,
+        profile_id: schema.shortLinks.profileId,
+        slug: schema.shortLinks.slug,
+        destination: schema.shortLinks.destination,
+        title: schema.shortLinks.title,
+        active: sql<number>`${schema.shortLinks.active}`,
+        created_at: schema.shortLinks.createdAt,
+        updated_at: schema.shortLinks.updatedAt,
+      })
+      .from(schema.shortLinks)
+      .innerJoin(schema.profiles, eq(schema.shortLinks.profileId, schema.profiles.id))
+      .where(eq(schema.profiles.ownerId, id)),
+    db
+      .select({
+        short_link_id: schema.shortLinkClicks.shortLinkId,
+        day: schema.shortLinkClicks.day,
+        referrer_host: schema.shortLinkClicks.referrerHost,
+        clicks: schema.shortLinkClicks.clicks,
+      })
+      .from(schema.shortLinkClicks)
+      .innerJoin(schema.shortLinks, eq(schema.shortLinkClicks.shortLinkId, schema.shortLinks.id))
+      .innerJoin(schema.profiles, eq(schema.shortLinks.profileId, schema.profiles.id))
+      .where(eq(schema.profiles.ownerId, id)),
+    db
+      .select({
+        profile_id: schema.analyticsEvents.profileId,
+        kind: schema.analyticsEvents.kind,
+        block_id: schema.analyticsEvents.blockId,
+        social_target: schema.analyticsEvents.socialTarget,
+        social_label: schema.analyticsEvents.socialLabel,
+        referrer_host: schema.analyticsEvents.referrerHost,
+        day: sql<string>`date(${schema.analyticsEvents.occurredAt} / 1000, 'unixepoch')`,
+        events: sql<number>`count(*)`,
+      })
+      .from(schema.analyticsEvents)
+      .innerJoin(schema.profiles, eq(schema.analyticsEvents.profileId, schema.profiles.id))
+      .where(eq(schema.profiles.ownerId, id))
+      .groupBy(
+        schema.analyticsEvents.profileId,
+        schema.analyticsEvents.kind,
+        schema.analyticsEvents.blockId,
+        schema.analyticsEvents.socialTarget,
+        schema.analyticsEvents.socialLabel,
+        schema.analyticsEvents.referrerHost,
+        sql`date(${schema.analyticsEvents.occurredAt} / 1000, 'unixepoch')`,
+      ),
+  ] as const;
   const [
     account,
     passkeys,
@@ -60,23 +183,23 @@ export async function GET() {
     shortLinks,
     shortLinkClicks,
     profileAnalytics,
-  ] = await env.DB.batch(queries);
+  ] = await db.batch(queries);
   return Response.json(
     {
       exportedAt: new Date().toISOString(),
       note: "Profile JSON includes references to images, not the image files. Profile analytics are summarized by day; session tokens, private secrets, and security challenges are excluded.",
-      account: account.results[0] ?? null,
-      passkeys: passkeys.results,
-      linkedAccounts: linkedAccounts.results,
-      sessions: sessions.results,
-      recoveryEmail: recoveryEmail.results[0] ?? null,
-      billingAccount: billingAccount.results[0] ?? null,
-      billingOrders: billingOrders.results,
-      profiles: profiles.results,
-      domains: domains.results,
-      shortLinks: shortLinks.results,
-      shortLinkClicks: shortLinkClicks.results,
-      profileAnalytics: profileAnalytics.results,
+      account: account[0] ?? null,
+      passkeys: passkeys,
+      linkedAccounts: linkedAccounts,
+      sessions: sessions,
+      recoveryEmail: recoveryEmail[0] ?? null,
+      billingAccount: billingAccount[0] ?? null,
+      billingOrders: billingOrders,
+      profiles: profiles,
+      domains: domains,
+      shortLinks: shortLinks,
+      shortLinkClicks: shortLinkClicks,
+      profileAnalytics: profileAnalytics,
     },
     {
       headers: {
