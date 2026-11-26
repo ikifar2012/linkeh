@@ -82,13 +82,20 @@ export async function verifyRecoveryEmail(
     return { ok: false, error: "That code is invalid or expired. Request a new one." };
   }
   try {
-    await env.DB.batch([
+    const [saved] = await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO recovery_emails (user_id, email, verified_at) VALUES (?, ?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, verified_at = excluded.verified_at`,
-      ).bind(user.id, challenge.email, Date.now()),
+        `INSERT INTO recovery_emails (user_id, email, verified_at)
+        SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM account_deletions WHERE user_id = ?)
+        AND NOT EXISTS (SELECT 1 FROM billing_orders WHERE user_id = ? AND state IN ('creating', 'open'))
+        ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, verified_at = excluded.verified_at RETURNING email`,
+      ).bind(user.id, challenge.email, Date.now(), user.id, user.id),
       env.DB.prepare("DELETE FROM recovery_tokens WHERE user_id = ?").bind(user.id),
     ]);
+    if (!saved.results.length)
+      return {
+        ok: false,
+        error: "Finish any checkout or account deletion before changing your recovery email.",
+      };
     return { ok: true, email: challenge.email };
   } catch {
     return { ok: false, error: "Couldn’t save that address. It may already be in use." };

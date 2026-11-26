@@ -116,56 +116,96 @@ export async function deleteAccount(input: {
     !equalProof(input.proof, await deletionProof(input.userId, input.sessionId, input.issuedAt))
   )
     return { ok: false, error: "Verify with a passkey for this account and try again." };
-  // Do not orphan a subscription or a pending Checkout session when deleting an account.
-  const [billing] = await drizzle(env.DB)
-    .select({ stripeCustomerId: billingAccounts.stripeCustomerId })
-    .from(billingAccounts)
-    .where(eq(billingAccounts.userId, input.userId))
-    .limit(1);
-  if (billing) {
-    try {
-      const { stripeClient } = await import("@/lib/server/billing");
-      const stripe = stripeClient();
-      const subscriptions = await stripe.subscriptions.list({
-        customer: billing.stripeCustomerId,
-        status: "all",
-        limit: 100,
-      });
-      const sessions = await stripe.checkout.sessions.list({
-        customer: billing.stripeCustomerId,
-        status: "open",
-        limit: 1,
-      });
-      if (
-        subscriptions.has_more ||
-        subscriptions.data.some(
-          (item) => !["canceled", "incomplete_expired"].includes(item.status),
-        ) ||
-        sessions.data.length
-      )
-        return {
-          ok: false,
-          error:
-            "Cancel your subscription and finish or expire any open checkout before deleting your account. Manage billing from the Billing page.",
-        };
-    } catch {
-      return { ok: false, error: "Could not verify your billing status. Please try again later." };
+  const billingIsClear = async () => {
+    const [billing] = await drizzle(env.DB)
+      .select({ stripeCustomerId: billingAccounts.stripeCustomerId })
+      .from(billingAccounts)
+      .where(eq(billingAccounts.userId, input.userId))
+      .limit(1);
+    if (billing) {
+      try {
+        const { stripeClient } = await import("@/lib/server/billing");
+        const stripe = stripeClient();
+        for await (const subscription of stripe.subscriptions.list({
+          customer: billing.stripeCustomerId,
+          status: "all",
+          limit: 100,
+        })) {
+          if (!["canceled", "incomplete_expired"].includes(subscription.status)) return false;
+        }
+        const sessions = await stripe.checkout.sessions.list({
+          customer: billing.stripeCustomerId,
+          status: "open",
+          limit: 1,
+        });
+        if (sessions.data.length) return false;
+      } catch {
+        return false;
+      }
     }
+    return true;
+  };
+  const { pendingOrder, reconcileOrder } = await import("@/lib/server/billing/checkout");
+  try {
+    const pending = await pendingOrder(input.userId);
+    if (pending) await reconcileOrder(pending);
+    if (await pendingOrder(input.userId))
+      return {
+        ok: false,
+        error: "Finish or expire your open checkout before deleting your account.",
+      };
+    if (!(await billingIsClear()))
+      return {
+        ok: false,
+        error:
+          "Cancel your subscription and finish or expire any open checkout before deleting your account. Manage billing from the Billing page.",
+      };
+  } catch {
+    return { ok: false, error: "Could not verify your billing status. Please try again later." };
   }
   // Serialize against domain creation before starting irreversible cleanup.
   const locked = await env.DB.prepare(
     `INSERT INTO account_deletions (user_id, requested_at)
     SELECT ?, ? WHERE EXISTS (SELECT 1 FROM user WHERE id = ?)
     AND NOT EXISTS (SELECT 1 FROM custom_domains d JOIN profiles p ON p.id = d.profile_id WHERE p.owner_id = ?)
+    AND NOT EXISTS (SELECT 1 FROM billing_orders WHERE user_id = ? AND state IN ('creating', 'open'))
     ON CONFLICT(user_id) DO UPDATE SET requested_at = excluded.requested_at RETURNING user_id`,
   )
-    .bind(input.userId, now, input.userId, input.userId)
+    .bind(input.userId, now, input.userId, input.userId, input.userId)
     .first();
   if (!locked)
     return {
       ok: false,
-      error: "Remove your custom domains in Domains before deleting your account.",
+      error: "Remove your custom domains and finish any checkout before deleting your account.",
     };
+  // The lock prevents new checkout reservations while Stripe is rechecked.
+  if (!(await billingIsClear()))
+    return {
+      ok: false,
+      error:
+        "Billing changed during deletion. Resolve your subscription in Billing, then retry deletion.",
+    };
+  // Preserve the verified address on the retained Stripe customer before deleting the account.
+  try {
+    const [billing] = await drizzle(env.DB)
+      .select({ customer: billingAccounts.stripeCustomerId })
+      .from(billingAccounts)
+      .where(eq(billingAccounts.userId, input.userId))
+      .limit(1);
+    if (billing) {
+      const { verifiedBillingEmail } = await import("@/lib/server/billing/checkout");
+      const email = await verifiedBillingEmail(input.userId);
+      if (!email) throw new Error("Verified billing email is missing");
+      const { stripeClient } = await import("@/lib/server/billing");
+      await stripeClient().customers.update(billing.customer, {
+        email,
+        metadata: { linkeh_user_id: input.userId, linkeh: "1" },
+      });
+    }
+  } catch (error) {
+    console.error("Could not reconcile billing before account deletion", error);
+    return { ok: false, error: "Could not verify your billing details. Please retry deletion." };
+  }
   try {
     // Expire abandoned leases only after a generous window; a live upload must finish first.
     await env.DB.prepare("DELETE FROM asset_upload_leases WHERE user_id = ? AND started_at < ?")

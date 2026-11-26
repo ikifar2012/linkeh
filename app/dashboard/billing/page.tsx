@@ -5,19 +5,27 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
 import { getBillingAccount, hasPaidAccess } from "@/lib/server/billing";
-import { checkout, portal } from "./actions";
+import { pendingOrder } from "@/lib/server/billing/checkout";
+import { cancelCheckout, checkout, portal } from "./actions";
 
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ upgrade?: string; success?: string; canceled?: string; error?: string }>;
+  searchParams: Promise<{
+    upgrade?: string;
+    success?: string;
+    canceled?: string;
+    existing?: string;
+    error?: string;
+  }>;
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/billing");
-  const [paid, params, customer] = await Promise.all([
+  const [paid, params, customer, order] = await Promise.all([
     hasPaidAccess(session.user.id),
     searchParams,
     getBillingAccount(session.user.id),
+    pendingOrder(session.user.id),
   ]);
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -84,6 +92,11 @@ export default async function BillingPage({
               this page shortly.
             </p>
           )}
+          {params.existing && (
+            <p className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm" role="status">
+              You already have a subscription. Use Manage billing to view or update it.
+            </p>
+          )}
           {params.canceled && (
             <p className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm" role="status">
               Checkout canceled.
@@ -95,6 +108,35 @@ export default async function BillingPage({
                 ? "You already have a checkout in progress. Complete it or wait for it to expire before starting another."
                 : "Billing is unavailable right now. Please try again later."}
             </p>
+          )}
+          {!paid && order && (
+            <div className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
+              <p>
+                You have a {order.interval === "year" ? "yearly" : "monthly"} checkout in progress.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <form action={checkout}>
+                  <button
+                    type="submit"
+                    name="interval"
+                    value={order.interval}
+                    className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+                  >
+                    Resume checkout
+                  </button>
+                </form>
+                {order.stripeSessionId && (
+                  <form action={cancelCheckout}>
+                    <button
+                      type="submit"
+                      className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium"
+                    >
+                      Close checkout
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
           )}
           {!paid && (
             <>

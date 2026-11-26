@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /** Account and content metadata live in relational columns; profile content stays versioned JSON. */
@@ -295,3 +296,29 @@ export const billingAccounts = sqliteTable("billing_accounts", {
   status: text("status").notNull().default("inactive"),
   updatedAt: integer("updated_at").notNull(),
 });
+
+/** One durable checkout attempt per account prevents concurrent subscriptions. */
+export const billingOrders = sqliteTable(
+  "billing_orders",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    priceId: text("price_id").notNull(),
+    interval: text("interval", { enum: ["month", "year"] }).notNull(),
+    state: text("state", { enum: ["creating", "open", "complete", "expired"] }).notNull(),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSessionId: text("stripe_session_id").unique(),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("billing_orders_pending_user_unique")
+      .on(table.userId)
+      .where(sql`${table.state} in ('creating', 'open')`),
+    index("billing_orders_user_idx").on(table.userId),
+  ],
+);

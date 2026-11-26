@@ -26,6 +26,12 @@ export async function GET() {
     ).bind(id),
     env.DB.prepare("SELECT email, verified_at FROM recovery_emails WHERE user_id = ?").bind(id),
     env.DB.prepare(
+      "SELECT stripe_customer_id, status, updated_at FROM billing_accounts WHERE user_id = ?",
+    ).bind(id),
+    env.DB.prepare(
+      "SELECT id, email, price_id, interval, state, stripe_customer_id, stripe_session_id, stripe_subscription_id, created_at, updated_at FROM billing_orders WHERE user_id = ?",
+    ).bind(id),
+    env.DB.prepare(
       `SELECT p.id, p.username, p.status, p.analytics_enabled, p.created_at, p.updated_at, d.draft_json, d.draft_username, d.draft_revision, d.published_json, d.published_revision, d.published_at FROM profiles p LEFT JOIN profile_documents d ON d.profile_id = p.id WHERE p.owner_id = ?`,
     ).bind(id),
     env.DB.prepare(
@@ -47,6 +53,8 @@ export async function GET() {
     linkedAccounts,
     sessions,
     recoveryEmail,
+    billingAccount,
+    billingOrders,
     profiles,
     domains,
     shortLinks,
@@ -62,6 +70,8 @@ export async function GET() {
       linkedAccounts: linkedAccounts.results,
       sessions: sessions.results,
       recoveryEmail: recoveryEmail.results[0] ?? null,
+      billingAccount: billingAccount.results[0] ?? null,
+      billingOrders: billingOrders.results,
       profiles: profiles.results,
       domains: domains.results,
       shortLinks: shortLinks.results,

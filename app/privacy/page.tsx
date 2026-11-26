@@ -64,11 +64,15 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold text-ink">Service providers and sharing</h2>
           <p className="mt-2">
             We use Cloudflare for hosting, storage, security and domain services, and Nightmail for
-            recovery email delivery. When you import a Linktree page, we retrieve the page you
-            request. Linkeh may request a website’s favicon through DuckDuckGo; that request
-            contains the website’s hostname. When a Google Font is first used, Linkeh retrieves and
-            caches its files from Google; visitors load those files from Linkeh. Providers process
-            information to deliver these services and may handle it outside your jurisdiction.
+            recovery email delivery. Stripe processes subscription payments and receives your
+            verified recovery email and billing information. Stripe retains customer and transaction
+            records under its own retention practices; a customer record may be reused if you return
+            and verify the same email after deleting your account. When you import a Linktree page,
+            we retrieve the page you request. Linkeh may request a website’s favicon through
+            DuckDuckGo; that request contains the website’s hostname. When a Google Font is first
+            used, Linkeh retrieves and caches its files from Google; visitors load those files from
+            Linkeh. Providers process information to deliver these services and may handle it
+            outside your jurisdiction.
           </p>
           <p className="mt-2">
             Your published content is shared with visitors. We may also disclose information when

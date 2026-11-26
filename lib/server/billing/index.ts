@@ -34,22 +34,25 @@ export async function syncCustomer(customerId: string) {
     throw new Error("Stripe price is not configured");
   const startedAt = Date.now();
   const stripe = stripeClient();
-  const subscriptions = await stripe.subscriptions.list({
+  let eligible: "active" | "trialing" | null = null;
+  for await (const subscription of stripe.subscriptions.list({
     customer: customerId,
     status: "all",
     limit: 100,
-  });
-  if (subscriptions.has_more) throw new Error("Too many subscriptions to reconcile safely");
-  const eligible = subscriptions.data.find(
-    (subscription) =>
+  })) {
+    if (
       (subscription.status === "active" || subscription.status === "trialing") &&
       subscription.items.data.some((item) =>
         [config.STRIPE_MONTHLY_PRICE_ID, config.STRIPE_YEARLY_PRICE_ID].includes(item.price.id),
-      ),
-  );
+      )
+    ) {
+      eligible = subscription.status === "active" ? "active" : "trialing";
+      break;
+    }
+  }
   await db
     .update(billingAccounts)
-    .set({ status: eligible?.status ?? "inactive", updatedAt: startedAt })
+    .set({ status: eligible ?? "inactive", updatedAt: startedAt })
     .where(
       and(
         eq(billingAccounts.stripeCustomerId, customerId),

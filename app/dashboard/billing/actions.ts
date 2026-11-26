@@ -1,15 +1,18 @@
 "use server";
 
 import { env } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { accountDeletions, billingAccounts } from "@/db/schema";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
-import { stripeClient, syncCustomer, hasPaidAccess, getBillingAccount } from "@/lib/server/billing";
+import { getBillingAccount, stripeClient } from "@/lib/server/billing";
+import {
+  createOrResumeCheckout,
+  pendingOrder,
+  reconcileOrder,
+  reserveOrder,
+  verifiedBillingEmail,
+} from "@/lib/server/billing/checkout";
 
-const db = drizzle(env.DB);
 const config = env as unknown as CloudflareEnv;
 async function account() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -22,63 +25,42 @@ export async function checkout(form: FormData) {
   const priceId =
     interval === "year" ? config.STRIPE_YEARLY_PRICE_ID : config.STRIPE_MONTHLY_PRICE_ID;
   if (!priceId || !config.APP_URL) redirect("/dashboard/billing?error=configuration");
-  const [deleting] = await db
-    .select({ userId: accountDeletions.userId })
-    .from(accountDeletions)
-    .where(eq(accountDeletions.userId, user.id))
-    .limit(1);
-  if (deleting) redirect("/dashboard/billing?error=deletion");
-  const stripe = stripeClient();
-  const price = await stripe.prices.retrieve(priceId);
-  if (
-    !price.active ||
-    price.currency !== "cad" ||
-    price.unit_amount !== (interval === "year" ? 3000 : 350) ||
-    price.recurring?.interval !== interval ||
-    price.recurring.interval_count !== 1
-  )
-    redirect("/dashboard/billing?error=configuration");
-  let row = await getBillingAccount(user.id);
-  if (!row) {
-    const customer = await stripe.customers.create(
-      { email: user.email, metadata: { userId: user.id } },
-      { idempotencyKey: `linkeh-customer-${user.id}` },
-    );
-    await db
-      .insert(billingAccounts)
-      .values({
-        userId: user.id,
-        stripeCustomerId: customer.id,
-        status: "inactive",
-        updatedAt: Date.now(),
-      })
-      .onConflictDoNothing({ target: billingAccounts.userId });
-    row = await getBillingAccount(user.id);
+  const email = await verifiedBillingEmail(user.id);
+  if (!email) redirect("/recovery/setup?next=%2Fdashboard%2Fbilling");
+  let destination: string | null = null;
+  try {
+    const stripe = stripeClient();
+    const price = await stripe.prices.retrieve(priceId);
+    if (
+      !price.active ||
+      price.currency !== "cad" ||
+      price.unit_amount !== (interval === "year" ? 3000 : 350) ||
+      price.recurring?.interval !== interval ||
+      price.recurring.interval_count !== 1
+    )
+      throw new Error("Stripe price configuration does not match displayed pricing");
+    let order = await pendingOrder(user.id);
+    if (order) {
+      order = await reconcileOrder(order);
+      if (order.state === "complete" || order.state === "expired") order = undefined;
+    }
+    order ??= await reserveOrder(user.id, email, priceId, interval);
+    if (!order) destination = "/dashboard/billing?error=deletion";
+    else if (order.interval !== interval) destination = "/dashboard/billing?error=open_checkout";
+    else {
+      const result = await createOrResumeCheckout(order, config.APP_URL);
+      destination =
+        result.kind === "checkout"
+          ? result.url
+          : result.kind === "subscription"
+            ? "/dashboard/billing?existing=1"
+            : "/dashboard/billing?error=retry";
+    }
+  } catch (error) {
+    console.error("Unable to start Stripe checkout", error);
+    destination = "/dashboard/billing?error=checkout";
   }
-  if (!row) throw new Error("Could not create billing account");
-  await syncCustomer(row.stripeCustomerId);
-  if (await hasPaidAccess(user.id)) redirect("/dashboard/billing");
-  const open = await stripe.checkout.sessions.list({
-    customer: row.stripeCustomerId,
-    status: "open",
-    limit: 100,
-  });
-  if (open.data.some((item) => item.mode === "subscription"))
-    redirect("/dashboard/billing?error=open_checkout");
-  const checkoutSession = await stripe.checkout.sessions.create(
-    {
-      mode: "subscription",
-      customer: row.stripeCustomerId,
-      line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${config.APP_URL}/dashboard/billing?success=1`,
-      cancel_url: `${config.APP_URL}/dashboard/billing?canceled=1`,
-    },
-    {
-      idempotencyKey: `linkeh-checkout-${user.id}-${interval}-${Math.floor(Date.now() / 1800000)}`,
-    },
-  );
-  if (!checkoutSession.url) throw new Error("Stripe did not return a checkout URL");
-  redirect(checkoutSession.url);
+  redirect(destination);
 }
 export async function portal() {
   const user = await account();
@@ -89,4 +71,26 @@ export async function portal() {
     return_url: `${config.APP_URL}/dashboard/billing`,
   });
   redirect(session.url);
+}
+
+export async function cancelCheckout() {
+  const user = await account();
+  const order = await pendingOrder(user.id);
+  if (!order?.stripeSessionId) redirect("/dashboard/billing?error=checkout");
+  let canceled = false;
+  try {
+    const stripe = stripeClient();
+    const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
+    if (session.status === "open")
+      await stripe.checkout.sessions.expire(
+        session.id,
+        {},
+        { idempotencyKey: `linkeh-expire-${order.id}` },
+      );
+    const updated = await reconcileOrder(order);
+    canceled = updated.state === "expired";
+  } catch (error) {
+    console.error("Unable to close checkout", error);
+  }
+  redirect(canceled ? "/dashboard/billing?canceled=1" : "/dashboard/billing?error=checkout");
 }
