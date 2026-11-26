@@ -11,6 +11,7 @@ import { PaletteIcon } from "@/components/animated-icons/palette";
 import { LinkIcon } from "@/components/animated-icons/link";
 import { EarthIcon } from "@/components/animated-icons/earth";
 import { ChartLineIcon } from "@/components/animated-icons/chart-line";
+import { WalletIcon } from "@/components/animated-icons/wallet";
 import { SettingsIcon } from "@/components/animated-icons/settings";
 import type { ComponentType, HTMLAttributes, RefAttributes } from "react";
 
@@ -27,7 +28,7 @@ const items = [
   ["Short links", "/dashboard/shortlinks", LinkIcon],
   ["Domains", "/dashboard/domains", EarthIcon],
   ["Analytics", "/dashboard/analytics", ChartLineIcon],
-  ["Billing", "/dashboard/billing", SettingsIcon],
+  ["Billing", "/dashboard/billing", WalletIcon],
   ["Account settings", "/dashboard/settings", SettingsIcon],
 ] as const;
 
