@@ -92,7 +92,7 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
     profileId: profile.id,
     cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
     initialDetails,
-    canAdd: true,
+    canAdd: await hasDomainAccess(profile.id),
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
       id: row.id,

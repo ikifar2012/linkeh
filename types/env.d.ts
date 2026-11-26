@@ -1,5 +1,9 @@
 interface CloudflareEnv extends Cloudflare.Env {
   BETTER_AUTH_SECRET: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_MONTHLY_PRICE_ID?: string;
+  STRIPE_YEARLY_PRICE_ID?: string;
   MEDIA_BASE_URL?: string;
   PRIVACY_OPERATOR_NAME?: string;
   PRIVACY_CONTACT_EMAIL?: string;

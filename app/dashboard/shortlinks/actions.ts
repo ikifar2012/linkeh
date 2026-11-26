@@ -10,6 +10,7 @@ import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { requirePaidAccess } from "@/lib/server/billing";
 import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 
 const db = drizzle(env.DB);
@@ -18,6 +19,7 @@ async function selected() {
   if (!session) redirect("/login?next=/dashboard/shortlinks");
   if (await recoverySetupRequired(session.user.id))
     redirect("/recovery/setup?next=%2Fdashboard%2Fshortlinks");
+  await requirePaidAccess(session.user.id);
   return getSelectedProfile(session.user.id);
 }
 function fail(message: string): never {

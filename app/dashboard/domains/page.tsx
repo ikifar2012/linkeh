@@ -2,6 +2,7 @@ import { listCustomDomains } from "./actions";
 import { env } from "cloudflare:workers";
 import { loadProfile } from "../profile/actions";
 import { LinkehAddress } from "./linkeh-address";
+import Link from "next/link";
 import DomainManager from "./domain-manager";
 
 export default async function DomainsPage() {
@@ -22,6 +23,14 @@ export default async function DomainsPage() {
           revision={profile.revision}
           baseDomain={env.BASE_DOMAIN}
         />
+      )}
+      {initial.ok && !initial.canAdd && (
+        <p className="mt-6 text-sm">
+          Custom domains require a subscription.{" "}
+          <Link className="underline" href="/dashboard/billing">
+            View billing
+          </Link>
+        </p>
       )}
       <DomainManager key={initial.ok ? initial.profileId : "none"} initial={initial} />
     </main>

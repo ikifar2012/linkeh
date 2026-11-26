@@ -27,6 +27,7 @@ const items = [
   ["Short links", "/dashboard/shortlinks", LinkIcon],
   ["Domains", "/dashboard/domains", EarthIcon],
   ["Analytics", "/dashboard/analytics", ChartLineIcon],
+  ["Billing", "/dashboard/billing", SettingsIcon],
   ["Account settings", "/dashboard/settings", SettingsIcon],
 ] as const;
 
@@ -112,16 +113,12 @@ export function DashboardNav() {
         });
         const active =
           pathMatches &&
-          (fragment ? hash === `#${fragment}` || (fragment === "details" && !hashMatches) : !hashMatches);
+          (fragment
+            ? hash === `#${fragment}` || (fragment === "details" && !hashMatches)
+            : !hashMatches);
 
         return (
-          <DashboardNavItem
-            key={href}
-            label={label}
-            href={href}
-            Icon={Icon}
-            active={active}
-          />
+          <DashboardNavItem key={href} label={label} href={href} Icon={Icon} active={active} />
         );
       })}
     </nav>

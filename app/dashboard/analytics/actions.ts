@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { analyticsEvents, profileDocuments } from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
+import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/selected-profile";
 
@@ -26,6 +27,7 @@ export async function loadAnalyticsOverview(): Promise<Pick<
 > | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
+  if (!(await hasPaidAccess(session.user.id))) return { enabled: false, views30d: 0, clicks30d: 0 };
   const profile = await getSelectedProfile(session.user.id);
   if (!profile) return { enabled: false, views30d: 0, clicks30d: 0 };
   const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -44,6 +46,7 @@ export async function loadAnalyticsOverview(): Promise<Pick<
 export async function loadAnalytics(): Promise<AnalyticsSummary | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
+  await requirePaidAccess(session.user.id);
   const db = drizzle(env.DB);
   const profile = await getSelectedProfile(session.user.id);
   if (!profile)

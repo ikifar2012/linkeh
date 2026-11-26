@@ -116,6 +116,42 @@ export async function deleteAccount(input: {
     !equalProof(input.proof, await deletionProof(input.userId, input.sessionId, input.issuedAt))
   )
     return { ok: false, error: "Verify with a passkey for this account and try again." };
+  // Do not orphan a subscription or a pending Checkout session when deleting an account.
+  const billing = await env.DB.prepare(
+    "SELECT stripe_customer_id FROM billing_accounts WHERE user_id = ?",
+  )
+    .bind(input.userId)
+    .first<{ stripe_customer_id: string }>();
+  if (billing) {
+    try {
+      const { stripeClient } = await import("@/lib/server/billing");
+      const stripe = stripeClient();
+      const subscriptions = await stripe.subscriptions.list({
+        customer: billing.stripe_customer_id,
+        status: "all",
+        limit: 100,
+      });
+      const sessions = await stripe.checkout.sessions.list({
+        customer: billing.stripe_customer_id,
+        status: "open",
+        limit: 1,
+      });
+      if (
+        subscriptions.has_more ||
+        subscriptions.data.some(
+          (item) => !["canceled", "incomplete_expired"].includes(item.status),
+        ) ||
+        sessions.data.length
+      )
+        return {
+          ok: false,
+          error:
+            "Cancel your subscription and finish or expire any open checkout before deleting your account. Manage billing from the Billing page.",
+        };
+    } catch {
+      return { ok: false, error: "Could not verify your billing status. Please try again later." };
+    }
+  }
   // Serialize against domain creation before starting irreversible cleanup.
   const locked = await env.DB.prepare(
     `INSERT INTO account_deletions (user_id, requested_at)

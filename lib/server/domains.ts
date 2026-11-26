@@ -2,9 +2,12 @@ import { env } from "cloudflare:workers";
 import { createDomainClient } from "@opencoredev/domain-sdk";
 import { cloudflareSaaS } from "@opencoredev/domain-sdk/cloudflare";
 
-// Central policy boundary for a future subscription entitlement check. Removal stays available.
+import { hasPaidAccess } from "@/lib/server/billing";
+
+// Removal stays available after a subscription ends.
 export async function hasDomainAccess(profileId: string): Promise<boolean> {
-  return Boolean(profileId);
+  const profile = await env.DB.prepare("SELECT owner_id FROM profiles WHERE id = ?").bind(profileId).first<{ owner_id: string }>();
+  return profile ? hasPaidAccess(profile.owner_id) : false;
 }
 
 export function domainClient() {

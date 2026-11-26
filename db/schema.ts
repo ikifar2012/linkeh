@@ -284,3 +284,12 @@ export const assetUploadLeases = sqliteTable(
   },
   (table) => [index("asset_upload_leases_user_idx").on(table.userId)],
 );
+
+export const billingAccounts = sqliteTable("billing_accounts", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+  status: text("status").notNull().default("inactive"),
+  updatedAt: integer("updated_at").notNull(),
+});
