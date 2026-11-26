@@ -6,12 +6,18 @@ import { env } from "cloudflare:workers";
 import { profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
+import { findSocialTarget } from "@/lib/profile/social-analytics";
+import { socialPlatformNames } from "@/lib/profile/social-platforms";
 
 const requestSchema = z
   .object({
     username: z.string().min(3).max(30),
     kind: z.enum(["view", "click"]),
     blockId: z.string().min(1).max(80).optional(),
+    socialKey: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     referrerOrigin: z.string().max(512).optional(),
   })
   .strict();
@@ -104,6 +110,8 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   }
+  let socialTarget: string | null = null;
+  let socialLabel: string | null = null;
   if (body.data.kind === "click") {
     const block = published.blocks.find((item) => item.id === body.data.blockId && item.enabled);
     if (
@@ -115,6 +123,16 @@ export async function POST(request: Request) {
       )
     )
       return NextResponse.json({ error: "Link not found." }, { status: 404 });
+    if (body.data.socialKey) {
+      if (block.type !== "socials")
+        return NextResponse.json({ error: "Link not found." }, { status: 404 });
+      const match = await findSocialTarget(block.data.items, body.data.socialKey);
+      if (!match) return NextResponse.json({ error: "Link not found." }, { status: 404 });
+      socialTarget = body.data.socialKey;
+      socialLabel = match.label || socialPlatformNames[match.platform] || "Social link";
+    }
+  } else if (body.data.socialKey) {
+    return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   }
   const now = Date.now();
   const pruneBefore = now - 90 * 24 * 60 * 60 * 1000;
@@ -140,8 +158,8 @@ export async function POST(request: Request) {
       : null;
   const result = await env.DB.prepare(
     `
-    INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host)
-    SELECT ?, ?, ?, ?, ?, ?
+    INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host, social_target, social_label)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ? AND occurred_at >= ?) < 300
       AND EXISTS (SELECT 1 FROM profiles WHERE id = ? AND analytics_enabled = 1)
   `,
@@ -153,6 +171,8 @@ export async function POST(request: Request) {
       body.data.kind === "click" ? body.data.blockId : null,
       now,
       referrerHost,
+      socialTarget,
+      socialLabel,
       row.profile.id,
       windowStart,
       row.profile.id,

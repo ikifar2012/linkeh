@@ -8,6 +8,14 @@ import Eye from "lucide-react/icons/eye";
 import MousePointerClick from "lucide-react/icons/mouse-pointer-click";
 import Percent from "lucide-react/icons/percent";
 import { loadAnalytics } from "./actions";
+import Link from "next/link";
+import {
+  parseAnalyticsRange,
+  customAnalyticsPeriod,
+  analyticsComparison,
+  ANALYTICS_RANGES,
+} from "@/lib/profile/analytics-period";
+import { AnalyticsReportButton } from "@/components/analytics-report-button";
 
 const number = (value: number) => value.toLocaleString("en-US");
 const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -15,7 +23,11 @@ const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
     new Date(`${date}T00:00:00Z`),
   );
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/analytics");
   if (!(await hasPaidAccess(session.user.id)))
@@ -25,8 +37,24 @@ export default async function AnalyticsPage() {
         <PaidFeaturePreview feature="analytics" />
       </main>
     );
-  const summary = await loadAnalytics();
+  const params = await searchParams;
+  const requestedDates =
+    typeof params.from === "string" && typeof params.to === "string"
+      ? { from: params.from, to: params.to }
+      : undefined;
+  const custom = requestedDates && customAnalyticsPeriod(requestedDates.from, requestedDates.to);
+  const invalidDates = Boolean((params.from || params.to) && !custom);
+  const summary = await loadAnalytics(
+    parseAnalyticsRange(params.range),
+    custom ? requestedDates : undefined,
+  );
   if (!summary) redirect("/login?next=/dashboard/analytics");
+  const today = new Date().toISOString().slice(0, 10);
+  const earliest = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 - 89 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const periodLabel = `${new Date(summary.periodStart).toISOString().slice(0, 10)} to ${new Date(Math.max(summary.periodStart, summary.periodEnd - 1)).toISOString().slice(0, 10)} UTC`;
+  const partial = summary.periodEnd % 86_400_000 !== 0;
 
   const peak = Math.max(1, ...summary.days.flatMap((day) => [day.views, day.clicks]));
   const linePoints = (kind: "views" | "clicks") =>
@@ -36,7 +64,7 @@ export default async function AnalyticsPage() {
           `${(index / Math.max(1, summary.days.length - 1)) * 1000},${195 - (day[kind] / peak) * 190}`,
       )
       .join(" ");
-  const clickRate = summary.views30d ? (summary.clicks30d / summary.views30d) * 100 : 0;
+  const clickRate = summary.views30d ? (summary.clicks30d / summary.views30d) * 100 : null;
   const sourceTotal = summary.referrers.reduce((sum, source) => sum + source.views, 0);
   const sourceRows = [
     ...summary.referrers.map((source) => ({
@@ -68,24 +96,115 @@ export default async function AnalyticsPage() {
             A closer look at visits, link activity, and where people find your page.
           </p>
         </div>
-        <div className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-medium">
-          <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-          Last 30 days
+        <div className="flex flex-wrap items-center gap-3">
+          <nav
+            aria-label="Analytics date range"
+            className="flex gap-1 rounded-lg border border-line bg-surface p-1"
+          >
+            {ANALYTICS_RANGES.map((range) => (
+              <Link
+                key={range}
+                href={`/dashboard/analytics?range=${range}`}
+                aria-current={!custom && summary.range === range ? "page" : undefined}
+                className={`rounded-md px-3 py-2 text-sm ${!custom && summary.range === range ? "bg-surface-raised font-semibold text-ink" : "text-muted-foreground hover:text-ink"}`}
+              >
+                {range} days
+              </Link>
+            ))}
+          </nav>
+          <AnalyticsReportButton summary={summary} />
         </div>
       </header>
+      <form
+        method="get"
+        className="mt-4 flex flex-wrap items-end gap-3"
+        aria-label="Custom analytics date range"
+      >
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          From (UTC)
+          <input
+            type="date"
+            name="from"
+            min={earliest}
+            max={today}
+            defaultValue={
+              custom
+                ? requestedDates?.from
+                : new Date(summary.periodStart).toISOString().slice(0, 10)
+            }
+            required
+            className="editor-input"
+          />
+        </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          To (UTC)
+          <input
+            type="date"
+            name="to"
+            min={earliest}
+            max={today}
+            defaultValue={
+              custom
+                ? requestedDates?.to
+                : new Date(Math.max(summary.periodStart, summary.periodEnd - 1))
+                    .toISOString()
+                    .slice(0, 10)
+            }
+            required
+            className="editor-input"
+          />
+        </label>
+        <button
+          type="submit"
+          className="min-h-11 rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-raised"
+        >
+          Apply dates
+        </button>
+        <p className="text-xs text-muted-foreground">Up to the last 90 days.</p>
+      </form>
+      {invalidDates && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          Choose valid dates within the last 90 days, with the start on or before the end.
+        </p>
+      )}
+      {!summary.enabled && (
+        <p className="mt-5 rounded-lg border border-line bg-surface p-4 text-sm text-muted-foreground">
+          Analytics is off or no page is selected. Previously collected data may still appear.{" "}
+          <Link href="/dashboard/settings" className="text-ink underline underline-offset-4">
+            Manage analytics
+          </Link>
+        </p>
+      )}
 
-      <section aria-label="Performance summary" className="mt-6 grid gap-4 sm:grid-cols-3">
+      <section
+        aria-label="Performance summary"
+        className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Metric
           label="Page views"
           value={summary.views30d}
           animateOnMount
-          detail="Total visits to your page"
+          detail={
+            summary.previous
+              ? `${analyticsComparison(summary.views30d, summary.previous.views)} (${number(summary.previous.views)} views)`
+              : "Total recorded page views"
+          }
           icon={<Eye size={17} aria-hidden="true" />}
         />
         <Metric
           label="Link clicks"
           value={summary.clicks30d}
-          detail="Clicks on links and social blocks"
+          detail={
+            summary.previous
+              ? `${analyticsComparison(summary.clicks30d, summary.previous.clicks)} (${number(summary.previous.clicks)} clicks)`
+              : "Clicks on links and social blocks"
+          }
+          icon={<MousePointerClick size={17} aria-hidden="true" />}
+        />
+        <Metric
+          label="Short link redirects"
+          value={summary.shortLinkRedirects}
+          detail="Separate from profile link clicks"
           icon={<MousePointerClick size={17} aria-hidden="true" />}
         />
         <Metric
@@ -122,7 +241,13 @@ export default async function AnalyticsPage() {
 
           {summary.views30d || summary.clicks30d ? (
             <>
-              <div className="relative mt-6 h-52 border-b border-line" aria-hidden="true">
+              <div className="relative mt-6 ml-10 h-52 border-b border-line" aria-hidden="true">
+                <span className="absolute right-full top-0 mr-2 text-xs tabular-nums text-muted-foreground">
+                  {number(peak)}
+                </span>
+                <span className="absolute right-full bottom-0 mr-2 text-xs tabular-nums text-muted-foreground">
+                  0
+                </span>
                 <svg
                   className="analytics-chart-line h-full w-full"
                   viewBox="0 0 1000 200"
@@ -136,6 +261,15 @@ export default async function AnalyticsPage() {
                     strokeWidth="2"
                     vectorEffect="non-scaling-stroke"
                   />
+                  {summary.days.length === 1 && (
+                    <circle
+                      cx="500"
+                      cy={195 - (summary.days[0].views / peak) * 190}
+                      r="5"
+                      fill="var(--accent)"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
                   <polyline
                     points={linePoints("views")}
                     fill="none"
@@ -155,24 +289,28 @@ export default async function AnalyticsPage() {
                 </div>
               </div>
               <div
-                className="mt-3 flex justify-between text-xs text-muted-foreground"
+                className="mt-3 ml-10 flex justify-between text-xs text-muted-foreground"
                 aria-hidden="true"
               >
                 <span>
                   {summary.days[0] &&
                     dateLabel(summary.days[0].date, { month: "short", day: "numeric" })}
                 </span>
-                <span>
-                  {summary.days[Math.floor(summary.days.length / 2)] &&
-                    dateLabel(summary.days[Math.floor(summary.days.length / 2)].date, {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                </span>
-                <span>
-                  {summary.days.at(-1) &&
-                    dateLabel(summary.days.at(-1)!.date, { month: "short", day: "numeric" })}
-                </span>
+                {summary.days.length > 2 && (
+                  <span>
+                    {summary.days[Math.floor(summary.days.length / 2)] &&
+                      dateLabel(summary.days[Math.floor(summary.days.length / 2)].date, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                  </span>
+                )}
+                {summary.days.length > 1 && (
+                  <span>
+                    {summary.days.at(-1) &&
+                      dateLabel(summary.days.at(-1)!.date, { month: "short", day: "numeric" })}
+                  </span>
+                )}
               </div>
               <ul className="sr-only" aria-label="Daily views and clicks">
                 {summary.days.map((day) => (
@@ -189,7 +327,9 @@ export default async function AnalyticsPage() {
           )}
           <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted-foreground">
             Counts are events, not unique people. Tracking may miss visits when blocked. Dates use
-            UTC; first and last days may be partial.
+            UTC; {partial ? "today is partial. " : ""}Previous periods cover the same number of
+            hours and may include time before tracking was enabled. Recording is limited to 300
+            profile events per minute.
           </p>
         </article>
 
@@ -197,7 +337,7 @@ export default async function AnalyticsPage() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Where visitors came from</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Referring sites · last 30 days
+              Up to 100 referring sites · {periodLabel}
             </p>
           </div>
           {sourceRows.length ? (
@@ -255,10 +395,10 @@ export default async function AnalyticsPage() {
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Most clicked links</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              See what visitors choose to open
+              See what visitors choose to open (up to 100 links)
             </p>
           </div>
-          <span className="text-xs text-muted-foreground">Last 30 days</span>
+          <span className="text-xs text-muted-foreground">{periodLabel}</span>
         </div>
         {summary.topLinks.length ? (
           <div className="overflow-hidden">
@@ -325,9 +465,53 @@ export default async function AnalyticsPage() {
         )}
       </section>
 
+      <section className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
+          <div>
+            <h2 className="text-sm font-semibold tracking-tight">Short link redirects</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Up to 100 links, separate from clicks on your profile
+            </p>
+          </div>
+          <Link
+            href="/dashboard/shortlinks"
+            className="text-xs text-ink underline underline-offset-4"
+          >
+            Manage short links
+          </Link>
+        </div>
+        {summary.shortLinks.length ? (
+          <ul className="divide-y divide-line">
+            {summary.shortLinks.map((link) => (
+              <li
+                key={link.id}
+                className="flex items-center justify-between gap-3 px-5 py-4 text-sm sm:px-6"
+              >
+                <span className="min-w-0">
+                  <span className="block break-words font-medium">{link.title}</span>
+                  <span className="block break-all text-xs text-muted-foreground">
+                    /{link.slug}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums">{number(link.clicks)} redirects</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="px-5 py-5 sm:px-6">
+            <EmptyState>Short link activity will appear here after a link is opened.</EmptyState>
+          </div>
+        )}
+        <p className="border-t border-line px-5 py-4 text-xs leading-5 text-muted-foreground sm:px-6">
+          Redirect counts include repeat visits and some link previews.{" "}
+          {partial && "Today’s totals are partial."}
+        </p>
+      </section>
+
       <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
         We collect page views, link clicks, and referring hostnames. Page paths and query strings
-        aren’t collected. Social links are counted together by block.
+        aren’t collected. New social clicks are broken down by link; older clicks may be grouped by
+        block.
       </p>
     </main>
   );
@@ -343,7 +527,7 @@ function Metric({
   animateOnMount,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   decimals?: number;
   suffix?: string;
   animateOnMount?: boolean;
@@ -357,12 +541,16 @@ function Metric({
         <span className="text-accent">{icon}</span>
       </div>
       <p className="mt-4 text-3xl font-semibold tracking-[-.045em] tabular-nums">
-        <DashboardNumber
-          value={value}
-          decimals={decimals}
-          suffix={suffix}
-          animateOnMount={animateOnMount}
-        />
+        {value === null ? (
+          "—"
+        ) : (
+          <DashboardNumber
+            value={value}
+            decimals={decimals}
+            suffix={suffix}
+            animateOnMount={animateOnMount}
+          />
+        )}
       </p>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{detail}</p>
     </article>

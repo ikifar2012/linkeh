@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { socialTargetKey } from "@/lib/profile/social-analytics";
 
 function getReferrerOrigin(): string | undefined {
   try {
@@ -39,6 +40,7 @@ export function TrackedLink({
   className,
   target,
   ariaLabel,
+  socialTarget,
   "data-glass-host": glassHost,
 }: {
   username: string;
@@ -49,13 +51,22 @@ export function TrackedLink({
   className?: string;
   target?: "_blank";
   ariaLabel?: string;
+  socialTarget?: { platform: string; url: string };
   "data-glass-host"?: string;
 }) {
-  function trackClick() {
+  async function trackClick() {
+    let socialKey: string | undefined;
+    if (socialTarget) {
+      try {
+        socialKey = await socialTargetKey(socialTarget.platform, socialTarget.url);
+      } catch {
+        /* Track the block if hashing is unavailable. */
+      }
+    }
     void fetch("/api/analytics/events", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, kind: "click", blockId }),
+      body: JSON.stringify({ username, kind: "click", blockId, socialKey }),
       keepalive: true,
     }).catch(() => {});
   }
@@ -68,9 +79,9 @@ export function TrackedLink({
       target={target}
       rel={target ? "noopener noreferrer" : undefined}
       aria-label={ariaLabel}
-      onClick={trackClick}
+      onClick={() => void trackClick()}
       onAuxClick={(event) => {
-        if (event.button === 1) trackClick();
+        if (event.button === 1) void trackClick();
       }}
     >
       {children}

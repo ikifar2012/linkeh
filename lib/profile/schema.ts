@@ -30,6 +30,15 @@ const glassSettings = z
     blur: z.number().min(0).max(10),
     refraction: z.number().min(0).max(1),
     swell: z.boolean(),
+    tintColor: z
+      .string()
+      .regex(/^#[\da-fA-F]{6}$/)
+      .optional(),
+    light: z.number().min(0).max(2).optional(),
+    rim: z.number().min(0).max(2).optional(),
+    reflection: z.number().min(0).max(2).optional(),
+    saturation: z.number().min(0).max(2).optional(),
+    shadow: z.number().min(0).max(2).optional(),
   })
   .strict();
 
@@ -151,9 +160,30 @@ export const profileDocumentV1Schema = z
         background: color.default("#FFFFFF"),
         foreground: color.default("#111111"),
         accent: color.default("#2563EB"),
-        font: z.enum(["system", "serif", "mono"]).default("system"),
+        font: z
+          .enum([
+            "system",
+            "serif",
+            "mono",
+            "inter",
+            "dm-sans",
+            "space-grotesk",
+            "lora",
+            "playfair-display",
+          ])
+          .or(z.string().regex(/^google:[\p{L}\p{N} .-]{1,100}$/u))
+          .default("system"),
         buttonStyle: z.enum(["square", "rounded", "pill"]).default("rounded"),
         glass: glassSettings.optional(),
+        ambient: z
+          .object({
+            opacity: z.number().min(0).max(1).optional(),
+            blur: z.number().min(0).max(200).optional(),
+            tint: z.number().min(0).max(1).optional(),
+            color: color.optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .default({

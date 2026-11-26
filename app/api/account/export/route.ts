@@ -38,7 +38,7 @@ export async function GET() {
       "SELECT c.* FROM short_link_clicks c JOIN short_links l ON l.id = c.short_link_id JOIN profiles p ON p.id = l.profile_id WHERE p.owner_id = ?",
     ).bind(id),
     env.DB.prepare(
-      `SELECT e.profile_id, e.kind, e.block_id, e.referrer_host, date(e.occurred_at / 1000, 'unixepoch') AS day, count(*) AS events FROM analytics_events e JOIN profiles p ON p.id = e.profile_id WHERE p.owner_id = ? GROUP BY e.profile_id, e.kind, e.block_id, e.referrer_host, day`,
+      `SELECT e.profile_id, e.kind, e.block_id, e.social_target, e.social_label, e.referrer_host, date(e.occurred_at / 1000, 'unixepoch') AS day, count(*) AS events FROM analytics_events e JOIN profiles p ON p.id = e.profile_id WHERE p.owner_id = ? GROUP BY e.profile_id, e.kind, e.block_id, e.social_target, e.social_label, e.referrer_host, day`,
     ).bind(id),
   ];
   const [

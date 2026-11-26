@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "9fefd577-f589-4103-afd5-6bea2b63c858",
-  "prevId": "be3b73af-e5ff-4287-95fd-0937d0f8c717",
+  "prevId": "00af06c8-f6a7-4f70-a99b-ebc2725be60b",
   "tables": {
     "account_deletions": {
       "name": "account_deletions",
@@ -191,6 +191,20 @@
         },
         "block_id": {
           "name": "block_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "social_target": {
+          "name": "social_target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "social_label": {
+          "name": "social_label",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

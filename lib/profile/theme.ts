@@ -23,11 +23,18 @@ export function resolveGlassSettings(theme: Theme, override?: GlassSettings): Gl
 }
 
 export function fontFamilyFor(font: Theme["font"]): string {
-  return font === "serif"
-    ? "Georgia,serif"
-    : font === "mono"
-      ? "ui-monospace,monospace"
-      : '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  if (font.startsWith("google:")) return `${JSON.stringify(font.slice(7))},sans-serif`;
+  const families: Record<Theme["font"], string> = {
+    system: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    serif: "Georgia,serif",
+    mono: "ui-monospace,monospace",
+    inter: '"Inter Variable",sans-serif',
+    "dm-sans": '"DM Sans Variable",sans-serif',
+    "space-grotesk": '"Space Grotesk Variable",sans-serif',
+    lora: '"Lora Variable",Georgia,serif',
+    "playfair-display": '"Playfair Display Variable",Georgia,serif',
+  };
+  return families[font] ?? families.system;
 }
 
 /** Keep glass legible on both light and dark creator palettes. */

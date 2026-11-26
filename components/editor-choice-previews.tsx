@@ -41,6 +41,11 @@ export const fontChoices: VisualChoice[] = (
     ["system", "Modern"],
     ["serif", "Editorial"],
     ["mono", "Mono"],
+    ["inter", "Inter"],
+    ["dm-sans", "DM Sans"],
+    ["space-grotesk", "Space Grotesk"],
+    ["lora", "Lora"],
+    ["playfair-display", "Playfair"],
   ] as const
 ).map(([value, label]) => ({
   value,

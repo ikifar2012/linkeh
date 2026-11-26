@@ -172,6 +172,8 @@ export const analyticsEvents = sqliteTable(
       .references(() => profiles.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["view", "click"] }).notNull(),
     blockId: text("block_id"),
+    socialTarget: text("social_target"),
+    socialLabel: text("social_label"),
     referrerHost: text("referrer_host"),
     occurredAt: integer("occurred_at").notNull(),
   },

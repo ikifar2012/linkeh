@@ -31,6 +31,11 @@ export function PublicProfile({
 }) {
   const { document } = profile;
   const light = hasLightBackground(document.theme.background);
+  const ambient = document.theme.ambient;
+  const tintColor = ambient?.color ?? document.theme.background;
+  const tintTop = ambient?.tint === undefined ? (light ? 76 : 36) : ambient.tint * 100;
+  const tintBottom =
+    ambient?.tint === undefined ? (light ? 88 : 54) : Math.min(100, tintTop + (light ? 12 : 18));
   const Container = preview ? "div" : "main";
   const socialBlocks = document.blocks
     .filter((block) => block.type === "socials")
@@ -70,6 +75,12 @@ export function PublicProfile({
             } as CSSProperties
           }
         >
+          {document.theme.font.startsWith("google:") && (
+            <link
+              rel="stylesheet"
+              href={`/api/fonts/css?family=${encodeURIComponent(document.theme.font.slice(7))}`}
+            />
+          )}
           {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
           {document.profile.avatar && (
             <div
@@ -79,12 +90,16 @@ export function PublicProfile({
               <img
                 src={document.profile.avatar!}
                 alt=""
-                className="profile-ambient-image absolute inset-0 size-full scale-110 object-cover blur-[160px] saturate-150 opacity-25"
+                className="profile-ambient-image absolute inset-0 size-full scale-110 object-cover"
+                style={{
+                  opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
+                  filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
+                }}
               />
               <div
                 className="absolute inset-0"
                 style={{
-                  background: `linear-gradient(to bottom, color-mix(in srgb, ${document.theme.background} ${light ? 76 : 36}%, transparent), color-mix(in srgb, ${document.theme.background} ${light ? 88 : 54}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+                  background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
                 }}
               />
               <ProfileScrollFrost />
@@ -132,13 +147,15 @@ export function PublicProfile({
                               swell={glass.swell}
                               pull={false}
                               optics={{
-                                light: 0.8,
-                                rim: 0.8,
+                                tintColor: glass.tintColor,
+                                light: glass.light ?? 0.8,
+                                rim: glass.rim ?? 0.8,
                                 bevel: 0.15,
                                 inner: 0,
-                                reflection: 0.5,
+                                reflection: glass.reflection ?? 0.5,
                                 refraction: glass.refraction,
-                                shadow: 0.25,
+                                saturation: glass.saturation ?? 1,
+                                shadow: glass.shadow ?? 0.25,
                               }}
                             />
                             <LinkIcon url={block.data.url} />
