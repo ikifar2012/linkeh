@@ -6,8 +6,13 @@ NIGHTMAIL_API_KEY=
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 
-# Local Worker values. ADMIN_USER_IDS is a comma-separated list of Linkeh account IDs.
+# Set these as Worker secrets in production so deployments preserve them.
+# ADMIN_USER_IDS is a comma-separated list of Linkeh account IDs.
 ADMIN_USER_IDS=
+STRIPE_MONTHLY_PRICE_ID=
+STRIPE_YEARLY_PRICE_ID=
+
+# Other local Worker values; set their production build variables separately.
 MEDIA_BASE_URL=
 NIGHTMAIL_FROM=
 PRIVACY_OPERATOR_NAME=Matheson Steplock
@@ -15,7 +20,5 @@ PRIVACY_CONTACT_EMAIL=privacy@mathesonsteplock.ca
 CLOUDFLARE_ZONE_ID=
 CLOUDFLARE_CNAME_TARGET=
 DOMAIN_CONNECT_KEY_HOST=
-STRIPE_MONTHLY_PRICE_ID=
-STRIPE_YEARLY_PRICE_ID=
 
 # Production builds also require CLOUDFLARE_D1_DATABASE_ID in the build environment.
