@@ -133,7 +133,7 @@ node node_modules/cf/bin/cf auth login
 CLOUDFLARE_D1_DATABASE_ID=your-database-uuid bun run db:migrate:remote
 ```
 
-For the first deployment, create an ignored `.prod.secrets` from `.prod.secrets.example` and set a long random `BETTER_AUTH_SECRET`. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
+For the first deployment, create an ignored `.prod.secrets` containing only the runtime secret entries from `.dev.vars.example`, and set a long random `BETTER_AUTH_SECRET`. Set non-secret build variables such as `ADMIN_USER_IDS` and the Stripe Price IDs in the build environment; do not put them in the secrets file. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
 
 ```sh
 export CLOUDFLARE_D1_DATABASE_ID=your-database-uuid
@@ -207,4 +207,4 @@ Billing uses the verified recovery email, not the internal passkey placeholder. 
 
 ### Subscriber administration and free trials
 
-Set `ADMIN_USER_IDS` at build time to a comma-separated list of trusted Linkeh account IDs. The ID appears in the account's JSON export. Only those accounts can open `/dashboard/admin` or perform its actions. Keep the list restricted and redeploy when changing it. Administrators can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial, and revoke a trial. Trials do not create Stripe subscriptions, collect a card, or convert to paid plans; access ends automatically. Grants and revocations are recorded in D1 and deleted when the recipient account is deleted. Configure and verify Stripe separately for payment support.
+Set `ADMIN_USER_IDS` in `.dev.vars` for local development, or as a build variable for production, to a comma-separated list of trusted Linkeh account IDs. The ID appears in the account's JSON export. Only those accounts can open `/dashboard/admin` or perform its actions. Keep the list restricted and redeploy when changing it. Administrators can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial, and revoke a trial. Trials do not create Stripe subscriptions, collect a card, or convert to paid plans; access ends automatically. Grants and revocations are recorded in D1 and deleted when the recipient account is deleted. Configure and verify Stripe separately for payment support.
