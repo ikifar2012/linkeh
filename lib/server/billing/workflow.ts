@@ -1,7 +1,5 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
-import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { billingOrders } from "@/db/schema";
+import { recordCheckoutOutcome } from "@/lib/server/db/billing-workflow";
 import { syncCustomer } from "@/lib/server/billing";
 
 export type PaymentEvent = {
@@ -19,21 +17,13 @@ export class PaymentWorkflow extends WorkflowEntrypoint<CloudflareEnv, PaymentEv
     if (data.orderId && data.sessionId && data.state) {
       const { orderId, sessionId, state, customerId, subscriptionId } = data;
       await step.do("Record checkout outcome", async () => {
-        await drizzle(this.env.DB)
-          .update(billingOrders)
-          .set({
-            state,
-            stripeSessionId: sessionId,
-            stripeSubscriptionId: subscriptionId ?? null,
-            updatedAt: Date.now(),
-          })
-          .where(
-            and(
-              eq(billingOrders.id, orderId),
-              eq(billingOrders.stripeCustomerId, customerId),
-              inArray(billingOrders.state, ["creating", "open"]),
-            ),
-          );
+        await recordCheckoutOutcome(this.env.DB, {
+          orderId,
+          sessionId,
+          state,
+          customerId,
+          subscriptionId,
+        });
       });
     }
     await step.do(

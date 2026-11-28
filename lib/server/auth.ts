@@ -1,3 +1,4 @@
+import { isAccountDeleting } from "@/lib/server/db/accounts";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@/lib/server/recovery";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import * as schema from "@/db/schema";
@@ -71,11 +71,7 @@ export const auth = betterAuth({
           return { id: crypto.randomUUID(), name: "Linkeh creator" };
         },
         afterVerification: async ({ ctx, user, context }) => {
-          const [deleting] = await db
-            .select({ userId: schema.accountDeletions.userId })
-            .from(schema.accountDeletions)
-            .where(eq(schema.accountDeletions.userId, user.id))
-            .limit(1);
+          const deleting = await isAccountDeleting(user.id);
           if (deleting)
             throw new APIError("FORBIDDEN", { message: "Account deletion is in progress." });
           if (context === RECOVERY_CONTEXT) {

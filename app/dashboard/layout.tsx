@@ -4,11 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/server/admin";
 import { auth } from "@/lib/server/auth";
-import { eq, asc } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { env } from "cloudflare:workers";
-import { profiles } from "@/db/schema";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { getSelectedProfile, listOwnedProfiles } from "@/lib/server/selected-profile";
 import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery-requirement";
 import { selectPage } from "./pages/actions";
 import { DashboardNav } from "@/components/dashboard-nav";
@@ -30,13 +26,8 @@ export default async function DashboardLayout({
     pathname.startsWith("/dashboard/domains/");
   if (!accountAccess && (await recoverySetupRequired(session.user.id)))
     redirect(`/recovery/setup?next=${encodeURIComponent(requested)}`);
-  const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [pages, selected] = await Promise.all([
-    db
-      .select()
-      .from(profiles)
-      .where(eq(profiles.ownerId, session.user.id))
-      .orderBy(asc(profiles.createdAt), asc(profiles.id)),
+    listOwnedProfiles(session.user.id),
     getSelectedProfile(session.user.id),
   ]);
   return (

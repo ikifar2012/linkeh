@@ -1,7 +1,5 @@
 import { env } from "cloudflare:workers";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { profiles } from "@/db/schema";
+import { profileOwnerId } from "@/lib/server/db/accounts";
 import { createDomainClient } from "@opencoredev/domain-sdk";
 import { cloudflareSaaS } from "@opencoredev/domain-sdk/cloudflare";
 
@@ -9,12 +7,8 @@ import { hasPaidAccess } from "@/lib/server/billing";
 
 // Removal stays available after a subscription ends.
 export async function hasDomainAccess(profileId: string): Promise<boolean> {
-  const [profile] = await drizzle(env.DB)
-    .select({ ownerId: profiles.ownerId })
-    .from(profiles)
-    .where(eq(profiles.id, profileId))
-    .limit(1);
-  return profile ? hasPaidAccess(profile.ownerId) : false;
+  const ownerId = await profileOwnerId(profileId);
+  return ownerId ? hasPaidAccess(ownerId) : false;
 }
 
 export function domainClient() {

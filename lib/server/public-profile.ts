@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { env } from "cloudflare:workers";
-import { profileDocuments, profiles } from "@/db/schema";
+import { findPublishedProfile } from "@/lib/server/db/public-profile";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { profileMediaUrl } from "@/lib/profile/address";
 import { resolveHostname } from "@/lib/server/hostname";
@@ -80,16 +77,7 @@ export function marketingUrl(host: string | null, baseDomain: string): string {
 export async function getPublishedProfile(username: string) {
   const normalized = validateUsername(username);
   if (!normalized.ok) return null;
-  const db = drizzle((env as unknown as CloudflareEnv).DB);
-  const [row] = await db
-    .select({
-      profile: profiles,
-      document: profileDocuments,
-    })
-    .from(profiles)
-    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.username, normalized.username), eq(profiles.status, "active")))
-    .limit(1);
+  const row = await findPublishedProfile(normalized.username);
   if (!row?.document.publishedJson) return null;
   try {
     return {

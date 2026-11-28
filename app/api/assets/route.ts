@@ -1,9 +1,6 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { accountDeletions, assetUploadLeases, users } from "@/db/schema";
+import { reserveUploadLease, releaseUploadLease } from "@/lib/server/db/upload-leases";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
 import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
 import {
@@ -25,30 +22,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   const leaseId = crypto.randomUUID();
-  const db = drizzle(env.DB);
-  const [lease] = await db
-    .insert(assetUploadLeases)
-    .select(
-      db
-        .select({
-          id: sql<string>`${leaseId}`.as("id"),
-          userId: users.id,
-          startedAt: sql<number>`${Date.now()}`.as("startedAt"),
-        })
-        .from(users)
-        .where(
-          and(
-            eq(users.id, userId),
-            notExists(
-              db
-                .select({ userId: accountDeletions.userId })
-                .from(accountDeletions)
-                .where(eq(accountDeletions.userId, userId)),
-            ),
-          ),
-        ),
-    )
-    .returning({ id: assetUploadLeases.id });
+  const lease = await reserveUploadLease(userId, leaseId);
   if (!lease)
     return NextResponse.json(
       { error: "Uploads are unavailable while account deletion is in progress." },
@@ -57,7 +31,7 @@ export async function POST(request: Request) {
   try {
     return await processUpload(request, userId);
   } finally {
-    await db.delete(assetUploadLeases).where(eq(assetUploadLeases.id, leaseId));
+    await releaseUploadLease(leaseId);
   }
 }
 

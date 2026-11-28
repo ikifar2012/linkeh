@@ -1,11 +1,8 @@
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { getHomeProfileDetails, getSelectedProfile } from "@/lib/server/selected-profile";
 import { creatorAddress } from "@/lib/profile/address";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
-import { customDomains, profileDocuments } from "@/db/schema";
-import { and, eq, isNotNull } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 
 export async function GET(request: Request) {
   const runtime = env as unknown as CloudflareEnv;
@@ -26,25 +23,7 @@ export async function GET(request: Request) {
   if (session) {
     const profile = await getSelectedProfile(session.user.id);
     if (profile) {
-      const db = drizzle(env.DB);
-      const [[document], [domain]] = await Promise.all([
-        db
-          .select()
-          .from(profileDocuments)
-          .where(eq(profileDocuments.profileId, profile.id))
-          .limit(1),
-        db
-          .select({ hostname: customDomains.hostname })
-          .from(customDomains)
-          .where(
-            and(
-              eq(customDomains.profileId, profile.id),
-              eq(customDomains.status, "active"),
-              isNotNull(customDomains.verifiedAt),
-            ),
-          )
-          .limit(1),
-      ]);
+      const { document, domain } = await getHomeProfileDetails(profile.id);
       const published = Boolean(document?.publishedJson && profile.status === "active");
       let name = profile.username;
       let avatar: string | null = null;

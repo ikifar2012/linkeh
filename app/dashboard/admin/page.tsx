@@ -1,13 +1,10 @@
 import { env } from "cloudflare:workers";
-import { desc, eq, like, or, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { billingAccounts, profiles, recoveryEmails, users } from "@/db/schema";
+import { listSubscribers } from "@/lib/server/db/admin";
 import { requireAdmin } from "@/lib/server/admin";
 import { grantTrial, refreshSubscriber, revokeTrial } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const db = drizzle(env.DB);
 const date = (time: number) =>
   new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
@@ -31,46 +28,7 @@ export default async function AdminPage({
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const page = Math.max(0, Math.min(10000, Number.parseInt(params.page ?? "0", 10) || 0));
-  const rows = await db
-    .select({
-      id: users.id,
-      email: recoveryEmails.email,
-      stripeCustomerId: billingAccounts.stripeCustomerId,
-      subscriptionStatus: billingAccounts.status,
-      trialExpiresAt: sql<
-        number | null
-      >`(select max(expires_at) from trial_grants where user_id = ${users.id} and revoked_at is null and expires_at > ${Date.now()})`,
-      lastGrantedAt: sql<
-        number | null
-      >`(select granted_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
-      lastGrantedBy: sql<
-        string | null
-      >`(select granted_by from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
-      lastRevokedAt: sql<
-        number | null
-      >`(select revoked_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
-      lastRevokedBy: sql<
-        string | null
-      >`(select revoked_by from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
-      username: sql<
-        string | null
-      >`(select username from profiles where owner_id = ${users.id} order by created_at, id limit 1)`,
-    })
-    .from(users)
-    .leftJoin(recoveryEmails, eq(recoveryEmails.userId, users.id))
-    .leftJoin(billingAccounts, eq(billingAccounts.userId, users.id))
-    .where(
-      query
-        ? or(
-            eq(users.id, query),
-            like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
-            sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} = ${query})`,
-          )
-        : undefined,
-    )
-    .orderBy(desc(users.createdAt), desc(users.id))
-    .limit(51)
-    .offset(page * 50);
+  const rows = await listSubscribers(query, page);
   const visible = rows.slice(0, 50);
   const stripePrefix = (env as unknown as CloudflareEnv).STRIPE_SECRET_KEY?.match(
     /^(?:sk|rk)_test_/,

@@ -1,10 +1,11 @@
+import {
+  incrementRecoveryLimit,
+  findRecoveryTokenUser,
+  consumeRecoveryTokenRecord,
+} from "@/lib/server/db/recovery-records";
 import { env } from "cloudflare:workers";
-import { and, eq, exists, gt, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { rateLimits, recoveryEmails, recoveryTokens } from "@/db/schema";
 import { z } from "zod";
 
-const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;
 export const RECOVERY_COOKIE = runtime.APP_URL.startsWith("https://")
   ? "__Host-linkeh-recovery"
@@ -54,17 +55,7 @@ export async function recoveryRateLimit(
 ) {
   const key = `recovery:${scope}:${await recoveryDigest(value)}`;
   const now = Date.now();
-  const [row] = await db
-    .insert(rateLimits)
-    .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: now })
-    .onConflictDoUpdate({
-      target: rateLimits.key,
-      set: {
-        count: sql`CASE WHEN ${rateLimits.lastRequest} <= ${now - windowMs} THEN 1 ELSE ${rateLimits.count} + 1 END`,
-        lastRequest: sql`CASE WHEN ${rateLimits.lastRequest} <= ${now - windowMs} THEN excluded.last_request ELSE ${rateLimits.lastRequest} END`,
-      },
-    })
-    .returning({ count: rateLimits.count });
+  const row = await incrementRecoveryLimit(key, now, windowMs);
   return (row?.count ?? limit + 1) <= limit;
 }
 export async function sendRecoveryMail(to: string, subject: string, text: string) {
@@ -84,43 +75,10 @@ export async function sendRecoveryMail(to: string, subject: string, text: string
 export async function recoveryTokenUser(token: string | null | undefined) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const hash = await recoveryDigest(`token:${token}`);
-  const [row] = await db
-    .select({ userId: recoveryTokens.userId })
-    .from(recoveryTokens)
-    .innerJoin(
-      recoveryEmails,
-      and(
-        eq(recoveryEmails.userId, recoveryTokens.userId),
-        eq(recoveryEmails.email, recoveryTokens.email),
-      ),
-    )
-    .where(and(eq(recoveryTokens.tokenHash, hash), gt(recoveryTokens.expiresAt, Date.now())))
-    .limit(1);
-  return row ?? null;
+  return findRecoveryTokenUser(hash);
 }
 export async function consumeRecoveryToken(token: string | null | undefined, userId: string) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
   const hash = await recoveryDigest(`token:${token}`);
-  const rows = await db
-    .delete(recoveryTokens)
-    .where(
-      and(
-        eq(recoveryTokens.tokenHash, hash),
-        eq(recoveryTokens.userId, userId),
-        gt(recoveryTokens.expiresAt, Date.now()),
-        exists(
-          db
-            .select({ userId: recoveryEmails.userId })
-            .from(recoveryEmails)
-            .where(
-              and(
-                eq(recoveryEmails.userId, recoveryTokens.userId),
-                eq(recoveryEmails.email, recoveryTokens.email),
-              ),
-            ),
-        ),
-      ),
-    )
-    .returning({ userId: recoveryTokens.userId });
-  return rows.length > 0;
+  return consumeRecoveryTokenRecord(hash, userId);
 }

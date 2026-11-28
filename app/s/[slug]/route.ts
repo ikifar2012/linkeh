@@ -1,8 +1,6 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { getRequestExecutionContext } from "vinext/shims/request-context";
-import { customDomains, profiles, shortLinks } from "@/db/schema";
+import { findPublicShortLink, recordShortLinkClick } from "@/lib/server/db/public-shortlinks";
 
 export const dynamic = "force-dynamic";
 
@@ -23,26 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       headers: { "Cache-Control": "no-store" },
     });
   }
-  const [link] = await drizzle(env.DB)
-    .select({
-      id: shortLinks.id,
-      destination: shortLinks.destination,
-      analyticsEnabled: profiles.analyticsEnabled,
-    })
-    .from(shortLinks)
-    .innerJoin(profiles, eq(shortLinks.profileId, profiles.id))
-    .innerJoin(customDomains, eq(customDomains.profileId, profiles.id))
-    .where(
-      and(
-        eq(shortLinks.slug, slug),
-        eq(shortLinks.active, true),
-        eq(profiles.status, "active"),
-        eq(customDomains.hostname, host),
-        eq(customDomains.status, "active"),
-        isNotNull(customDomains.verifiedAt),
-      ),
-    )
-    .limit(1);
+  const link = await findPublicShortLink(slug, host);
   if (!link)
     return new Response("Short link not found.", {
       status: 404,
@@ -78,19 +57,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
   const day = new Date().toISOString().slice(0, 10);
   // Bound cardinality even when an attacker supplies arbitrary Referer headers.
-  const count = drizzle(env.DB)
-    .run(
-      sql`INSERT INTO short_link_clicks (short_link_id, day, referrer_host, clicks)
-    SELECT ${link.id}, ${day}, CASE WHEN ${referrer} = '' OR EXISTS (
-      SELECT 1 FROM short_link_clicks WHERE short_link_id = ${link.id} AND day = ${day} AND referrer_host = ${referrer}
-    ) OR (SELECT COUNT(*) FROM short_link_clicks WHERE short_link_id = ${link.id} AND day = ${day}) < 25
-    THEN ${referrer} ELSE '(other)' END, 1
-    WHERE EXISTS (SELECT 1 FROM short_links l JOIN profiles p ON p.id = l.profile_id WHERE l.id = ${link.id} AND p.analytics_enabled = 1)
-    ON CONFLICT (short_link_id, day, referrer_host) DO UPDATE SET clicks = clicks + 1`,
-    )
-    .catch((error: unknown) => {
-      console.error("Short link analytics failed", error);
-    });
+  const count = recordShortLinkClick(link.id, day, referrer);
   const context = getRequestExecutionContext();
   if (context) context.waitUntil(count);
   else await count;

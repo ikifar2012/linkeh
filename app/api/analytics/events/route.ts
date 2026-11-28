@@ -1,9 +1,11 @@
+import {
+  findAnalyticsProfile,
+  pruneAnalytics,
+  recordAnalyticsEvent,
+} from "@/lib/server/db/analytics-events";
 import { NextResponse } from "next/server";
-import { and, eq, lt, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { analyticsEvents, profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
 import { findSocialTarget } from "@/lib/profile/social-analytics";
@@ -93,13 +95,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   const username = validateUsername(body.data.username);
   if (!username.ok) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  const db = drizzle(env.DB);
-  const [row] = await db
-    .select({ profile: profiles, document: profileDocuments })
-    .from(profiles)
-    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.username, username.username), eq(profiles.status, "active")))
-    .limit(1);
+  const row = await findAnalyticsProfile(username.username);
   if (!row?.document.publishedJson)
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   if (!row.profile.analyticsEnabled)
@@ -135,27 +131,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   }
   const now = Date.now();
-  const pruneBefore = now - 90 * 24 * 60 * 60 * 1000;
-  const pruneClaim = await db
-    .update(profiles)
-    .set({ analyticsPrunedAt: now })
-    .where(
-      and(
-        eq(profiles.id, row.profile.id),
-        lt(profiles.analyticsPrunedAt, now - 24 * 60 * 60 * 1000),
-      ),
-    )
-    .returning({ id: profiles.id });
-  if (pruneClaim.length)
-    await db
-      .delete(analyticsEvents)
-      .where(
-        and(
-          eq(analyticsEvents.profileId, row.profile.id),
-          lt(analyticsEvents.occurredAt, pruneBefore),
-        ),
-      );
-  const windowStart = now - 60_000;
+  await pruneAnalytics(row.profile.id, now);
   const referrerHost =
     body.data.kind === "view"
       ? normalizeReferrerHost(
@@ -164,12 +140,16 @@ export async function POST(request: Request) {
           (env as unknown as CloudflareEnv).BASE_DOMAIN,
         )
       : null;
-  const result =
-    await db.run(sql`INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host, social_target, social_label)
-    SELECT ${crypto.randomUUID()}, ${row.profile.id}, ${body.data.kind}, ${body.data.kind === "click" ? body.data.blockId : null}, ${now}, ${referrerHost}, ${socialTarget}, ${socialLabel}
-    WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ${row.profile.id} AND occurred_at >= ${windowStart}) < 300
-      AND EXISTS (SELECT 1 FROM profiles WHERE id = ${row.profile.id} AND analytics_enabled = 1)`);
-  if (result.meta.changes === 0)
+  const recorded = await recordAnalyticsEvent({
+    profileId: row.profile.id,
+    kind: body.data.kind,
+    blockId: body.data.kind === "click" ? body.data.blockId : null,
+    occurredAt: now,
+    referrerHost,
+    socialTarget,
+    socialLabel,
+  });
+  if (!recorded)
     return NextResponse.json(
       { error: "Analytics event limit reached." },
       { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
