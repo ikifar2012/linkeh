@@ -4,7 +4,7 @@ import ChartLine from "lucide-react/icons/chart-line";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
-import { getBillingAccount, hasPaidAccess } from "@/lib/server/billing";
+import { getAccess, getBillingAccount } from "@/lib/server/billing";
 import { pendingOrder } from "@/lib/server/billing/checkout";
 import { cancelCheckout, checkout, portal } from "./actions";
 
@@ -21,21 +21,24 @@ export default async function BillingPage({
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/billing");
-  const [paid, params, customer, order] = await Promise.all([
-    hasPaidAccess(session.user.id),
+  const [access, params, customer, order] = await Promise.all([
+    getAccess(session.user.id),
     searchParams,
     getBillingAccount(session.user.id),
     pendingOrder(session.user.id),
   ]);
+  const paid = access.allowed;
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <header className="border-b border-line pb-6">
         <p className="text-sm text-muted-foreground">Creator studio</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Billing</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          {paid
+          {access.subscribed
             ? "Your subscription is active across all your pages."
-            : "One subscription for custom domains, short links, and analytics across all your pages."}
+            : access.trialExpiresAt
+              ? `Your free trial ends ${new Intl.DateTimeFormat("en-CA", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(new Date(access.trialExpiresAt))} (UTC). No payment will be taken automatically.`
+              : "One subscription for custom domains, short links, and analytics across all your pages."}
         </p>
       </header>
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-14">

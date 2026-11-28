@@ -2,6 +2,7 @@ import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/server/admin";
 import { auth } from "@/lib/server/auth";
 import { eq, asc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -73,7 +74,7 @@ export default async function DashboardLayout({
             + Create another page
           </Button>
         </div>
-        <DashboardNav />
+        <DashboardNav admin={isAdmin(session.user.id)} />
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

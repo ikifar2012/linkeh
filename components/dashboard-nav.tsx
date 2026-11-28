@@ -70,7 +70,10 @@ function DashboardNavItem({
   );
 }
 
-export function DashboardNav() {
+export function DashboardNav({ admin = false }: { admin?: boolean }) {
+  const navItems = admin
+    ? [...items, ["Subscribers", "/dashboard/admin", WalletIcon] as const]
+    : items;
   const pathname = usePathname();
   const [hash, setHash] = useState("");
   const navRef = useRef<HTMLElement>(null);
@@ -102,13 +105,13 @@ export function DashboardNav() {
       aria-label="Dashboard"
       className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
     >
-      {items.map(([label, href, Icon]) => {
+      {navItems.map(([label, href, Icon]) => {
         const [path, fragment] = href.split("#");
         const pathMatches =
           path === "/dashboard"
             ? pathname === path
             : pathname === path || pathname.startsWith(`${path}/`);
-        const hashMatches = items.some((item) => {
+        const hashMatches = navItems.some((item) => {
           const [itemPath, itemFragment] = item[1].split("#");
           return itemPath === path && itemFragment && `#${itemFragment}` === hash;
         });

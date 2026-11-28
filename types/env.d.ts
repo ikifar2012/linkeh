@@ -1,6 +1,7 @@
 interface CloudflareEnv extends Cloudflare.Env {
   BETTER_AUTH_SECRET: string;
   PAYMENT_WORKFLOW: Workflow<import("@/lib/server/billing/workflow").PaymentEvent>;
+  ADMIN_USER_IDS?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_MONTHLY_PRICE_ID?: string;

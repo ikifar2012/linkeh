@@ -322,3 +322,19 @@ export const billingOrders = sqliteTable(
     index("billing_orders_user_idx").on(table.userId),
   ],
 );
+
+export const trialGrants = sqliteTable(
+  "trial_grants",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    grantedBy: text("granted_by").references(() => users.id, { onDelete: "set null" }),
+    grantedAt: integer("granted_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    revokedAt: integer("revoked_at"),
+    revokedBy: text("revoked_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [index("trial_grants_user_expiry_idx").on(table.userId, table.expiresAt)],
+);

@@ -50,6 +50,7 @@ export default defineConfig(({ mode, isPreview }) => {
         BASE_DOMAIN: bindings.text(production ? "linkeh.ca" : "localhost"),
         MEDIA_BASE_URL: bindings.text(process.env.MEDIA_BASE_URL ?? ""),
         BETTER_AUTH_SECRET: bindings.secret(),
+        ADMIN_USER_IDS: bindings.text(process.env.ADMIN_USER_IDS ?? ""),
         PAYMENT_WORKFLOW: bindings.workflow({
           name: "linkeh-payment",
           worker: "linkeh",

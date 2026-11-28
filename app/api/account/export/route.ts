@@ -94,6 +94,14 @@ export async function GET() {
       .where(eq(schema.billingOrders.userId, id)),
     db
       .select({
+        granted_at: schema.trialGrants.grantedAt,
+        expires_at: schema.trialGrants.expiresAt,
+        revoked_at: schema.trialGrants.revokedAt,
+      })
+      .from(schema.trialGrants)
+      .where(eq(schema.trialGrants.userId, id)),
+    db
+      .select({
         id: schema.profiles.id,
         username: schema.profiles.username,
         status: schema.profiles.status,
@@ -178,6 +186,7 @@ export async function GET() {
     recoveryEmail,
     billingAccount,
     billingOrders,
+    trials,
     profiles,
     domains,
     shortLinks,
@@ -195,6 +204,7 @@ export async function GET() {
       recoveryEmail: recoveryEmail[0] ?? null,
       billingAccount: billingAccount[0] ?? null,
       billingOrders: billingOrders,
+      trials,
       profiles: profiles,
       domains: domains,
       shortLinks: shortLinks,
