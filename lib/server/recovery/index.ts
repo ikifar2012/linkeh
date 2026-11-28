@@ -2,7 +2,7 @@ import {
   incrementRecoveryLimit,
   findRecoveryTokenUser,
   consumeRecoveryTokenRecord,
-} from "@/lib/server/db/recovery-records";
+} from "@/lib/server/recovery/records";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 

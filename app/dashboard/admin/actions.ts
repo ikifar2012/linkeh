@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/admin";
+import * as service from "@/lib/server/admin/subscribers";
 
 export async function grantTrial(...args: Parameters<typeof service.grantTrial>) {
   return service.grantTrial(...args);

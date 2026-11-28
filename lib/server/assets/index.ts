@@ -1,4 +1,4 @@
-import { accountAcceptsUploads, takeUploadAllowance } from "@/lib/server/db/upload-leases";
+import { accountAcceptsUploads, takeUploadAllowance } from "@/lib/server/assets/uploads";
 import { env } from "cloudflare:workers";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

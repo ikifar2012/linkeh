@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/profile";
+import * as service from "@/lib/server/profile/editor";
 
 export async function loadProfile(...args: Parameters<typeof service.loadProfile>) {
   return service.loadProfile(...args);

@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/shortlinks";
+import * as service from "@/lib/server/shortlinks/manage";
 
 export async function createShortLink(...args: Parameters<typeof service.createShortLink>) {
   return service.createShortLink(...args);

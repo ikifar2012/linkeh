@@ -1,4 +1,4 @@
-import { exportAccountData } from "@/lib/server/db/account-export";
+import { exportAccountData } from "@/lib/server/account/export";
 import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
 

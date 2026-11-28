@@ -6,7 +6,7 @@ import { analyticsEvents, profileDocuments, shortLinks, shortLinkClicks } from "
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing";
 import { auth } from "@/lib/server/auth";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { getSelectedProfile } from "@/lib/server/profile/selection";
 import {
   analyticsPeriod,
   customAnalyticsPeriod,

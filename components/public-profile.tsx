@@ -17,7 +17,7 @@ import {
   ProfileScrollProvider,
 } from "@/components/profile-scroll";
 import { MotionProfileItem, ProfileEntranceProvider } from "@/components/motion-profile-link";
-import type { PublishedProfile } from "@/lib/server/public-profile";
+import type { PublishedProfile } from "@/lib/server/profile/view";
 import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
 
 export function PublicProfile({

@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
-import { getFirstOwnedProfile, getOwnedProfile } from "@/lib/server/db/selected-profile";
+import { getFirstOwnedProfile, getOwnedProfile } from "@/lib/server/profile/selected";
 export {
   getOwnedProfile,
   listOwnedProfiles,
   getHomeProfileDetails,
-} from "@/lib/server/db/selected-profile";
+} from "@/lib/server/profile/selected";
 export const SELECTED_PROFILE_COOKIE = "linkeh-profile";
 export async function getSelectedProfile(userId: string) {
   const id = (await cookies()).get(SELECTED_PROFILE_COOKIE)?.value;

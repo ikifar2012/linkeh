@@ -1,4 +1,4 @@
-import { isAccountDeleting } from "@/lib/server/db/accounts";
+import { isAccountDeleting } from "@/lib/server/account/queries";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import {

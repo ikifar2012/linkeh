@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { getHomeProfileDetails, getSelectedProfile } from "@/lib/server/selected-profile";
+import { getHomeProfileDetails, getSelectedProfile } from "@/lib/server/profile/selection";
 import { creatorAddress } from "@/lib/profile/address";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 

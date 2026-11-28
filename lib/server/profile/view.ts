@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { findPublishedProfile } from "@/lib/server/db/public-profile";
+import { findPublishedProfile } from "@/lib/server/profile/public";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { profileMediaUrl } from "@/lib/profile/address";
-import { resolveHostname } from "@/lib/server/hostname";
+import { resolveHostname } from "@/lib/server/domains/resolve";
 import { validateUsername } from "@/lib/username";
 
 export type PublishedProfile = NonNullable<Awaited<ReturnType<typeof getPublishedProfile>>>;

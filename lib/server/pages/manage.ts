@@ -8,8 +8,8 @@ import { auth } from "@/lib/server/auth";
 import { profiles, profileDocuments } from "@/db/schema";
 import { defaultProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
-import { getOwnedProfile, SELECTED_PROFILE_COOKIE } from "@/lib/server/selected-profile";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { getOwnedProfile, SELECTED_PROFILE_COOKIE } from "@/lib/server/profile/selection";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle((env as unknown as CloudflareEnv).DB);
 

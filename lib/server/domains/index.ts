@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { profileOwnerId } from "@/lib/server/db/accounts";
+import { profileOwnerId } from "@/lib/server/account/queries";
 import { createDomainClient } from "@opencoredev/domain-sdk";
 import { cloudflareSaaS } from "@opencoredev/domain-sdk/cloudflare";
 

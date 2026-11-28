@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
-import { marketingUrl } from "@/lib/server/public-profile";
+import { marketingUrl } from "@/lib/server/profile/view";
 
 export default async function NotFound() {
   const host = (await headers()).get("host");

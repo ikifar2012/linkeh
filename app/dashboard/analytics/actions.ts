@@ -1,7 +1,7 @@
 "use server";
 
-import * as service from "@/lib/server/db/analytics";
-export type { AnalyticsSummary } from "@/lib/server/db/analytics";
+import * as service from "@/lib/server/analytics/dashboard";
+export type { AnalyticsSummary } from "@/lib/server/analytics/dashboard";
 
 export async function loadAnalyticsOverview(
   ...args: Parameters<typeof service.loadAnalyticsOverview>

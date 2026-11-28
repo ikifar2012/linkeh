@@ -2,7 +2,7 @@ import {
   findAnalyticsProfile,
   pruneAnalytics,
   recordAnalyticsEvent,
-} from "@/lib/server/db/analytics-events";
+} from "@/lib/server/analytics/events";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { env } from "cloudflare:workers";

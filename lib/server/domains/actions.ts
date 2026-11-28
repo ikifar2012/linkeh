@@ -7,9 +7,9 @@ import { env } from "cloudflare:workers";
 import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
-import { ownershipConnectUrl } from "@/lib/server/domain-connect";
-import { getOwnedProfile, getSelectedProfile } from "@/lib/server/selected-profile";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { ownershipConnectUrl } from "@/lib/server/domains/connect";
+import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);

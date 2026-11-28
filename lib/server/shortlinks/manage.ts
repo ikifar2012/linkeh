@@ -7,9 +7,9 @@ import { env } from "cloudflare:workers";
 import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { getSelectedProfile } from "@/lib/server/profile/selection";
 import { requirePaidAccess } from "@/lib/server/billing";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle(env.DB);
 async function selected() {

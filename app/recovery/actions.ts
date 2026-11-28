@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/recovery";
+import * as service from "@/lib/server/recovery/actions";
 
 export async function recoveryEmailStatus(...args: Parameters<typeof service.recoveryEmailStatus>) {
   return service.recoveryEmailStatus(...args);

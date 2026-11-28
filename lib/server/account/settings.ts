@@ -285,14 +285,14 @@ export async function deleteAccount(input: {
 export async function analyticsPrivacySetting() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
-  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const { getSelectedProfile } = await import("@/lib/server/profile/selection");
   const profile = await getSelectedProfile(session.user.id);
   return profile ? { enabled: profile.analyticsEnabled, username: profile.username } : null;
 }
 export async function setAnalyticsPrivacy(enabled: boolean) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user || typeof enabled !== "boolean") return { ok: false };
-  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const { getSelectedProfile } = await import("@/lib/server/profile/selection");
   const profile = await getSelectedProfile(session.user.id);
   if (!profile) return { ok: false };
   await drizzle(env.DB)
@@ -306,7 +306,7 @@ export async function setAnalyticsPrivacy(enabled: boolean) {
 export async function clearAnalyticsData() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return { ok: false };
-  const { getSelectedProfile } = await import("@/lib/server/selected-profile");
+  const { getSelectedProfile } = await import("@/lib/server/profile/selection");
   const profile = await getSelectedProfile(session.user.id);
   if (!profile) return { ok: false };
   const db = drizzle(env.DB);

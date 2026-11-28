@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getRequestExecutionContext } from "vinext/shims/request-context";
-import { findPublicShortLink, recordShortLinkClick } from "@/lib/server/db/public-shortlinks";
+import { findPublicShortLink, recordShortLinkClick } from "@/lib/server/shortlinks/public";
 
 export const dynamic = "force-dynamic";
 

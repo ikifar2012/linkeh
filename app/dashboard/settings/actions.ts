@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/settings";
+import * as service from "@/lib/server/account/settings";
 
 export async function removePasskey(...args: Parameters<typeof service.removePasskey>) {
   return service.removePasskey(...args);

@@ -1,8 +1,8 @@
-import { reserveUploadLease, releaseUploadLease } from "@/lib/server/db/upload-leases";
+import { reserveUploadLease, releaseUploadLease } from "@/lib/server/assets/uploads";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import {
   reserveUploadAllowance,
   storeProfileImage,

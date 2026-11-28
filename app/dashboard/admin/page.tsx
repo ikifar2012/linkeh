@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { listSubscribers } from "@/lib/server/db/admin";
+import { listSubscribers } from "@/lib/server/admin/subscribers";
 import { requireAdmin } from "@/lib/server/admin";
 import { grantTrial, refreshSubscriber, revokeTrial } from "./actions";
 

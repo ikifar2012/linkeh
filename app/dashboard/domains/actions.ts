@@ -1,6 +1,6 @@
 "use server";
 
-import * as service from "@/lib/server/db/domains";
+import * as service from "@/lib/server/domains/actions";
 
 export async function listCustomDomains(...args: Parameters<typeof service.listCustomDomains>) {
   return service.listCustomDomains(...args);

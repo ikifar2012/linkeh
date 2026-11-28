@@ -1,12 +1,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { revalidatePath } from "next/cache";
 import { and, eq, exists } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
+import { getSelectedProfile } from "@/lib/server/profile/selection";
 import { profileDocuments, profiles } from "@/db/schema";
 import {
   defaultProfileDocument,

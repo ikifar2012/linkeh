@@ -1,4 +1,4 @@
-import { hasRecoveryEmail } from "@/lib/server/db/recovery-records";
+import { hasRecoveryEmail } from "@/lib/server/recovery/records";
 import { recoveryConfigured } from "@/lib/server/recovery";
 
 /** Existing accounts remain manageable if the email provider is not configured. */

@@ -1,4 +1,4 @@
-import { findCustomDomainProfile } from "@/lib/server/db/hostname";
+import { findCustomDomainProfile } from "@/lib/server/domains/hostname";
 import { validateUsername } from "@/lib/username";
 
 export type HostnameResolution =
