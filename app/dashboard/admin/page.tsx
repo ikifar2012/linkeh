@@ -4,6 +4,7 @@ import Users from "lucide-react/icons/users";
 import CreditCard from "lucide-react/icons/credit-card";
 import Clock from "lucide-react/icons/clock";
 import ExternalLink from "lucide-react/icons/external-link";
+import Link from "next/link";
 import { creatorAddress } from "@/lib/profile/address";
 import {
   listSubscribers,
@@ -133,7 +134,7 @@ export default async function AdminPage({
               Accounts
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Search by recovery email, username, or user ID.
+              Search by recovery email, username, domain, or user ID.
             </p>
           </div>
           <form method="get" className="flex w-full gap-2 sm:w-auto">
@@ -230,6 +231,12 @@ export default async function AdminPage({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        className={button}
+                        href={`/dashboard/admin/${encodeURIComponent(row.id)}`}
+                      >
+                        Technical support
+                      </Link>
                       {row.email && (
                         <a className={button} href={`mailto:${encodeURIComponent(row.email)}`}>
                           Email

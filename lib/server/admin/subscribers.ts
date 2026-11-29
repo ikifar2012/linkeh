@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import {
   accountDeletions,
   billingAccounts,
+  customDomains,
   profiles,
   recoveryEmails,
   trialGrants,
@@ -159,6 +160,7 @@ export async function listSubscribers(
               eq(users.id, query),
               like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
               sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} like ${`%${query.replace(/^@/, "").replace(/[%_\\]/g, "")}%`})`,
+              sql`exists (select 1 from ${customDomains} inner join ${profiles} on ${customDomains.profileId} = ${profiles.id} where ${profiles.ownerId} = ${users.id} and ${customDomains.hostname} like ${`%${query.replace(/[%_\\]/g, "")}%`})`,
             )
           : undefined,
         filter === "subscribed"
