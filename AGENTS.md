@@ -36,7 +36,7 @@ Never write tests.
 
 Make changes on feature branches and submit them through pull requests; never write directly to main.
 
-Keep generated pull request descriptions and comments descriptive, professional, human-readable, and concise; avoid walls of text. Include the attribution: "Generated on behalf of <username> by <model>." Use the actual username and model when known; do not guess them.
+Keep generated pull request descriptions and comments descriptive, professional, human-readable, and concise; avoid walls of text. Include the attribution: "Generated on behalf of <username> by <model>." Separate the attribution from the preceding text with a Markdown horizontal rule. Use the actual username and model when known; do not guess them.
 
 Format pull request descriptions and comments with GitHub-flavored Markdown for readability: use short paragraphs, lists, headings, links, and code formatting where useful, without adding unnecessary structure.
 
