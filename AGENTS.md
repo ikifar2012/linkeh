@@ -19,6 +19,8 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 
 # Project structure
 
+Keep `AGENTS.md` up to date when changes affect the project stack, structure, conventions, or workflow; remove or revise guidance that is no longer accurate.
+
 - `app/` contains routes, layouts, pages, route handlers, and route-specific server actions and components. `app/dashboard/` holds the authenticated dashboard, `app/api/` the API endpoints, `app/[username]/` public profiles, and `app/s/` short-link redirects.
 - `components/` contains shared UI and profile components; `components/ui/` contains UI primitives, and `components/liquid-glass/` contains glass components.
 - `lib/` contains shared application logic. `lib/server/` groups server-side operations by feature, `lib/client/` holds browser helpers and hooks, and `lib/profile/` holds profile schemas, themes, and related utilities.
