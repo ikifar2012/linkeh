@@ -14,11 +14,14 @@ import {
 import { requireAdmin } from "@/lib/server/admin";
 
 const db = drizzle(env.DB);
-const trialLength = 14 * 24 * 60 * 60 * 1000;
 export async function grantTrial(form: FormData) {
   const admin = await requireAdmin();
   const userId = String(form.get("userId") ?? "");
   if (!userId || userId.length > 128) redirect("/dashboard/admin?result=invalid");
+  const daysValue = String(form.get("days") ?? "14");
+  const days = Number(daysValue);
+  if (!/^\d+$/.test(daysValue) || !Number.isSafeInteger(days) || days < 1 || days > 365)
+    redirect("/dashboard/admin?result=invalid_duration");
   const now = Date.now();
   const [grant] = await db
     .insert(trialGrants)
@@ -29,7 +32,10 @@ export async function grantTrial(form: FormData) {
           userId: users.id,
           grantedBy: sql<string>`${admin.id}`.as("grantedBy"),
           grantedAt: sql<number>`${now}`.as("grantedAt"),
-          expiresAt: sql<number>`${now + trialLength}`.as("expiresAt"),
+          expiresAt:
+            sql<number>`max(${now}, coalesce((select max(expires_at) from trial_grants where user_id = ${users.id} and revoked_at is null and expires_at > ${now}), ${now})) + ${days * 86400000}`.as(
+              "expiresAt",
+            ),
           revokedAt: sql<number | null>`null`.as("revokedAt"),
           revokedBy: sql<string | null>`null`.as("revokedBy"),
         })
@@ -37,18 +43,6 @@ export async function grantTrial(form: FormData) {
         .where(
           and(
             eq(users.id, userId),
-            notExists(
-              db
-                .select({ id: trialGrants.id })
-                .from(trialGrants)
-                .where(
-                  and(
-                    eq(trialGrants.userId, users.id),
-                    isNull(trialGrants.revokedAt),
-                    gt(trialGrants.expiresAt, now),
-                  ),
-                ),
-            ),
             notExists(
               db
                 .select({ userId: accountDeletions.userId })
@@ -109,6 +103,7 @@ export async function listSubscribers(query: string, page: number) {
   const rows = await db
     .select({
       id: users.id,
+      createdAt: users.createdAt,
       email: recoveryEmails.email,
       stripeCustomerId: billingAccounts.stripeCustomerId,
       subscriptionStatus: billingAccounts.status,
@@ -130,6 +125,7 @@ export async function listSubscribers(query: string, page: number) {
       username: sql<
         string | null
       >`(select username from profiles where owner_id = ${users.id} order by created_at, id limit 1)`,
+      profileCount: sql<number>`(select count(*) from profiles where owner_id = ${users.id})`,
     })
     .from(users)
     .leftJoin(recoveryEmails, eq(recoveryEmails.userId, users.id))
@@ -139,7 +135,7 @@ export async function listSubscribers(query: string, page: number) {
         ? or(
             eq(users.id, query),
             like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
-            sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} = ${query})`,
+            sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} like ${`%${query.replace(/^@/, "").replace(/[%_\\]/g, "")}%`})`,
           )
         : undefined,
     )

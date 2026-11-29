@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { creatorAddress } from "@/lib/profile/address";
 import { listSubscribers } from "@/lib/server/admin/subscribers";
 import { requireAdmin } from "@/lib/server/admin";
 import { grantTrial, refreshSubscriber, revokeTrial } from "./actions";
@@ -12,10 +13,11 @@ const date = (time: number) =>
     timeZone: "UTC",
   }).format(new Date(time));
 const messages: Record<string, string> = {
-  granted: "Free trial granted for 14 days. No payment method is required.",
+  granted: "Free access granted or extended. No payment method is required.",
   revoked: "Free trial revoked. Any paid subscription remains active.",
   unchanged: "No change was made. The account may already have an active trial or be unavailable.",
   invalid: "Account not found.",
+  invalid_duration: "Enter a trial length between 1 and 365 days.",
   refreshed: "Subscription status refreshed from Stripe.",
   refresh_failed: "Could not refresh the subscription. Check Stripe configuration and try again.",
 };
@@ -43,7 +45,7 @@ export default async function AdminPage({
         <p className="text-sm text-muted-foreground">Administration</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Subscribers and support</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Find an account, review its billing status, or grant a 14-day free trial. Trials end
+          Find an account, review its billing status, or grant a free trial. Trials end
           automatically and never charge a card.
         </p>
       </header>
@@ -92,6 +94,28 @@ export default async function AdminPage({
                     {row.username ? `@${row.username} · ` : ""}
                     {row.id}
                   </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Joined {date(row.createdAt.getTime())} UTC · {row.profileCount}{" "}
+                    {row.profileCount === 1 ? "page" : "pages"}
+                  </p>
+                  {row.email && (
+                    <a
+                      className="mt-2 inline-block text-sm underline underline-offset-2"
+                      href={`mailto:${encodeURIComponent(row.email)}`}
+                    >
+                      Email account owner
+                    </a>
+                  )}
+                  {row.username && (
+                    <a
+                      className="ml-3 inline-block text-sm underline underline-offset-2"
+                      href={creatorAddress(row.username, env.BASE_DOMAIN, env.APP_URL)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open @{row.username} <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  )}
                   <p className="mt-3 text-sm">
                     Subscription:{" "}
                     <span className="text-muted-foreground">
@@ -139,7 +163,7 @@ export default async function AdminPage({
                       Open in Stripe <span className="sr-only">(opens in a new tab)</span>
                     </a>
                   )}
-                  {row.trialExpiresAt ? (
+                  {row.trialExpiresAt && (
                     <form action={revokeTrial}>
                       <input type="hidden" name="userId" value={row.id} />
                       <button
@@ -149,17 +173,29 @@ export default async function AdminPage({
                         Revoke trial
                       </button>
                     </form>
-                  ) : (
-                    <form action={grantTrial}>
-                      <input type="hidden" name="userId" value={row.id} />
-                      <button
-                        type="submit"
-                        className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
-                      >
-                        Grant 14-day trial
-                      </button>
-                    </form>
                   )}
+                  <form action={grantTrial} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="userId" value={row.id} />
+                    <label className="grid gap-1 text-xs text-muted-foreground">
+                      Trial days
+                      <input
+                        className="min-h-11 w-20 rounded-lg border border-line bg-canvas px-3 text-sm text-ink"
+                        name="days"
+                        type="number"
+                        min="1"
+                        max="365"
+                        step="1"
+                        defaultValue="14"
+                        required
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+                    >
+                      {row.trialExpiresAt ? "Extend trial" : "Grant trial"}
+                    </button>
+                  </form>
                 </div>
               </div>
             </article>
