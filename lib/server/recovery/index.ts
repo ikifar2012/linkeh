@@ -1,5 +1,6 @@
 import {
   incrementRecoveryLimit,
+  pruneRecoveryLimits,
   findRecoveryTokenUser,
   consumeRecoveryTokenRecord,
 } from "@/lib/server/recovery/records";
@@ -55,6 +56,8 @@ export async function recoveryRateLimit(
 ) {
   const key = `recovery:${scope}:${await recoveryDigest(value)}`;
   const now = Date.now();
+  if (crypto.getRandomValues(new Uint8Array(1))[0] === 0)
+    await pruneRecoveryLimits(now - 24 * 60 * 60_000);
   const row = await incrementRecoveryLimit(key, now, windowMs);
   return (row?.count ?? limit + 1) <= limit;
 }

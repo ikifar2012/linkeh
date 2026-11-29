@@ -15,7 +15,7 @@ const headers = {
 export async function GET(request: Request) {
   const family = new URL(request.url).searchParams.get("family") ?? "";
   if (!isGoogleFontFamily(family)) return new Response("Font not found", { status: 404 });
-  const key = `fonts/css/v2/${encodeURIComponent(family)}.css`;
+  const key = `fonts/css/v3/${encodeURIComponent(family)}.css`;
   try {
     const cached = await env.MEDIA.get(key);
     if (cached) return new Response(cached.body, { headers });
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       },
     });
     if (!response.ok) return new Response("Font unavailable", { status: 502 });
-    const css = localizeGoogleFontCss(await response.text());
+    const css = localizeGoogleFontCss(await response.text(), family);
     if (!css) return new Response("Font unavailable", { status: 502 });
     await env.MEDIA.put(key, css, { httpMetadata: { contentType: "text/css; charset=utf-8" } });
     return new Response(css, { headers });

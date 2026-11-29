@@ -143,7 +143,9 @@ export default async function BillingPage({
             <p className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm" role="alert">
               {params.error === "open_checkout"
                 ? "You already have a checkout in progress. Complete it or wait for it to expire before starting another."
-                : "Billing is unavailable right now. Please try again later."}
+                : params.error === "rate_limit"
+                  ? "Too many checkout attempts. Please wait and try again later."
+                  : "Billing is unavailable right now. Please try again later."}
             </p>
           )}
           {order && (

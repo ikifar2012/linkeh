@@ -1,8 +1,13 @@
-import { and, eq, exists, gt, sql } from "drizzle-orm";
+import { and, eq, exists, gt, like, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { rateLimits, recoveryEmails, recoveryTokens } from "@/db/schema";
 const db = drizzle(env.DB);
+export async function pruneRecoveryLimits(before: number) {
+  await db
+    .delete(rateLimits)
+    .where(and(like(rateLimits.key, "recovery:%"), lt(rateLimits.lastRequest, before)));
+}
 export async function incrementRecoveryLimit(key: string, now: number, windowMs: number) {
   const [row] = await db
     .insert(rateLimits)

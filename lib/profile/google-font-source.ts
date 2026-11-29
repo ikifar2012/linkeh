@@ -19,7 +19,19 @@ export function isGoogleFontPath(path: string): boolean {
   );
 }
 
-export function localizeGoogleFontCss(css: string): string | null {
+export function fontFileUrl(path: string, family?: string): string {
+  return `/api/fonts/file?path=${encodeURIComponent(path)}${family ? `&family=${encodeURIComponent(family)}` : ""}`;
+}
+
+export function googleFontFamiliesForPath(path: string): string[] {
+  const slug = path.split("/")[2];
+  if (!slug) return [];
+  return families.filter(
+    (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "") === slug.toLowerCase(),
+  );
+}
+
+export function localizeGoogleFontCss(css: string, family?: string): string | null {
   let invalid = false;
   const result = css.replace(/url\((['"]?)(.*?)\1\)/g, (_match, _quote, value: string) => {
     let url: URL;
@@ -40,7 +52,7 @@ export function localizeGoogleFontCss(css: string): string | null {
       invalid = true;
       return "";
     }
-    return `url("/api/fonts/file?path=${encodeURIComponent(url.pathname)}")`;
+    return `url("${fontFileUrl(url.pathname, family)}")`;
   });
   return invalid || !result.includes("/api/fonts/file?path=") ? null : result;
 }
