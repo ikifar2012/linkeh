@@ -1,6 +1,7 @@
 import Globe from "lucide-react/icons/globe";
 import Link2 from "lucide-react/icons/link-2";
 import ChartLine from "lucide-react/icons/chart-line";
+import ShieldCheck from "lucide-react/icons/shield-check";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
@@ -95,6 +96,32 @@ export default async function BillingPage({
           </ul>
         </section>
         <section aria-label="Subscription options" className="min-w-0">
+          {paid && (
+            <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-raised text-ink">
+                  <ShieldCheck size={19} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm text-muted-foreground">Your access</p>
+                  <h2 className="mt-1 text-lg font-semibold">
+                    {access.admin
+                      ? "Administrator access"
+                      : access.subscribed
+                        ? "Subscription active"
+                        : "Free trial active"}
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {access.admin
+                      ? "All paid features are available to your administrator account at no charge."
+                      : access.subscribed
+                        ? "Your subscription unlocks all paid features across your pages."
+                        : `Your trial ends ${new Intl.DateTimeFormat("en-CA", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(new Date(access.trialExpiresAt!))} UTC. No payment will be taken automatically.`}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {params.success && !paid && (
             <p className="mb-4 rounded-lg border border-line bg-surface p-4 text-sm" role="status">
               Payment submitted. Access will update when Stripe confirms your subscription; refresh
