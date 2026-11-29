@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /** Account and content metadata live in relational columns; profile content stays versioned JSON. */
@@ -6,6 +7,8 @@ export const users = sqliteTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     email: text("email").notNull(),
     emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
     image: text("image"),
@@ -172,6 +175,8 @@ export const analyticsEvents = sqliteTable(
       .references(() => profiles.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["view", "click"] }).notNull(),
     blockId: text("block_id"),
+    socialTarget: text("social_target"),
+    socialLabel: text("social_label"),
     referrerHost: text("referrer_host"),
     occurredAt: integer("occurred_at").notNull(),
   },
@@ -283,4 +288,55 @@ export const assetUploadLeases = sqliteTable(
     startedAt: integer("started_at").notNull(),
   },
   (table) => [index("asset_upload_leases_user_idx").on(table.userId)],
+);
+
+export const billingAccounts = sqliteTable("billing_accounts", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+  status: text("status").notNull().default("inactive"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+/** One durable checkout attempt per account prevents concurrent subscriptions. */
+export const billingOrders = sqliteTable(
+  "billing_orders",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    priceId: text("price_id").notNull(),
+    interval: text("interval", { enum: ["month", "year"] }).notNull(),
+    state: text("state", { enum: ["creating", "open", "complete", "expired"] }).notNull(),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSessionId: text("stripe_session_id").unique(),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("billing_orders_pending_user_unique")
+      .on(table.userId)
+      .where(sql`${table.state} in ('creating', 'open')`),
+    index("billing_orders_user_idx").on(table.userId),
+  ],
+);
+
+export const trialGrants = sqliteTable(
+  "trial_grants",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    grantedBy: text("granted_by").references(() => users.id, { onDelete: "set null" }),
+    grantedAt: integer("granted_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    revokedAt: integer("revoked_at"),
+    revokedBy: text("revoked_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [index("trial_grants_user_expiry_idx").on(table.userId, table.expiresAt)],
 );

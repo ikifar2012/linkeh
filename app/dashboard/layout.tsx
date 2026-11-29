@@ -2,13 +2,11 @@ import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/server/admin";
 import { auth } from "@/lib/server/auth";
-import { eq, asc } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
-import { env } from "cloudflare:workers";
-import { profiles } from "@/db/schema";
-import { getSelectedProfile } from "@/lib/server/selected-profile";
-import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery-requirement";
+import { accountName } from "@/lib/server/account/name";
+import { getSelectedProfile, listOwnedProfiles } from "@/lib/server/profile/selection";
+import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery/requirement";
 import { selectPage } from "./pages/actions";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { Button } from "@/components/ui/button";
@@ -21,6 +19,9 @@ export default async function DashboardLayout({
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) redirect("/login?next=/dashboard");
   const requested = safeRecoveryReturn(requestHeaders.get("x-linkeh-request-path"));
+  const name = await accountName(session.user.id);
+  if (!name?.firstName?.trim() || !name.lastName?.trim())
+    redirect(`/account/setup?next=${encodeURIComponent(requested)}`);
   const pathname = new URL(requested, "https://linkeh.invalid").pathname;
   const accountAccess =
     pathname === "/dashboard/settings" ||
@@ -29,13 +30,8 @@ export default async function DashboardLayout({
     pathname.startsWith("/dashboard/domains/");
   if (!accountAccess && (await recoverySetupRequired(session.user.id)))
     redirect(`/recovery/setup?next=${encodeURIComponent(requested)}`);
-  const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [pages, selected] = await Promise.all([
-    db
-      .select()
-      .from(profiles)
-      .where(eq(profiles.ownerId, session.user.id))
-      .orderBy(asc(profiles.createdAt), asc(profiles.id)),
+    listOwnedProfiles(session.user.id),
     getSelectedProfile(session.user.id),
   ]);
   return (
@@ -73,7 +69,7 @@ export default async function DashboardLayout({
             + Create another page
           </Button>
         </div>
-        <DashboardNav />
+        <DashboardNav admin={isAdmin(session.user.id)} />
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

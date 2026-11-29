@@ -11,6 +11,5 @@ tsconfig.tsbuildinfo
 .dev.vars*
 !.dev.vars.example
 .prod.secrets*
-!.prod.secrets.example
 
 .wrangler/

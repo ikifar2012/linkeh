@@ -409,9 +409,8 @@ export function ProfileImagePicker({
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line p-4 sm:px-6">
             {profile.avatar ? (
               <Button
-                variant="ghost"
+                variant="destructive-ghost"
                 disabled={uploading || disabled}
-                className="text-danger"
                 onClick={() => {
                   setOpen(false);
                   setFile(null);

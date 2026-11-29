@@ -1,6 +1,22 @@
 @layer ui-sdk;
 @import "tailwindcss";
 
+@layer base {
+  :where(button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]) {
+    cursor: pointer;
+  }
+
+  :where(
+    button,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    [role="button"]
+  ):where(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: not-allowed;
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -614,14 +630,54 @@ body {
   .profile-viewport .profile-hero {
     max-width: none;
   }
+  .profile-viewport .profile-hero-art {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 20%) 5%,
+      rgb(0 0 0 / 75%) 15%,
+      black 25%,
+      black 60%,
+      rgb(0 0 0 / 80%) 78%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 20%) 5%,
+      rgb(0 0 0 / 75%) 15%,
+      black 25%,
+      black 60%,
+      rgb(0 0 0 / 80%) 78%,
+      transparent
+    );
+  }
   .profile-viewport .profile-hero-image-frame {
     left: 50%;
     width: min(100%, 560px);
     transform: translateX(-50%);
-    mask-image:
-      linear-gradient(to right, transparent, black 30%, black 70%, transparent),
-      linear-gradient(to bottom, transparent, black 30%);
-    mask-composite: intersect;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 15%) 6%,
+      rgb(0 0 0 / 65%) 16%,
+      black 27%,
+      black 73%,
+      rgb(0 0 0 / 65%) 84%,
+      rgb(0 0 0 / 15%) 94%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 15%) 6%,
+      rgb(0 0 0 / 65%) 16%,
+      black 27%,
+      black 73%,
+      rgb(0 0 0 / 65%) 84%,
+      rgb(0 0 0 / 15%) 94%,
+      transparent
+    );
   }
   .profile-viewport .profile-hero-edge-blur {
     display: block;

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
 import { privacyDetails } from "@/lib/server/privacy";
-import { resolveHostname } from "@/lib/server/hostname";
+import { resolveHostname } from "@/lib/server/domains/resolve";
 import {
   HomeSessionProvider,
   HomeBrand,
@@ -14,7 +14,7 @@ import {
 } from "@/components/home-session";
 import { HomeHero } from "@/components/home-hero";
 import { PublicProfile } from "@/components/public-profile";
-import { getPublishedProfile, profileMetadata, marketingUrl } from "@/lib/server/public-profile";
+import { getPublishedProfile, profileMetadata, marketingUrl } from "@/lib/server/profile/view";
 
 export const dynamic = "force-dynamic";
 

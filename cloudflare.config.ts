@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports as workerExports } from "cf/config";
 import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflare/cache/config";
 
 const responseStore = await createWorkersResponseStoreSelfContainedConfig({
@@ -29,7 +29,7 @@ export default defineConfig(({ mode, isPreview }) => {
       // Production traffic should enter through the configured Linkeh hosts,
       // not an additional workers.dev hostname with a different auth origin.
       workersDev: false,
-      entrypoint: "vinext/server/fetch-handler",
+      entrypoint: "./worker.ts",
       compatibilityDate: "2026-11-09",
       compatibilityFlags: ["nodejs_compat"],
       assets: {
@@ -50,6 +50,16 @@ export default defineConfig(({ mode, isPreview }) => {
         BASE_DOMAIN: bindings.text(production ? "linkeh.ca" : "localhost"),
         MEDIA_BASE_URL: bindings.text(process.env.MEDIA_BASE_URL ?? ""),
         BETTER_AUTH_SECRET: bindings.secret(),
+        ADMIN_USER_IDS: bindings.secret(),
+        PAYMENT_WORKFLOW: bindings.workflow({
+          name: "linkeh-payment",
+          worker: "linkeh",
+          exportName: "PaymentWorkflow",
+        }),
+        STRIPE_SECRET_KEY: bindings.secret(),
+        STRIPE_WEBHOOK_SECRET: bindings.secret(),
+        STRIPE_MONTHLY_PRICE_ID: bindings.secret(),
+        STRIPE_YEARLY_PRICE_ID: bindings.secret(),
         NIGHTMAIL_API_KEY: bindings.secret(),
         NIGHTMAIL_FROM: bindings.text(process.env.NIGHTMAIL_FROM ?? ""),
         PRIVACY_OPERATOR_NAME: bindings.text(
@@ -64,7 +74,10 @@ export default defineConfig(({ mode, isPreview }) => {
         CLOUDFLARE_ZONE_ID: bindings.text(process.env.CLOUDFLARE_ZONE_ID ?? ""),
         CLOUDFLARE_CNAME_TARGET: bindings.text(process.env.CLOUDFLARE_CNAME_TARGET ?? ""),
       },
-      exports: { ...responseStore.exports },
+      exports: {
+        ...responseStore.exports,
+        PaymentWorkflow: workerExports.workflow({ name: "linkeh-payment" }),
+      },
     },
   };
 });

@@ -33,8 +33,10 @@ import {
 } from "@/lib/profile/schema";
 import { blockRegistry } from "@/lib/profile/registry";
 import { creatorAddress } from "@/lib/profile/address";
-import { sameTheme, resolveGlassSettings } from "@/lib/profile/theme";
+import { sameTheme, resolveGlassSettings, hasLightBackground } from "@/lib/profile/theme";
 import { GlassSettingsControls } from "@/components/glass-settings";
+import { GoogleFontPicker } from "@/components/google-font-picker";
+import { Slider } from "@/components/ui/slider";
 import Download from "lucide-react/icons/download";
 import Eye from "lucide-react/icons/eye";
 import Plus from "lucide-react/icons/plus";
@@ -873,7 +875,7 @@ export default function ProfileEditor({
                             </label>
                             <Button
                               className="self-end"
-                              variant="secondary"
+                              variant="destructive-ghost"
                               disabled={busy !== null}
                               onClick={() => {
                                 setSelectedGroup("");
@@ -1036,7 +1038,11 @@ export default function ProfileEditor({
                       setPreviousTheme(document.theme);
                       setDocument((current) => ({
                         ...current,
-                        theme: { ...theme, glass: current.theme.glass },
+                        theme: {
+                          ...theme,
+                          glass: current.theme.glass,
+                          ambient: current.theme.ambient,
+                        },
                       }));
                     }}
                   />
@@ -1090,6 +1096,94 @@ export default function ProfileEditor({
                     />
                   ))}
                 </div>
+                <div className="mt-6 space-y-3 border-t border-line pt-5">
+                  <div>
+                    <h3 className="text-sm font-medium">Background glow</h3>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      Adjust the glow made from your profile image.
+                      {!document.profile.avatar && " Add an image to see these settings."}
+                    </p>
+                  </div>
+                  {(
+                    [
+                      {
+                        key: "opacity",
+                        label: "Image strength",
+                        max: 100,
+                        factor: 100,
+                        suffix: "%",
+                        fallback: hasLightBackground(document.theme.background) ? 0.25 : 0.08,
+                      },
+                      {
+                        key: "blur",
+                        label: "Image blur",
+                        max: 200,
+                        factor: 1,
+                        suffix: " px",
+                        fallback: 160,
+                      },
+                      {
+                        key: "tint",
+                        label: "Background tint",
+                        max: 100,
+                        factor: 100,
+                        suffix: "%",
+                        fallback: hasLightBackground(document.theme.background) ? 0.76 : 0.36,
+                      },
+                    ] as const
+                  ).map(({ key, label, max, factor, suffix, fallback }) => (
+                    <div key={key}>
+                      <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+                        <span>{label}</span>
+                        <span aria-hidden="true">
+                          {Math.round((document.theme.ambient?.[key] ?? fallback) * factor)}
+                          {suffix}
+                        </span>
+                      </div>
+                      <Slider
+                        label={label}
+                        max={max}
+                        value={Math.round((document.theme.ambient?.[key] ?? fallback) * factor)}
+                        disabled={!initial.advancedCustomization}
+                        onValueChange={(next) =>
+                          setDocument((current) => ({
+                            ...current,
+                            theme: {
+                              ...current.theme,
+                              ambient: { ...current.theme.ambient, [key]: next / factor },
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                  <ColorField
+                    label="Background tint color"
+                    value={document.theme.ambient?.color ?? document.theme.background}
+                    disabled={!initial.advancedCustomization}
+                    onChange={(color) =>
+                      setDocument((current) => ({
+                        ...current,
+                        theme: { ...current.theme, ambient: { ...current.theme.ambient, color } },
+                      }))
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-xs text-muted-foreground"
+                    disabled={!initial.advancedCustomization || !document.theme.ambient}
+                    onClick={() =>
+                      setDocument((current) => {
+                        const theme = { ...current.theme };
+                        delete theme.ambient;
+                        return { ...current, theme };
+                      })
+                    }
+                  >
+                    Reset background glow
+                  </Button>
+                </div>
                 <div className="mt-6 space-y-3">
                   <div>
                     <h3 className="text-sm font-medium">Link shape</h3>
@@ -1112,6 +1206,29 @@ export default function ProfileEditor({
                       }))
                     }
                   />
+                  {document.blocks.some((block) => block.type === "link" && block.style.radius) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>Some links use their own shape.</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={!initial.advancedCustomization}
+                        onClick={() =>
+                          setDocument((current) => ({
+                            ...current,
+                            blocks: current.blocks.map((block) => {
+                              if (block.type !== "link" || !block.style.radius) return block;
+                              const style = { ...block.style };
+                              delete style.radius;
+                              return { ...block, style };
+                            }),
+                          }))
+                        }
+                      >
+                        Apply page shape to all links
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-6 space-y-3">
                   <div>
@@ -1164,6 +1281,13 @@ export default function ProfileEditor({
                           font: value as ProfileDocument["theme"]["font"],
                         },
                       }))
+                    }
+                  />
+                  <GoogleFontPicker
+                    value={document.theme.font}
+                    disabled={!initial.advancedCustomization}
+                    onChange={(font) =>
+                      setDocument((current) => ({ ...current, theme: { ...current.theme, font } }))
                     }
                   />
                 </div>

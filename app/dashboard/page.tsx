@@ -44,7 +44,7 @@ export default async function DashboardPage() {
       : `https://${username}.${baseDomain}`
     : null;
   const activeDomain =
-    profile?.published && domains.ok && domains.profileActive
+    profile?.published && domains.ok && domains.profileActive && domains.canAdd
       ? domains.domains.find((domain) => domain.status === "active" && domain.verified)
       : undefined;
   const profileHref = activeDomain ? `https://${activeDomain.hostname}` : linkehHref;

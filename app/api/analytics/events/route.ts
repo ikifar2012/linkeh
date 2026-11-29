@@ -1,17 +1,26 @@
+import {
+  allowAnalyticsClient,
+  findAnalyticsProfile,
+  pruneAnalytics,
+  recordAnalyticsEvent,
+} from "@/lib/server/analytics/events";
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { profileDocuments, profiles } from "@/db/schema";
 import { migrateProfileDocument } from "@/lib/profile/schema";
 import { validateUsername } from "@/lib/username";
+import { findSocialTarget } from "@/lib/profile/social-analytics";
+import { socialPlatformNames } from "@/lib/profile/social-platforms";
 
 const requestSchema = z
   .object({
     username: z.string().min(3).max(30),
     kind: z.enum(["view", "click"]),
     blockId: z.string().min(1).max(80).optional(),
+    socialKey: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     referrerOrigin: z.string().max(512).optional(),
   })
   .strict();
@@ -87,13 +96,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   const username = validateUsername(body.data.username);
   if (!username.ok) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  const db = drizzle(env.DB);
-  const [row] = await db
-    .select({ profile: profiles, document: profileDocuments })
-    .from(profiles)
-    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.username, username.username), eq(profiles.status, "active")))
-    .limit(1);
+  const row = await findAnalyticsProfile(username.username);
   if (!row?.document.publishedJson)
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   if (!row.profile.analyticsEnabled)
@@ -104,6 +107,8 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   }
+  let socialTarget: string | null = null;
+  let socialLabel: string | null = null;
   if (body.data.kind === "click") {
     const block = published.blocks.find((item) => item.id === body.data.blockId && item.enabled);
     if (
@@ -115,21 +120,25 @@ export async function POST(request: Request) {
       )
     )
       return NextResponse.json({ error: "Link not found." }, { status: 404 });
+    if (body.data.socialKey) {
+      if (block.type !== "socials")
+        return NextResponse.json({ error: "Link not found." }, { status: 404 });
+      const match = await findSocialTarget(block.data.items, body.data.socialKey);
+      if (!match) return NextResponse.json({ error: "Link not found." }, { status: 404 });
+      socialTarget = body.data.socialKey;
+      socialLabel = match.label || socialPlatformNames[match.platform] || "Social link";
+    }
+  } else if (body.data.socialKey) {
+    return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   }
   const now = Date.now();
-  const pruneBefore = now - 90 * 24 * 60 * 60 * 1000;
-  const pruneClaim = await env.DB.prepare(
-    `UPDATE profiles SET analytics_pruned_at = ?
-     WHERE id = ? AND analytics_pruned_at < ? RETURNING id`,
-  )
-    .bind(now, row.profile.id, now - 24 * 60 * 60 * 1000)
-    .run();
-  if (pruneClaim.meta.changes > 0) {
-    await env.DB.prepare("DELETE FROM analytics_events WHERE profile_id = ? AND occurred_at < ?")
-      .bind(row.profile.id, pruneBefore)
-      .run();
-  }
-  const windowStart = now - 60_000;
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  if (!(await allowAnalyticsClient(ip, row.profile.id, now)))
+    return NextResponse.json(
+      { error: "Analytics event limit reached." },
+      { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
+    );
+  await pruneAnalytics(row.profile.id, now);
   const referrerHost =
     body.data.kind === "view"
       ? normalizeReferrerHost(
@@ -138,27 +147,16 @@ export async function POST(request: Request) {
           (env as unknown as CloudflareEnv).BASE_DOMAIN,
         )
       : null;
-  const result = await env.DB.prepare(
-    `
-    INSERT INTO analytics_events (id, profile_id, kind, block_id, occurred_at, referrer_host)
-    SELECT ?, ?, ?, ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM analytics_events WHERE profile_id = ? AND occurred_at >= ?) < 300
-      AND EXISTS (SELECT 1 FROM profiles WHERE id = ? AND analytics_enabled = 1)
-  `,
-  )
-    .bind(
-      crypto.randomUUID(),
-      row.profile.id,
-      body.data.kind,
-      body.data.kind === "click" ? body.data.blockId : null,
-      now,
-      referrerHost,
-      row.profile.id,
-      windowStart,
-      row.profile.id,
-    )
-    .run();
-  if (result.meta.changes === 0)
+  const recorded = await recordAnalyticsEvent({
+    profileId: row.profile.id,
+    kind: body.data.kind,
+    blockId: body.data.kind === "click" ? body.data.blockId : null,
+    occurredAt: now,
+    referrerHost,
+    socialTarget,
+    socialLabel,
+  });
+  if (!recorded)
     return NextResponse.json(
       { error: "Analytics event limit reached." },
       { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },

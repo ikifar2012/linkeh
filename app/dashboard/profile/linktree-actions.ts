@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
-import { recoverySetupRequired } from "@/lib/server/recovery-requirement";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { fetchLinktreeImport } from "@/lib/server/linktree-import";
 
 export async function readLinktreeProfile(input: string) {

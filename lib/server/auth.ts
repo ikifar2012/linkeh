@@ -1,3 +1,4 @@
+import { isAccountDeleting } from "@/lib/server/account/queries";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import {
@@ -70,11 +71,7 @@ export const auth = betterAuth({
           return { id: crypto.randomUUID(), name: "Linkeh creator" };
         },
         afterVerification: async ({ ctx, user, context }) => {
-          const deleting = await runtimeEnv.DB.prepare(
-            "SELECT 1 FROM account_deletions WHERE user_id = ?",
-          )
-            .bind(user.id)
-            .first();
+          const deleting = await isAccountDeleting(user.id);
           if (deleting)
             throw new APIError("FORBIDDEN", { message: "Account deletion is in progress." });
           if (context === RECOVERY_CONTEXT) {

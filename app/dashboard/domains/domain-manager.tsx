@@ -1,4 +1,6 @@
 "use client";
+
+import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ArrowDown from "lucide-react/icons/arrow-down";
@@ -146,12 +148,17 @@ export default function DomainManager({
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [method, setMethod] = useState<"choose" | "manual" | "auto">("choose");
+  const [method, setMethod] = useState<"choose" | "manual" | "auto">(
+    initial.ok && initial.domainConnectAvailable ? "choose" : "manual",
+  );
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
   useEffect(() => {
     try {
-      const domain = initial.ok ? initial.domains.find((item) => !item.verified) : undefined;
+      const domain =
+        initial.ok && initial.domainConnectAvailable
+          ? initial.domains.find((item) => !item.verified)
+          : undefined;
       if (domain && sessionStorage.getItem(`linkeh-domain-connect-${domain.id}`) === "started")
         setMethod("auto");
     } catch {
@@ -271,11 +278,13 @@ export default function DomainManager({
               <>
                 <p className="mt-2 break-all text-base font-medium">{domain.hostname}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {domain.verified && domain.status === "active"
-                    ? state.profileActive
-                      ? "Connected and ready"
-                      : "Connected; your page is unavailable"
-                    : "Setup in progress"}
+                  {!state.canAdd
+                    ? "Paid access required; domain unavailable"
+                    : domain.verified && domain.status === "active"
+                      ? state.profileActive
+                        ? "Connected and ready"
+                        : "Connected; your page is unavailable"
+                      : "Setup in progress"}
                 </p>
               </>
             ) : (
@@ -285,18 +294,49 @@ export default function DomainManager({
             )}
           </div>
           <Link
-            href={state.ok ? "/dashboard/domains/connect" : "/dashboard/profile"}
+            href={!state.ok ? "/dashboard/profile" : "/dashboard/domains/connect"}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
           >
             {!state.ok
               ? "Create your page"
-              : domain
-                ? domain.verified && domain.status === "active"
-                  ? "Manage domain"
-                  : "Continue setup"
-                : "Connect a domain"}
+              : !state.canAdd && !domain
+                ? "Preview custom domains"
+                : domain
+                  ? domain.verified && domain.status === "active"
+                    ? "Manage domain"
+                    : "Continue setup"
+                  : "Connect a domain"}
           </Link>
         </div>
+      </section>
+    );
+  }
+  if (state.ok && !state.canAdd) {
+    const domain = state.domains[0];
+    return (
+      <section>
+        <PaidFeaturePreview feature="domains" />
+        {domain && (
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="break-all text-sm font-medium">{domain.hostname}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You can disconnect this domain at any time.
+            </p>
+            <Button
+              variant="destructive-ghost"
+              className="mt-3"
+              disabled={busy}
+              onClick={() => void remove(domain.id)}
+            >
+              {busy ? "Removing…" : "Disconnect domain"}
+            </Button>
+          </div>
+        )}
+        {message && (
+          <p role="status" className="mt-4 text-sm">
+            {message}
+          </p>
+        )}
       </section>
     );
   }
@@ -414,10 +454,9 @@ export default function DomainManager({
                     </p>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="destructive-ghost"
                     disabled={busy}
                     onClick={() => setRemoveId(domain.id)}
-                    className="text-danger hover:text-danger"
                   >
                     Remove
                   </Button>
@@ -505,17 +544,19 @@ export default function DomainManager({
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>
                                 {busy ? "Checking…" : "Check verification"}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                disabled={busy}
-                                onClick={() => {
-                                  setMethod("choose");
-                                  setMessage("");
-                                  setAutoNotice("");
-                                }}
-                              >
-                                Back
-                              </Button>
+                              {state.ok && state.domainConnectAvailable && (
+                                <Button
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setMethod("choose");
+                                    setMessage("");
+                                    setAutoNotice("");
+                                  }}
+                                >
+                                  Back
+                                </Button>
+                              )}
                             </div>
                           </>
                         )}

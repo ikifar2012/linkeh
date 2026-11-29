@@ -48,7 +48,7 @@ export function ConfirmDialog({
             render={
               <Button
                 disabled={disabled}
-                className="bg-danger text-black hover:bg-danger/85"
+                variant="destructive"
                 onClick={onConfirm}
               />
             }

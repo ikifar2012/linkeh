@@ -67,13 +67,15 @@ export function ProfileSocialLinks({
                       swell={glass.swell}
                       pull={false}
                       optics={{
-                        light: 0.8,
-                        rim: 0.8,
+                        tintColor: glass.tintColor,
+                        light: glass.light ?? 0.8,
+                        rim: glass.rim ?? 0.8,
                         bevel: 0.15,
                         inner: 0,
-                        reflection: 0.5,
+                        reflection: glass.reflection ?? 0.5,
                         refraction: glass.refraction,
-                        shadow: 0.25,
+                        saturation: glass.saturation ?? 1,
+                        shadow: glass.shadow ?? 0.25,
                       }}
                     />
                     <SocialIcon platform={item.platform} label={item.label} />
@@ -93,6 +95,7 @@ export function ProfileSocialLinks({
                 ) : analyticsEnabled ? (
                   <TrackedLink
                     username={username}
+                    socialTarget={{ platform: item.platform, url: item.url }}
                     data-glass-host=""
                     blockId={block.id}
                     href={item.url}

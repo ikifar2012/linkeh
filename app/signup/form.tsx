@@ -29,7 +29,7 @@ export default function SignupForm({
     try {
       const result = await authClient.passkey.addPasskey({ createSession: true });
       if (result.error) setError(result.error.message ?? "Could not create your passkey.");
-      else window.location.assign(`/recovery/setup?next=${encodeURIComponent(profilePath)}`);
+      else window.location.assign(`/account/setup?next=${encodeURIComponent(profilePath)}`);
     } catch {
       setError("Could not create your passkey. Please try again.");
     } finally {

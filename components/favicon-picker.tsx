@@ -126,7 +126,7 @@ export function FaviconPicker({
             />
           </label>
           {favicon && (
-            <Button variant="ghost" disabled={disabled || uploading} onClick={onRemove}>
+            <Button variant="destructive-ghost" disabled={disabled || uploading} onClick={onRemove}>
               Use profile image instead
             </Button>
           )}

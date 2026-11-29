@@ -1,3 +1,8 @@
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { auth } from "@/lib/server/auth";
+import { hasPaidAccess } from "@/lib/server/billing";
+import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
@@ -20,6 +25,53 @@ export default async function ShortLinksPage({
 }: {
   searchParams: Promise<{ error?: string; created?: string; saved?: string }>;
 }) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/login?next=/dashboard/shortlinks");
+  const hasAccess = await hasPaidAccess(session.user.id);
+  if (!hasAccess) {
+    const { links } = await loadShortLinks();
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <h1 className="text-3xl font-semibold tracking-[-.04em]">Short links</h1>
+        <PaidFeaturePreview feature="shortlinks" />
+        {links.length > 0 && (
+          <section className="mt-8" aria-labelledby="existing-links-heading">
+            <h2 id="existing-links-heading" className="text-lg font-semibold">
+              Your existing links
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your links are unavailable until access is restored. You can still pause them;
+              resuming or editing them requires access.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {links.map((link) => (
+                <li
+                  key={link.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="break-words font-medium">{link.title}</p>
+                    <p className="mt-1 break-all text-sm text-muted-foreground">
+                      /{link.slug} · {link.active ? "Active" : "Paused"}
+                    </p>
+                  </div>
+                  {link.active && (
+                    <form action={setShortLinkActive}>
+                      <input type="hidden" name="id" value={link.id} />
+                      <input type="hidden" name="active" value="false" />
+                      <Button type="submit" variant="secondary">
+                        Pause link
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </main>
+    );
+  }
   const [{ profile, domain, links, stats }, params] = await Promise.all([
     loadShortLinks(),
     searchParams,
@@ -100,33 +152,38 @@ export default async function ShortLinksPage({
                   </div>
                 </div>
                 <form action={createShortLink} className="mt-5 grid gap-4">
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Destination
-                    <Input
-                      name="destination"
-                      type="url"
-                      placeholder="https://example.com/your-link"
-                      required
-                      maxLength={2048}
-                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                    />
-                  </label>
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Title{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      Optional, only visible to you
-                    </span>
-                    <Input
-                      name="title"
-                      maxLength={100}
-                      placeholder="e.g. Latest video"
-                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                    />
-                  </label>
-                  <ShortLinkEnding hostname={domain?.hostname} />
-                  <Button type="submit" disabled={profile.status !== "active" || !domain}>
-                    Create short link
-                  </Button>
+                  <fieldset
+                    disabled={profile.status !== "active" || !domain}
+                    className="grid min-w-0 gap-4 disabled:opacity-60"
+                  >
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Destination
+                      <Input
+                        name="destination"
+                        type="url"
+                        placeholder="https://example.com/your-link"
+                        required
+                        maxLength={2048}
+                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Title{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        Optional, only visible to you
+                      </span>
+                      <Input
+                        name="title"
+                        maxLength={100}
+                        placeholder="e.g. Latest video"
+                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                      />
+                    </label>
+                    <ShortLinkEnding hostname={domain?.hostname} />
+                    <Button type="submit" disabled={profile.status !== "active" || !domain}>
+                      Create short link
+                    </Button>
+                  </fieldset>
                   {profile.status !== "active" && (
                     <p className="text-xs text-muted-foreground">
                       Your page must be active to create links.

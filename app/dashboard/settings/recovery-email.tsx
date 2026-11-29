@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Mail from "lucide-react/icons/mail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/client/auth";
 import {
+  prepareRecoveryEmailChange,
   recoveryEmailStatus,
   sendRecoveryVerification,
   verifyRecoveryEmail,
@@ -12,9 +15,11 @@ import {
 export function RecoveryEmail({
   required = false,
   returnTo = "/dashboard",
+  embedded = false,
 }: {
   required?: boolean;
   returnTo?: string;
+  embedded?: boolean;
 }) {
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -39,7 +44,17 @@ export function RecoveryEmail({
     setError("");
     setMessage("");
     try {
-      const result = await sendRecoveryVerification(candidate);
+      const proof = await prepareRecoveryEmailChange(candidate);
+      if (!proof.ok) {
+        setError(proof.error);
+        return;
+      }
+      const verified = await authClient.signIn.passkey();
+      if (verified.error) {
+        setError(verified.error.message ?? "Passkey verification failed.");
+        return;
+      }
+      const result = await sendRecoveryVerification(candidate, proof);
       if (!result.ok) setError(result.error ?? "Couldn’t send the code.");
       else {
         setSent(true);
@@ -77,12 +92,21 @@ export function RecoveryEmail({
   }
   return (
     <section
-      className="mt-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
+      className={
+        embedded
+          ? "mt-6 border-t border-line pt-6"
+          : "mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+      }
       aria-labelledby="recovery-email-heading"
     >
-      <h2 id="recovery-email-heading" className="font-medium">
-        Recovery email
-      </h2>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">
+          <Mail size={19} aria-hidden="true" />
+        </span>
+        <h2 id="recovery-email-heading" className="font-medium">
+          Recovery email
+        </h2>
+      </div>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
         If you lose your passkeys, a verified email can help you create a new one. Passkeys remain
         the way you sign in.
@@ -137,7 +161,7 @@ export function RecoveryEmail({
               </label>
               <div>
                 <Button variant="secondary" type="submit" disabled={busy}>
-                  {busy ? "Please wait…" : "Send verification code"}
+                  {busy ? "Please wait…" : "Verify passkey and send code"}
                 </Button>
               </div>
             </form>

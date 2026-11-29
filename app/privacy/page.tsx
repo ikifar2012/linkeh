@@ -49,23 +49,32 @@ export default function PrivacyPage() {
             When a creator has analytics enabled, Linkeh records page views and link clicks and may
             record the referring domain. Short-link redirects record daily click counts and
             referring domains. These analytics do not store visitor IP addresses, full referrer
-            paths, or fingerprints. Counts can include repeat visits and link previews. Creators can
-            turn collection off and clear their page’s analytics in account settings.
+            paths, or visitor fingerprints. Social-link clicks include an identifier derived from
+            the creator’s link, not from the visitor. Counts can include repeat visits and link
+            previews. Creators can turn collection off and clear their page’s analytics in account
+            settings.
           </p>
           <p className="mt-2">
             Linkeh uses essential cookies for sign-in, security, selecting a page, and account
-            recovery. Service providers may receive technical request information such as IP
-            addresses to operate and protect the service.
+            recovery. To prevent abuse, Linkeh temporarily stores keyed hashes of visitor IP
+            addresses for security rate limits. Service providers may receive technical request
+            information such as IP addresses to operate and protect the service.
           </p>
         </section>
         <section>
           <h2 className="text-lg font-semibold text-ink">Service providers and sharing</h2>
           <p className="mt-2">
             We use Cloudflare for hosting, storage, security and domain services, and Nightmail for
-            recovery email delivery. When you import a Linktree page, we retrieve the page you
-            request. Linkeh may request a website’s favicon through DuckDuckGo; that request
-            contains the website’s hostname. Providers process information to deliver these services
-            and may handle it outside your jurisdiction.
+            recovery email delivery. Stripe processes subscription payments and receives your
+            verified recovery email and billing information. Stripe retains customer and transaction
+            records under its own retention practices; free trial grants are recorded with their
+            dates and the administrator who granted or revoked them. A customer record may be reused
+            if you return and verify the same email after deleting your account. When you import a
+            Linktree page, we retrieve the page you request. Linkeh may request a website’s favicon
+            through DuckDuckGo; that request contains the website’s hostname. When a Google Font is
+            first used, Linkeh retrieves and caches its files from Google; visitors load those files
+            from Linkeh. Providers process information to deliver these services and may handle it
+            outside your jurisdiction.
           </p>
           <p className="mt-2">
             Your published content is shared with visitors. We may also disclose information when

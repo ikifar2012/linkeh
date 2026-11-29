@@ -133,7 +133,7 @@ node node_modules/cf/bin/cf auth login
 CLOUDFLARE_D1_DATABASE_ID=your-database-uuid bun run db:migrate:remote
 ```
 
-For the first deployment, create an ignored `.prod.secrets` from `.prod.secrets.example` and set a long random `BETTER_AUTH_SECRET`. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
+For the first deployment, create an ignored `.prod.secrets` containing the Worker secret entries from `.dev.vars.example`, and set a long random `BETTER_AUTH_SECRET`. Include `ADMIN_USER_IDS` and the Stripe Price IDs as Worker secrets if you use those features; although they are not passwords, this keeps them as runtime values across deployments. Set the remaining non-secret values as build variables. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
 
 ```sh
 export CLOUDFLARE_D1_DATABASE_ID=your-database-uuid
@@ -147,7 +147,7 @@ bun run deploy:prebuilt --secrets-file .prod.secrets
 
 1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET` as a **runtime secret** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
 2. In the Worker dashboard, open **Settings > Builds > Connect**, connect the GitHub repository, select the production branch, and use the repository root.
-3. Under build variables, set `CLOUDFLARE_D1_DATABASE_ID` to the production D1 UUID and `SKIP_DEPENDENCY_INSTALL=1`. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
+3. Add `ADMIN_USER_IDS`, `STRIPE_MONTHLY_PRICE_ID`, and `STRIPE_YEARLY_PRICE_ID` as Worker secrets under **Settings > Variables and Secrets** when those features are configured. If they were previously plaintext variables, change them to secrets before deploying this version. Under build variables, set `CLOUDFLARE_D1_DATABASE_ID` to the production D1 UUID and `SKIP_DEPENDENCY_INSTALL=1`. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
 4. Set the **build command** to `bun install --frozen-lockfile && bun run build` and the **deploy command** to `bun run deploy:prebuilt`. Workers Builds runs them in order. The deploy command uses `--prebuilt --mode production` to deploy the build from that run.
 5. Disable branch previews in Workers Builds. Preview deployments are rejected by the config until separate preview D1, R2, auth origins, and secrets are set up; never point preview traffic at production data. Verify DNS and routes separately, then push to the production branch to trigger a deployment.
 
@@ -157,13 +157,12 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 
 - Passkeys require the `passkey` table migration (`bun run db:migrate:local` or `bun run db:migrate:remote`). Set `APP_URL` to the app origin; Better Auth uses this origin as the WebAuthn relying-party origin and ID.
 - R2 image uploads require the `MEDIA` binding. Set `MEDIA_BASE_URL` to a public `https://media.linkeh.ca` origin to serve assets there; otherwise assets use the app's `/api/media/` route. Uploads are signature-checked, capped at 5 MB, and limited to six uploads per account per five-minute window. The request body is size-capped before multipart parsing. Server-side resizing/recompression is not implemented.
-- Analytics keep a rolling 90-day event window. The public endpoint is rate-limited per profile; it does not save visitor IP addresses or fingerprints. Referral reports store the referring hostname only, never its path or query string. Browsers may omit referrers, which are grouped as direct, private, or unavailable.
+- Analytics keep a rolling 90-day event window. Creators can select preset or custom UTC dates within that window, compare equal-length periods when retained data allows, export CSV, and generate a PDF report for brands. The public endpoint records at most 300 profile events per minute; it does not save visitor IP addresses or fingerprints. Referral reports store the referring hostname only, never its path or query string. Browsers may omit referrers, which are grouped as direct, private, or unavailable. New social clicks can be broken down by link using an identifier derived from the creator’s destination, not the visitor; older events remain grouped. Apply the analytics migration before deploying this version. Short-link redirect counts are separate and may include link previews. PDF reports use self-hosted fonts and warn if any characters cannot be displayed.
 
 ## Scripts
 
 - `bun run dev` — local Vinext dev server
 - `bun run build` — production Worker bundle
-- `bun test` — run unit and multiple-page integration tests
 - `bun run typecheck` — strict TypeScript check
 - `bun run lint` — ESLint
 - `bun run format` / `bun run format:check` — format or verify formatting with Prettier
@@ -195,3 +194,17 @@ For Nightmail, verify the sending domain in your Nightmail workspace, create a s
 The privacy notice uses Matheson Steplock and privacy@mathesonsteplock.ca by default. The production build variables `PRIVACY_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL` can override them. Review [the production privacy notes](docs/privacy-production.md) and the notice against the deployed service before launch.
 
 Account settings provide a JSON data export, per-page analytics controls, and passkey-confirmed account deletion. The export references uploaded images rather than packaging image files and summarizes profile analytics by day. Users must disconnect their custom domains before deleting the account. Deletion removes owned R2 images and then cascades the account’s D1 records; it pauses new image uploads while cleanup is in progress and can be retried if cleanup fails. Published images previously cached by browsers or third parties and data retained in provider logs or backups are outside the immediate deletion operation.
+
+### Stripe billing
+
+Billing uses two Stripe recurring Prices for short links, custom domains, and analytics across an account's pages. Create active CAD recurring Prices for CA$3.50 monthly and CA$30 yearly, and set `STRIPE_MONTHLY_PRICE_ID` and `STRIPE_YEARLY_PRICE_ID` to their IDs as Worker secrets, and configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as Worker secrets (or in `.dev.vars` locally). Create a Stripe webhook endpoint at `https://app.linkeh.ca/api/stripe/webhook` subscribed to `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. Enable Stripe's customer portal and cancellation settings. Apply the D1 migrations before enabling billing. Test with Stripe test credentials and a forwarded webhook before using live credentials.
+
+Signed Stripe webhook deliveries enqueue a Cloudflare Workflow before the endpoint acknowledges them. The workflow records Checkout outcomes and retries subscription reconciliation; configure monitoring for failed `linkeh-payment` Workflow instances and reconcile or replay failures before relying on billing in production. Duplicate webhook deliveries can start multiple instances, so the steps remain idempotent and reconcile current Stripe state. Checkout itself continues to use the database reservation and Stripe idempotency keys.
+
+Access is granted for an active or trialing subscription containing either configured Price, an active administrator-granted trial, or a configured administrator account. Checkout returns do not grant access; Stripe must deliver a signed webhook. Custom domains and short links stop resolving when access ends and work again if access is restored; their settings are retained. Domains can still be removed and links paused without paid access. Analytics collection and privacy controls remain independent of subscription access. Existing users are not automatically grandfathered; arrange migration or a rollout policy before applying this paywall to production. Cancel subscriptions and close open Checkout sessions before account deletion.
+
+Billing uses the verified recovery email, not the internal passkey placeholder. A durable checkout order reserves one checkout per account; interrupted requests retry with the same Stripe idempotency key. Customers may resume or close an open checkout before selecting another interval. Stripe customers are reused for the same account and, after account deletion, when the same email is verified again and the previous account no longer exists. Stripe retains the customer record under its own retention practices. Duplicate or ambiguous customer matches and unrecoverable checkout attempts fail closed and require operator reconciliation in Stripe; do not delete the order or create another checkout until the original Stripe session is resolved.
+
+### Subscriber administration and free trials
+
+Set `ADMIN_USER_IDS` in `.dev.vars` for local development, or as a Worker secret for production, to a comma-separated list of trusted Linkeh account IDs. The ID appears in the account's JSON export. Only those accounts can open `/dashboard/admin` or perform its actions. Keep the list restricted. Cloudflare publishes a new Worker version when a runtime secret changes; no application rebuild is needed. Administrators can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial, and revoke a trial. Trials do not create Stripe subscriptions, collect a card, or convert to paid plans; access ends automatically. Grants and revocations are recorded in D1 and deleted when the recipient account is deleted. Configure and verify Stripe separately for payment support.

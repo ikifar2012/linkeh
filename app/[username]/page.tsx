@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { PublicProfile } from "@/components/public-profile";
-import { profileForHost, profileMetadata, marketingUrl } from "@/lib/server/public-profile";
+import { profileForHost, profileMetadata, marketingUrl } from "@/lib/server/profile/view";
 
 // The permitted profile depends on the request host, so never cache by path alone.
 export const dynamic = "force-dynamic";

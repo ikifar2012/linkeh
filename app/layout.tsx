@@ -1,4 +1,9 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/space-grotesk";
+import "@fontsource-variable/lora";
+import "@fontsource-variable/playfair-display";
 import "./globals.css";
 
 export const metadata: Metadata = {
