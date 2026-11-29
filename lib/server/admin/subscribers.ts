@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { and, desc, eq, gt, isNull, like, notExists, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, like, notExists, notInArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,6 +13,7 @@ import {
   users,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/server/admin";
+import { adminUserIds } from "@/lib/server/admin/access";
 
 const db = drizzle(env.DB);
 export type SubscriberFilter = "all" | "subscribed" | "trial" | "free";
@@ -123,6 +124,7 @@ export async function listSubscribers(
   const now = Date.now();
   const hasTrial = sql`exists (select 1 from ${trialGrants} where ${trialGrants.userId} = ${users.id} and ${trialGrants.revokedAt} is null and ${trialGrants.expiresAt} > ${now})`;
   const subscribed = sql`coalesce(${billingAccounts.status} in ('active', 'trialing'), 0)`;
+  const admins = adminUserIds();
   const rows = await db
     .select({
       id: users.id,
@@ -168,7 +170,10 @@ export async function listSubscribers(
           : filter === "trial"
             ? hasTrial
             : filter === "free"
-              ? sql`not ${subscribed} and not ${hasTrial}`
+              ? and(
+                  sql`not ${subscribed} and not ${hasTrial}`,
+                  admins.length ? notInArray(users.id, admins) : undefined,
+                )
               : undefined,
       ),
     )

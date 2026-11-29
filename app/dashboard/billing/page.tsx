@@ -34,17 +34,23 @@ export default async function BillingPage({
         <p className="text-sm text-muted-foreground">Creator studio</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Billing</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          {access.subscribed
-            ? "Your subscription is active across all your pages."
-            : access.trialExpiresAt
-              ? `Your free trial ends ${new Intl.DateTimeFormat("en-CA", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(new Date(access.trialExpiresAt))} (UTC). No payment will be taken automatically.`
-              : "One subscription for custom domains, short links, and analytics across all your pages."}
+          {access.admin && customer
+            ? "Your administrator access is complimentary. Any existing Stripe subscription is separate and can be managed below."
+            : access.admin
+              ? "Your administrator account has complimentary access to all paid features."
+              : access.subscribed
+                ? "Your subscription is active across all your pages."
+                : access.trialExpiresAt
+                  ? `Your free trial ends ${new Intl.DateTimeFormat("en-CA", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }).format(new Date(access.trialExpiresAt))} (UTC). No payment will be taken automatically.`
+                  : "One subscription for custom domains, short links, and analytics across all your pages."}
         </p>
       </header>
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-14">
         <section aria-labelledby="included-heading">
           <h2 id="included-heading" className="text-lg font-semibold">
-            Included with your subscription
+            {access.admin
+              ? "Included with administrator access"
+              : "Included with your subscription"}
           </h2>
           <ul className="mt-2 divide-y divide-line">
             <li className="flex gap-3 py-4">
@@ -119,7 +125,7 @@ export default async function BillingPage({
               </p>
               {paid && !order.stripeSessionId && (
                 <p className="mt-2 text-muted-foreground">
-                  Your subscription is active, but this checkout is still being reconciled. Contact
+                  Your access is active, but this checkout is still being reconciled. Contact
                   support if it does not clear.
                 </p>
               )}

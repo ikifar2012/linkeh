@@ -12,6 +12,7 @@ import {
   users,
 } from "@/db/schema";
 import { getBillingAccount, stripeClient, syncCustomer } from "@/lib/server/billing";
+import { isAdmin } from "@/lib/server/admin/access";
 
 const db = drizzle(env.DB);
 const activeStates = ["creating", "open"] as const;
@@ -245,6 +246,7 @@ async function account() {
 }
 export async function checkout(form: FormData) {
   const user = await account();
+  if (isAdmin(user.id)) redirect("/dashboard/billing");
   const interval = form.get("interval") === "year" ? "year" : "month";
   const priceId =
     interval === "year" ? config.STRIPE_YEARLY_PRICE_ID : config.STRIPE_MONTHLY_PRICE_ID;

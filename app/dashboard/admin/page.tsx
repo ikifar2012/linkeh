@@ -14,6 +14,7 @@ import {
   type SubscriberFilter,
 } from "@/lib/server/admin/subscribers";
 import { requireAdmin } from "@/lib/server/admin";
+import { isAdmin } from "@/lib/server/admin/access";
 import { grantTrial, refreshSubscriber, revokeTrial } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -202,11 +203,14 @@ export default async function AdminPage({
             visible.map((row) => {
               const subscribed =
                 row.subscriptionStatus === "active" || row.subscriptionStatus === "trialing";
-              const status = subscribed
-                ? "Subscribed"
-                : row.trialExpiresAt
-                  ? "Free trial"
-                  : "Free plan";
+              const admin = isAdmin(row.id);
+              const status = admin
+                ? "Administrator"
+                : subscribed
+                  ? "Subscribed"
+                  : row.trialExpiresAt
+                    ? "Free trial"
+                    : "Free plan";
               return (
                 <article
                   key={row.id}
@@ -219,7 +223,7 @@ export default async function AdminPage({
                           {row.email ?? "No verified recovery email"}
                         </h3>
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${subscribed || row.trialExpiresAt ? "bg-success/15 text-success" : "bg-surface-raised text-muted-foreground"}`}
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${admin || subscribed || row.trialExpiresAt ? "bg-success/15 text-success" : "bg-surface-raised text-muted-foreground"}`}
                         >
                           {status}
                         </span>

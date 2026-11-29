@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { and, eq, gt, isNull, lte, max } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { billingAccounts, trialGrants } from "@/db/schema";
+import { isAdmin } from "@/lib/server/admin/access";
 
 const db = drizzle(env.DB);
 const config = env as unknown as CloudflareEnv;
@@ -33,10 +34,12 @@ export async function getAccess(userId: string) {
       ),
   ]);
   const subscribed = account?.status === "active" || account?.status === "trialing";
+  const admin = isAdmin(userId);
   return {
     subscribed,
+    admin,
     trialExpiresAt: trial?.expiresAt ?? null,
-    allowed: subscribed || Boolean(trial?.expiresAt),
+    allowed: admin || subscribed || Boolean(trial?.expiresAt),
   };
 }
 export async function hasPaidAccess(userId: string) {
