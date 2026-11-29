@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import FolderDown from "lucide-react/icons/folder-down";
 import { authClient } from "@/lib/client/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,8 +78,13 @@ export function DeleteAccount() {
     }
   }
   return (
-    <section className="mt-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <h2 className="font-medium">Your data</h2>
+    <section className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">
+          <FolderDown size={19} aria-hidden="true" />
+        </span>
+        <h3 className="font-medium">Your data</h3>
+      </div>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
         Download your account and page data, or permanently delete your account and all its pages.
       </p>

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import ChartNoAxesCombined from "lucide-react/icons/chart-no-axes-combined";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -49,8 +50,13 @@ export function AnalyticsPrivacy() {
   }
   if (!setting && !error) return null;
   return (
-    <section className="mt-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <h2 className="font-medium">Analytics privacy</h2>
+    <section className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">
+          <ChartNoAxesCombined size={19} aria-hidden="true" />
+        </span>
+        <h3 className="font-medium">Analytics privacy</h3>
+      </div>
       {setting && (
         <>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
