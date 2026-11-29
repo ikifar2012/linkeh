@@ -278,11 +278,13 @@ export default function DomainManager({
               <>
                 <p className="mt-2 break-all text-base font-medium">{domain.hostname}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {domain.verified && domain.status === "active"
-                    ? state.profileActive
-                      ? "Connected and ready"
-                      : "Connected; your page is unavailable"
-                    : "Setup in progress"}
+                  {!state.canAdd
+                    ? "Paid access required; domain unavailable"
+                    : domain.verified && domain.status === "active"
+                      ? state.profileActive
+                        ? "Connected and ready"
+                        : "Connected; your page is unavailable"
+                      : "Setup in progress"}
                 </p>
               </>
             ) : (

@@ -40,8 +40,8 @@ export default async function ShortLinksPage({
               Your existing links
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Existing links remain available. You can pause them at any time; resuming or editing
-              them requires access.
+              Your links are unavailable until access is restored. You can still pause them;
+              resuming or editing them requires access.
             </p>
             <ul className="mt-4 space-y-3">
               {links.map((link) => (
