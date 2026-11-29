@@ -634,10 +634,14 @@ body {
     left: 50%;
     width: min(100%, 560px);
     transform: translateX(-50%);
-    mask-image:
-      linear-gradient(to right, transparent, black 30%, black 70%, transparent),
-      linear-gradient(to bottom, transparent, black 30%);
-    mask-composite: intersect;
+    --profile-hero-mask: radial-gradient(
+      ellipse 50% 65% at 50% 42%,
+      black 38%,
+      rgb(0 0 0 / 90%) 55%,
+      transparent 100%
+    );
+    -webkit-mask-image: var(--profile-hero-mask);
+    mask-image: var(--profile-hero-mask);
   }
   .profile-viewport .profile-hero-edge-blur {
     display: block;
