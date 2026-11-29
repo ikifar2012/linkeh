@@ -114,33 +114,38 @@ export default async function ShortLinksPage({
                   </div>
                 </div>
                 <form action={createShortLink} className="mt-5 grid gap-4">
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Destination
-                    <Input
-                      name="destination"
-                      type="url"
-                      placeholder="https://example.com/your-link"
-                      required
-                      maxLength={2048}
-                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                    />
-                  </label>
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Title{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      Optional, only visible to you
-                    </span>
-                    <Input
-                      name="title"
-                      maxLength={100}
-                      placeholder="e.g. Latest video"
-                      className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                    />
-                  </label>
-                  <ShortLinkEnding hostname={domain?.hostname} />
-                  <Button type="submit" disabled={profile.status !== "active" || !domain}>
-                    Create short link
-                  </Button>
+                  <fieldset
+                    disabled={profile.status !== "active" || !domain}
+                    className="grid min-w-0 gap-4 disabled:opacity-60"
+                  >
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Destination
+                      <Input
+                        name="destination"
+                        type="url"
+                        placeholder="https://example.com/your-link"
+                        required
+                        maxLength={2048}
+                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                      />
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Title{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        Optional, only visible to you
+                      </span>
+                      <Input
+                        name="title"
+                        maxLength={100}
+                        placeholder="e.g. Latest video"
+                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
+                      />
+                    </label>
+                    <ShortLinkEnding hostname={domain?.hostname} />
+                    <Button type="submit" disabled={profile.status !== "active" || !domain}>
+                      Create short link
+                    </Button>
+                  </fieldset>
                   {profile.status !== "active" && (
                     <p className="text-xs text-muted-foreground">
                       Your page must be active to create links.

@@ -1,10 +1,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gte, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
+import { customDomains, profiles, shortLinkClicks, shortLinks } from "@/db/schema";
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
@@ -66,15 +66,45 @@ export async function createShortLink(form: FormData) {
     fail("That address is reserved. Choose another ending.");
   const now = Date.now();
   const slug = custom;
+  let inserted = false;
   try {
-    await db.insert(shortLinks).values({
-      id: crypto.randomUUID(),
-      profileId: profile.id,
-      slug,
-      ...values,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const rows = await db
+      .insert(shortLinks)
+      .select(
+        db
+          .select({
+            id: sql<string>`${crypto.randomUUID()}`.as("id"),
+            profileId: profiles.id,
+            slug: sql<string>`${slug}`.as("slug"),
+            destination: sql<string>`${values.destination}`.as("destination"),
+            title: sql<string>`${values.title}`.as("title"),
+            active: sql<boolean>`1`.as("active"),
+            createdAt: sql<number>`${now}`.as("createdAt"),
+            updatedAt: sql<number>`${now}`.as("updatedAt"),
+          })
+          .from(profiles)
+          .where(
+            and(
+              eq(profiles.id, profile.id),
+              eq(profiles.ownerId, profile.ownerId),
+              eq(profiles.status, "active"),
+              exists(
+                db
+                  .select({ id: customDomains.id })
+                  .from(customDomains)
+                  .where(
+                    and(
+                      eq(customDomains.profileId, profiles.id),
+                      eq(customDomains.status, "active"),
+                      isNotNull(customDomains.verifiedAt),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+      )
+      .returning({ id: shortLinks.id });
+    inserted = rows.length > 0;
   } catch (error) {
     const [existing] = await db
       .select({ id: shortLinks.id })
@@ -87,6 +117,7 @@ export async function createShortLink(form: FormData) {
     }
     fail("That short address is already in use. Try another.");
   }
+  if (!inserted) fail("Connect and activate a custom domain before creating short links.");
   revalidatePath("/dashboard/shortlinks");
   redirect("/dashboard/shortlinks?created=1");
 }
