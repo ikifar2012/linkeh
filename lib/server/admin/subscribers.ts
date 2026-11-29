@@ -14,14 +14,29 @@ import {
 import { requireAdmin } from "@/lib/server/admin";
 
 const db = drizzle(env.DB);
+export type SubscriberFilter = "all" | "subscribed" | "trial" | "free";
+
+function adminResult(form: FormData, result: string): never {
+  const query = String(form.get("q") ?? "")
+    .trim()
+    .slice(0, 100);
+  const filter = String(form.get("filter") ?? "all");
+  const rawPage = Number(form.get("page") ?? 0);
+  const page = Number.isSafeInteger(rawPage) ? Math.max(0, Math.min(10000, rawPage)) : 0;
+  const params = new URLSearchParams({ result });
+  if (query) params.set("q", query);
+  if (["subscribed", "trial", "free"].includes(filter)) params.set("filter", filter);
+  if (page) params.set("page", String(page));
+  redirect(`/dashboard/admin?${params}`);
+}
 export async function grantTrial(form: FormData) {
   const admin = await requireAdmin();
   const userId = String(form.get("userId") ?? "");
-  if (!userId || userId.length > 128) redirect("/dashboard/admin?result=invalid");
+  if (!userId || userId.length > 128) adminResult(form, "invalid");
   const daysValue = String(form.get("days") ?? "14");
   const days = Number(daysValue);
   if (!/^\d+$/.test(daysValue) || !Number.isSafeInteger(days) || days < 1 || days > 365)
-    redirect("/dashboard/admin?result=invalid_duration");
+    adminResult(form, "invalid_duration");
   const now = Date.now();
   const [grant] = await db
     .insert(trialGrants)
@@ -54,12 +69,12 @@ export async function grantTrial(form: FormData) {
     )
     .returning({ id: trialGrants.id });
   revalidatePath("/dashboard/admin");
-  redirect(`/dashboard/admin?result=${grant ? "granted" : "unchanged"}`);
+  adminResult(form, grant ? "granted" : "unchanged");
 }
 export async function revokeTrial(form: FormData) {
   const admin = await requireAdmin();
   const userId = String(form.get("userId") ?? "");
-  if (!userId || userId.length > 128) redirect("/dashboard/admin?result=invalid");
+  if (!userId || userId.length > 128) adminResult(form, "invalid");
   const now = Date.now();
   const updated = await db
     .update(trialGrants)
@@ -73,19 +88,19 @@ export async function revokeTrial(form: FormData) {
     )
     .returning({ id: trialGrants.id });
   revalidatePath("/dashboard/admin");
-  redirect(`/dashboard/admin?result=${updated.length ? "revoked" : "unchanged"}`);
+  adminResult(form, updated.length ? "revoked" : "unchanged");
 }
 
 export async function refreshSubscriber(form: FormData) {
   await requireAdmin();
   const userId = String(form.get("userId") ?? "");
-  if (!userId || userId.length > 128) redirect("/dashboard/admin?result=invalid");
+  if (!userId || userId.length > 128) adminResult(form, "invalid");
   const [account] = await db
     .select({ customer: billingAccounts.stripeCustomerId })
     .from(billingAccounts)
     .where(eq(billingAccounts.userId, userId))
     .limit(1);
-  if (!account) redirect("/dashboard/admin?result=invalid");
+  if (!account) adminResult(form, "invalid");
   let refreshed = false;
   try {
     const { syncCustomer } = await import("@/lib/server/billing");
@@ -95,11 +110,18 @@ export async function refreshSubscriber(form: FormData) {
     console.error("Unable to refresh subscription", error);
   }
   revalidatePath("/dashboard/admin");
-  redirect(`/dashboard/admin?result=${refreshed ? "refreshed" : "refresh_failed"}`);
+  adminResult(form, refreshed ? "refreshed" : "refresh_failed");
 }
 
-export async function listSubscribers(query: string, page: number) {
+export async function listSubscribers(
+  query: string,
+  page: number,
+  filter: SubscriberFilter = "all",
+) {
   await requireAdmin();
+  const now = Date.now();
+  const hasTrial = sql`exists (select 1 from ${trialGrants} where ${trialGrants.userId} = ${users.id} and ${trialGrants.revokedAt} is null and ${trialGrants.expiresAt} > ${now})`;
+  const subscribed = sql`coalesce(${billingAccounts.status} in ('active', 'trialing'), 0)`;
   const rows = await db
     .select({
       id: users.id,
@@ -131,16 +153,39 @@ export async function listSubscribers(query: string, page: number) {
     .leftJoin(recoveryEmails, eq(recoveryEmails.userId, users.id))
     .leftJoin(billingAccounts, eq(billingAccounts.userId, users.id))
     .where(
-      query
-        ? or(
-            eq(users.id, query),
-            like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
-            sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} like ${`%${query.replace(/^@/, "").replace(/[%_\\]/g, "")}%`})`,
-          )
-        : undefined,
+      and(
+        query
+          ? or(
+              eq(users.id, query),
+              like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
+              sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} like ${`%${query.replace(/^@/, "").replace(/[%_\\]/g, "")}%`})`,
+            )
+          : undefined,
+        filter === "subscribed"
+          ? subscribed
+          : filter === "trial"
+            ? hasTrial
+            : filter === "free"
+              ? sql`not ${subscribed} and not ${hasTrial}`
+              : undefined,
+      ),
     )
     .orderBy(desc(users.createdAt), desc(users.id))
     .limit(51)
     .offset(page * 50);
   return rows;
+}
+
+export async function subscriberCounts() {
+  await requireAdmin();
+  const now = Date.now();
+  const [counts] = await db
+    .select({
+      accounts: sql<number>`count(*)`,
+      subscribed: sql<number>`coalesce(sum(case when ${billingAccounts.status} in ('active', 'trialing') then 1 else 0 end), 0)`,
+      trial: sql<number>`coalesce(sum(case when exists (select 1 from ${trialGrants} where ${trialGrants.userId} = ${users.id} and ${trialGrants.revokedAt} is null and ${trialGrants.expiresAt} > ${now}) then 1 else 0 end), 0)`,
+    })
+    .from(users)
+    .leftJoin(billingAccounts, eq(billingAccounts.userId, users.id));
+  return counts;
 }
