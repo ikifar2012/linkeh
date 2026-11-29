@@ -41,8 +41,13 @@ export default async function SupportAccountPage({
       <header className="mt-6 border-b border-line pb-7">
         <p className="text-sm text-muted-foreground">Account support</p>
         <h1 className="mt-2 break-all text-2xl font-semibold tracking-tight sm:text-3xl">
-          {result.account.email ?? "No verified recovery email"}
+          {result.account.firstName && result.account.lastName
+            ? `${result.account.firstName} ${result.account.lastName}`
+            : (result.account.email ?? "No verified recovery email")}
         </h1>
+        {result.account.firstName && result.account.lastName && result.account.email && (
+          <p className="mt-2 break-all text-sm text-muted-foreground">{result.account.email}</p>
+        )}
         <p className="mt-2 break-all text-sm text-muted-foreground">User ID: {result.account.id}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           Joined {date(result.account.createdAt.getTime())} UTC

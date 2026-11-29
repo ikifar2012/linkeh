@@ -18,6 +18,7 @@ export function proxy(request: NextRequest) {
   const authOrDashboardRoute =
     path === "/login" ||
     path === "/signup" ||
+    path === "/account/setup" ||
     path === "/recovery" ||
     path.startsWith("/recovery/") ||
     path.startsWith("/api/recovery/") ||

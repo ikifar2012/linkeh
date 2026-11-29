@@ -128,6 +128,8 @@ export async function listSubscribers(
   const rows = await db
     .select({
       id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
       createdAt: users.createdAt,
       email: recoveryEmails.email,
       stripeCustomerId: billingAccounts.stripeCustomerId,
@@ -140,7 +142,7 @@ export async function listSubscribers(
       >`(select granted_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
       lastGrantedBy: sql<
         string | null
-      >`(select case when actor.id is null then null else coalesce(
+      >`(select case when actor.id is null then null else coalesce(nullif(trim(actor.first_name || ' ' || actor.last_name), ''),
           (select coalesce(nullif(case when json_valid(d.draft_json) then json_extract(d.draft_json, '$.profile.displayName') end, ''), '@' || p.username)
            from profiles p left join profile_documents d on d.profile_id = p.id
            where p.owner_id = actor.id order by p.created_at, p.id limit 1),
@@ -152,7 +154,7 @@ export async function listSubscribers(
       >`(select revoked_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
       lastRevokedBy: sql<
         string | null
-      >`(select case when actor.id is null then null else coalesce(
+      >`(select case when actor.id is null then null else coalesce(nullif(trim(actor.first_name || ' ' || actor.last_name), ''),
           (select coalesce(nullif(case when json_valid(d.draft_json) then json_extract(d.draft_json, '$.profile.displayName') end, ''), '@' || p.username)
            from profiles p left join profile_documents d on d.profile_id = p.id
            where p.owner_id = actor.id order by p.created_at, p.id limit 1),
@@ -172,6 +174,7 @@ export async function listSubscribers(
         query
           ? or(
               eq(users.id, query),
+              like(users.name, `%${query.replace(/[%_\\]/g, "")}%`),
               like(recoveryEmails.email, `%${query.replace(/[%_\\]/g, "")}%`),
               sql`exists (select 1 from ${profiles} where ${profiles.ownerId} = ${users.id} and ${profiles.username} like ${`%${query.replace(/^@/, "").replace(/[%_\\]/g, "")}%`})`,
               sql`exists (select 1 from ${customDomains} inner join ${profiles} on ${customDomains.profileId} = ${profiles.id} where ${profiles.ownerId} = ${users.id} and ${customDomains.hostname} like ${`%${query.replace(/[%_\\]/g, "")}%`})`,

@@ -10,6 +10,8 @@ export async function exportAccountData(id: string) {
       .select({
         id: schema.users.id,
         name: schema.users.name,
+        first_name: schema.users.firstName,
+        last_name: schema.users.lastName,
         email: schema.users.email,
         email_verified: sql<number>`${schema.users.emailVerified}`,
         image: schema.users.image,

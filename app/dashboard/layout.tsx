@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/server/admin";
 import { auth } from "@/lib/server/auth";
+import { accountName } from "@/lib/server/account/name";
 import { getSelectedProfile, listOwnedProfiles } from "@/lib/server/profile/selection";
 import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery/requirement";
 import { selectPage } from "./pages/actions";
@@ -18,6 +19,9 @@ export default async function DashboardLayout({
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) redirect("/login?next=/dashboard");
   const requested = safeRecoveryReturn(requestHeaders.get("x-linkeh-request-path"));
+  const name = await accountName(session.user.id);
+  if (!name?.firstName?.trim() || !name.lastName?.trim())
+    redirect(`/account/setup?next=${encodeURIComponent(requested)}`);
   const pathname = new URL(requested, "https://linkeh.invalid").pathname;
   const accountAccess =
     pathname === "/dashboard/settings" ||

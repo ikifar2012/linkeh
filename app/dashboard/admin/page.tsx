@@ -137,7 +137,7 @@ export default async function AdminPage({
               Accounts
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Search by recovery email, username, domain, or user ID.
+              Search by name, recovery email, username, domain, or user ID.
             </p>
           </div>
           <form method="get" className="flex w-full gap-2 sm:w-auto">
@@ -220,7 +220,9 @@ export default async function AdminPage({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="break-all font-semibold">
-                          {row.email ?? "No verified recovery email"}
+                          {row.firstName && row.lastName
+                            ? `${row.firstName} ${row.lastName}`
+                            : (row.email ?? "No verified recovery email")}
                         </h3>
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-medium ${admin || subscribed || row.trialExpiresAt ? "bg-success/15 text-success" : "bg-surface-raised text-muted-foreground"}`}
@@ -229,6 +231,7 @@ export default async function AdminPage({
                         </span>
                       </div>
                       <p className="mt-2 break-all text-sm text-muted-foreground">
+                        {row.firstName && row.lastName && row.email ? `${row.email} · ` : ""}
                         {row.username ? `@${row.username} · ` : ""}
                         {row.id}
                       </p>
@@ -292,7 +295,11 @@ export default async function AdminPage({
                     <TrialDialog
                       key={`${row.id}:${row.trialExpiresAt ?? "none"}:${params.result ?? ""}`}
                       userId={row.id}
-                      name={row.email ?? (row.username ? `@${row.username}` : row.id)}
+                      name={
+                        row.firstName && row.lastName
+                          ? `${row.firstName} ${row.lastName}`
+                          : (row.email ?? (row.username ? `@${row.username}` : row.id))
+                      }
                       trialExpiresAt={row.trialExpiresAt}
                       context={context}
                       lastActivity={

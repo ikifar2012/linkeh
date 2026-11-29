@@ -18,7 +18,13 @@ export async function getSupportAccount(userId: string) {
   await requireAdmin();
   if (!userId || userId.length > 128) return null;
   const [account] = await db
-    .select({ id: users.id, email: recoveryEmails.email, createdAt: users.createdAt })
+    .select({
+      id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      email: recoveryEmails.email,
+      createdAt: users.createdAt,
+    })
     .from(users)
     .leftJoin(recoveryEmails, eq(recoveryEmails.userId, users.id))
     .where(eq(users.id, userId))

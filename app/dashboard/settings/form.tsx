@@ -13,6 +13,7 @@ import { listActiveSessions, removePasskey as removePasskeyAction } from "./acti
 import { RecoveryEmail } from "./recovery-email";
 import { DeleteAccount } from "./delete-account";
 import { AnalyticsPrivacy } from "./analytics-privacy";
+import { NameForm } from "@/app/account/setup/name-form";
 
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
 type SessionRecord = {
@@ -57,9 +58,13 @@ const sessionDate = (value: Date | string) =>
 export default function SettingsForm({
   userId,
   currentSessionId,
+  firstName,
+  lastName,
 }: {
   userId: string;
   currentSessionId: string;
+  firstName: string;
+  lastName: string;
 }) {
   const [busy, setBusy] = useState<"add" | "remove" | "rename" | "signout" | "signout-all" | null>(
     null,
@@ -217,7 +222,8 @@ export default function SettingsForm({
         <h2 id="account-details-heading" className="text-lg font-semibold">
           Account details
         </h2>
-        <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
+        <NameForm firstName={firstName} lastName={lastName} />
+        <div className="mt-6 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-6">
           <div className="min-w-0">
             <h3 className="text-base font-medium">Your user ID</h3>
             <p className="mt-1 text-sm text-muted-foreground">
