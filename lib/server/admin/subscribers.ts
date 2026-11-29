@@ -12,7 +12,7 @@ import {
   trialGrants,
   users,
 } from "@/db/schema";
-import { requireAdmin } from "@/lib/server/admin";
+import { requireAdmin } from "@/lib/server/admin/authorization";
 import { adminUserIds } from "@/lib/server/admin/access";
 
 const db = drizzle(env.DB);
@@ -105,7 +105,7 @@ export async function refreshSubscriber(form: FormData) {
   if (!account) adminResult(form, "invalid");
   let refreshed = false;
   try {
-    const { syncCustomer } = await import("@/lib/server/billing");
+    const { syncCustomer } = await import("@/lib/server/billing/billing-service");
     await syncCustomer(account.customer);
     refreshed = true;
   } catch (error) {

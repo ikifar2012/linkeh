@@ -8,7 +8,7 @@ import { customDomains, profiles, shortLinkClicks, shortLinks } from "@/db/schem
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
-import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/billing-service";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle(env.DB);

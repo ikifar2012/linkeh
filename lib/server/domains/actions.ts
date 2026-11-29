@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
-import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
+import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains/domain-service";
 import { domainConnectConfigured, ownershipConnectUrl } from "@/lib/server/domains/connect";
 import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";

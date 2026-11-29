@@ -9,8 +9,8 @@ import {
   shortLinks,
   users,
 } from "@/db/schema";
-import { requireAdmin } from "@/lib/server/admin";
-import { domainClient } from "@/lib/server/domains";
+import { requireAdmin } from "@/lib/server/admin/authorization";
+import { domainClient } from "@/lib/server/domains/domain-service";
 
 const db = drizzle(env.DB);
 

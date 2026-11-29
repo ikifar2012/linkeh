@@ -7,7 +7,7 @@ import {
   recoveryTokenUser,
   consumeRecoveryToken,
   recoveryConfigured,
-} from "@/lib/server/recovery";
+} from "@/lib/server/recovery/recovery-service";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";

@@ -1,5 +1,5 @@
 import SignupForm from "./form";
-import { recoveryConfigured } from "@/lib/server/recovery";
+import { recoveryConfigured } from "@/lib/server/recovery/recovery-service";
 import { privacyDetails } from "@/lib/server/privacy";
 import { validateUsername } from "@/lib/username";
 import { headers } from "next/headers";

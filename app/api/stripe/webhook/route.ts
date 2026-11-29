@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import Stripe from "stripe";
-import { stripeClient } from "@/lib/server/billing";
+import { stripeClient } from "@/lib/server/billing/billing-service";
 
 export async function POST(request: Request) {
   const config = env as unknown as CloudflareEnv;

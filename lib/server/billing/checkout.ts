@@ -11,9 +11,9 @@ import {
   recoveryEmails,
   users,
 } from "@/db/schema";
-import { getBillingAccount, stripeClient, syncCustomer } from "@/lib/server/billing";
+import { getBillingAccount, stripeClient, syncCustomer } from "@/lib/server/billing/billing-service";
 import { isAdmin } from "@/lib/server/admin/access";
-import { recoveryRateLimit } from "@/lib/server/recovery";
+import { recoveryRateLimit } from "@/lib/server/recovery/recovery-service";
 
 const db = drizzle(env.DB);
 const activeStates = ["creating", "open"] as const;

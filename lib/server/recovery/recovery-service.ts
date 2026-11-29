@@ -61,7 +61,7 @@ export async function recoveryRateLimit(
   const row = await incrementRecoveryLimit(key, now, windowMs);
   return (row?.count ?? limit + 1) <= limit;
 }
-export async function sendRecoveryMail(to: string, subject: string, text: string) {
+export async function sendRecoveryMail(to: string, subject: string, text: string, html: string) {
   if (!recoveryConfigured()) throw new Error("Recovery email is not configured.");
   const response = await fetch("https://nightmail.dev/v1/emails/send", {
     method: "POST",
@@ -70,7 +70,7 @@ export async function sendRecoveryMail(to: string, subject: string, text: string
       "Content-Type": "application/json",
       "Idempotency-Key": crypto.randomUUID(),
     },
-    body: JSON.stringify({ from: runtime.NIGHTMAIL_FROM, to: [to], subject, text }),
+    body: JSON.stringify({ from: runtime.NIGHTMAIL_FROM, to: [to], subject, text, html }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Nightmail rejected the message (${response.status}).`);

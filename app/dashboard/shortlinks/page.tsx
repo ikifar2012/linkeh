@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
-import { hasPaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess } from "@/lib/server/billing/billing-service";
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";

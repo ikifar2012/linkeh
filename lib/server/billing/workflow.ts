@@ -1,6 +1,6 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { recordCheckoutOutcome } from "@/lib/server/billing/workflow-records";
-import { syncCustomer } from "@/lib/server/billing";
+import { syncCustomer } from "@/lib/server/billing/billing-service";
 
 export type PaymentEvent = {
   customerId: string;

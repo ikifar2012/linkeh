@@ -12,6 +12,10 @@ import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
 import {
+  renderRecoveryEmail,
+  renderVerificationEmail,
+} from "@/lib/server/recovery/emails/templates";
+import {
   recoveryConfigured,
   recoveryDigest,
   recoveryEmailSchema,
@@ -19,7 +23,7 @@ import {
   randomRecoveryCode,
   randomRecoveryToken,
   sendRecoveryMail,
-} from "@/lib/server/recovery";
+} from "@/lib/server/recovery/recovery-service";
 
 const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;
@@ -130,6 +134,7 @@ export async function sendRecoveryVerification(
       parsed.data,
       "Confirm your Linkeh recovery email",
       `Your Linkeh recovery email verification code is ${code}.\n\nEnter this code in Linkeh within 15 minutes. If you didn't request it, you can ignore this email.`,
+      await renderVerificationEmail(code),
     );
     return { ok: true };
   } catch {
@@ -260,6 +265,7 @@ export async function requestPasskeyRecovery(
       email,
       "Restore your Linkeh passkey",
       `Open this link to create a replacement passkey for your Linkeh account:\n\n${url}\n\nThe link expires in 15 minutes and can be used once. If you didn't request it, you can ignore this email.`,
+      await renderRecoveryEmail(url.toString()),
     );
   } catch {
     await db.delete(recoveryTokens).where(eq(recoveryTokens.tokenHash, hash));

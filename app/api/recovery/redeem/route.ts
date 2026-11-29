@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { RECOVERY_COOKIE, recoveryTokenUser } from "@/lib/server/recovery";
+import { RECOVERY_COOKIE, recoveryTokenUser } from "@/lib/server/recovery/recovery-service";
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { and, eq, like, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { analyticsEvents, profileDocuments, profiles, rateLimits } from "@/db/schema";
-import { recoveryDigest } from "@/lib/server/recovery";
+import { recoveryDigest } from "@/lib/server/recovery/recovery-service";
 
 const db = drizzle(env.DB);
 export async function allowAnalyticsClient(ip: string, profileId: string, now: number) {

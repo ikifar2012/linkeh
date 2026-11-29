@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { isSafeAssetKey } from "@/lib/server/assets";
+import { isSafeAssetKey } from "@/lib/server/assets/asset-service";
 
 export const runtime = "edge";
 

@@ -5,7 +5,7 @@ import {
   isGoogleFontFamily,
   isGoogleFontPath,
 } from "@/lib/profile/google-font-source";
-import { recoveryRateLimit } from "@/lib/server/recovery";
+import { recoveryRateLimit } from "@/lib/server/recovery/recovery-service";
 
 export const runtime = "edge";
 const headers = {

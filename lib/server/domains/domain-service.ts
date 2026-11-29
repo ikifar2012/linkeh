@@ -3,7 +3,7 @@ import { profileOwnerId } from "@/lib/server/account/queries";
 import { createDomainClient } from "@opencoredev/domain-sdk";
 import { cloudflareSaaS } from "@opencoredev/domain-sdk/cloudflare";
 
-import { hasPaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess } from "@/lib/server/billing/billing-service";
 
 // Removal stays available after a subscription ends.
 export async function hasDomainAccess(profileId: string): Promise<boolean> {

@@ -12,7 +12,7 @@ import {
   subscriberCounts,
   type SubscriberFilter,
 } from "@/lib/server/admin/subscribers";
-import { requireAdmin } from "@/lib/server/admin";
+import { requireAdmin } from "@/lib/server/admin/authorization";
 import { isAdmin } from "@/lib/server/admin/access";
 import { refreshSubscriber } from "./actions";
 import { TrialDialog } from "./trial-dialog";

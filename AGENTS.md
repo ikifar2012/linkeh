@@ -2,6 +2,40 @@
 
 Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. When building a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading and read `node_modules/@ui-sdk/react/docs/rendering.md`.
 
+# Project stack and libraries
+
+- Vinext, React, TypeScript, Vite, and Bun for the application and build tooling.
+- Cloudflare Workers, D1, and R2 for hosting, database, and object storage; `cf` and Wrangler for Cloudflare tooling.
+- Better Auth and `@better-auth/passkey` for authentication and passkeys.
+- Nightmail's HTTP API for verification and account recovery emails.
+- React Email for recovery email templates, rendered as HTML alongside plain text.
+- Drizzle ORM and Drizzle Kit for database access and migrations.
+- shadcn/ui with Base UI primitives, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
+- Liquid Glass UI components for glass effects; Motion for animation.
+- dnd-kit for drag and drop, Number Flow for animated numbers, and Lucide for icons.
+- Domain SDK (`@opencoredev/domain-sdk`) for custom domains and Cloudflare for SaaS.
+- Stripe SDK (`stripe`) for billing and webhooks.
+- Zod for validation, and pdf-lib with fontkit for PDF generation.
+
+# Project structure
+
+- `app/` contains routes, layouts, pages, route handlers, and route-specific server actions and components. `app/dashboard/` holds the authenticated dashboard, `app/api/` the API endpoints, `app/[username]/` public profiles, and `app/s/` short-link redirects.
+- `components/` contains shared UI and profile components; `components/ui/` contains UI primitives, and `components/liquid-glass/` contains glass components.
+- `lib/` contains shared application logic. `lib/server/` groups server-side operations by feature, `lib/client/` holds browser helpers and hooks, and `lib/profile/` holds profile schemas, themes, and related utilities.
+- `db/` defines the Drizzle schema; `migrations/` contains database migrations and their metadata.
+- `public/` contains static assets, `scripts/` maintenance scripts, `types/` environment and Cloudflare type declarations, and `docs/` operational guides and configuration documents.
+- Root configuration files define the build, Cloudflare deployment, styling, and tooling; `worker.ts` is the Worker entry point.
+
+Use descriptive filenames that reflect a module's responsibility instead of generic `index.ts` files. Keep framework-required filenames such as `page.tsx` and `route.ts` where needed.
+
 # Tests
 
 Never write tests.
+
+# Git workflow
+
+Make changes on feature branches and submit them through pull requests; never write directly to main.
+
+Keep generated pull request descriptions and comments descriptive, professional, human-readable, and concise; avoid walls of text. Include the attribution: "Generated on behalf of <username> by <model>." Use the actual username and model when known; do not guess them.
+
+Have agents babysit pull requests through code review, address feedback, and continue until the required approvals are in place and the pull requests are merged.

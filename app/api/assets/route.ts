@@ -7,7 +7,7 @@ import {
   reserveUploadAllowance,
   storeProfileImage,
   UploadRateLimitError,
-} from "@/lib/server/assets";
+} from "@/lib/server/assets/asset-service";
 
 export const runtime = "edge";
 
