@@ -5,7 +5,6 @@ import CreditCard from "lucide-react/icons/credit-card";
 import Clock from "lucide-react/icons/clock";
 import ExternalLink from "lucide-react/icons/external-link";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { DashboardNumber } from "@/components/dashboard-number";
 import { creatorAddress } from "@/lib/profile/address";
 import {
@@ -15,7 +14,8 @@ import {
 } from "@/lib/server/admin/subscribers";
 import { requireAdmin } from "@/lib/server/admin";
 import { isAdmin } from "@/lib/server/admin/access";
-import { grantTrial, refreshSubscriber, revokeTrial } from "./actions";
+import { refreshSubscriber } from "./actions";
+import { TrialDialog } from "./trial-dialog";
 
 export const dynamic = "force-dynamic";
 
@@ -288,65 +288,29 @@ export default async function AdminPage({
                       </p>
                     </div>
                   </div>
-                  <details className="group border-t border-line px-5 sm:px-6">
-                    <summary className="cursor-pointer py-4 text-sm font-medium text-ink">
-                      Manage access{" "}
-                      <span className="text-muted-foreground">· Trial and support actions</span>
-                    </summary>
-                    <div className="flex flex-wrap items-end gap-3 pb-5">
-                      <form action={grantTrial} className="flex flex-wrap items-end gap-2">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4 sm:px-6">
+                    <TrialDialog
+                      key={`${row.id}:${row.trialExpiresAt ?? "none"}:${params.result ?? ""}`}
+                      userId={row.id}
+                      name={row.email ?? (row.username ? `@${row.username}` : row.id)}
+                      trialExpiresAt={row.trialExpiresAt}
+                      context={context}
+                      lastActivity={
+                        row.lastGrantedAt
+                          ? `Last granted ${date(row.lastGrantedAt)} UTC by ${row.lastGrantedBy ?? "a deleted administrator"}${row.lastRevokedAt ? `; revoked ${date(row.lastRevokedAt)} UTC by ${row.lastRevokedBy ?? "a deleted administrator"}` : ""}.`
+                          : null
+                      }
+                    />
+                    {row.stripeCustomerId && (
+                      <form action={refreshSubscriber}>
                         {contextFields}
                         <input type="hidden" name="userId" value={row.id} />
-                        <label className="grid gap-1.5 text-xs text-muted-foreground">
-                          Trial length (days)
-                          <input
-                            className="min-h-10 w-24 rounded-lg border border-line bg-canvas px-3 text-sm text-ink"
-                            name="days"
-                            type="number"
-                            min="1"
-                            max="365"
-                            step="1"
-                            defaultValue="14"
-                            required
-                          />
-                        </label>
-                        <button
-                          type="submit"
-                          className="min-h-10 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:bg-accent-hover"
-                        >
-                          {row.trialExpiresAt ? "Extend trial" : "Grant trial"}
+                        <button type="submit" className={button}>
+                          Refresh Stripe status
                         </button>
                       </form>
-                      {row.trialExpiresAt && (
-                        <form action={revokeTrial}>
-                          {contextFields}
-                          <input type="hidden" name="userId" value={row.id} />
-                          <button type="submit" className={buttonVariants("destructive-ghost")}>
-                            Revoke trial
-                          </button>
-                        </form>
-                      )}
-                      {row.stripeCustomerId && (
-                        <form action={refreshSubscriber}>
-                          {contextFields}
-                          <input type="hidden" name="userId" value={row.id} />
-                          <button type="submit" className={button}>
-                            Refresh Stripe status
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                    {row.lastGrantedAt && (
-                      <p className="pb-5 text-xs leading-5 text-muted-foreground">
-                        Last granted {date(row.lastGrantedAt)} UTC by{" "}
-                        {row.lastGrantedBy ?? "a deleted administrator"}
-                        {row.lastRevokedAt
-                          ? `; revoked ${date(row.lastRevokedAt)} UTC by ${row.lastRevokedBy ?? "a deleted administrator"}`
-                          : ""}
-                        .
-                      </p>
                     )}
-                  </details>
+                  </div>
                 </article>
               );
             })
