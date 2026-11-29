@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Mail from "lucide-react/icons/mail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/client/auth";
 import {
+  prepareRecoveryEmailChange,
   recoveryEmailStatus,
   sendRecoveryVerification,
   verifyRecoveryEmail,
@@ -42,7 +44,17 @@ export function RecoveryEmail({
     setError("");
     setMessage("");
     try {
-      const result = await sendRecoveryVerification(candidate);
+      const proof = await prepareRecoveryEmailChange(candidate);
+      if (!proof.ok) {
+        setError(proof.error);
+        return;
+      }
+      const verified = await authClient.signIn.passkey();
+      if (verified.error) {
+        setError(verified.error.message ?? "Passkey verification failed.");
+        return;
+      }
+      const result = await sendRecoveryVerification(candidate, proof);
       if (!result.ok) setError(result.error ?? "Couldn’t send the code.");
       else {
         setSent(true);
@@ -149,7 +161,7 @@ export function RecoveryEmail({
               </label>
               <div>
                 <Button variant="secondary" type="submit" disabled={busy}>
-                  {busy ? "Please wait…" : "Send verification code"}
+                  {busy ? "Please wait…" : "Verify passkey and send code"}
                 </Button>
               </div>
             </form>

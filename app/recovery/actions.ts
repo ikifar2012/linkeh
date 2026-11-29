@@ -2,6 +2,12 @@
 
 import * as service from "@/lib/server/recovery/actions";
 
+export async function prepareRecoveryEmailChange(
+  ...args: Parameters<typeof service.prepareRecoveryEmailChange>
+) {
+  return service.prepareRecoveryEmailChange(...args);
+}
+
 export async function recoveryEmailStatus(...args: Parameters<typeof service.recoveryEmailStatus>) {
   return service.recoveryEmailStatus(...args);
 }

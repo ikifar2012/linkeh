@@ -27,6 +27,46 @@ const unavailable = "Recovery email is not configured yet. Please try again late
 async function currentUser() {
   return (await auth.api.getSession({ headers: await headers() }))?.user ?? null;
 }
+type RecoveryProof = { userId: string; sessionId: string; issuedAt: number; signature: string };
+const REAUTH_WINDOW_MS = 5 * 60_000;
+
+async function recoveryChangeSignature(
+  userId: string,
+  sessionId: string,
+  email: string,
+  issuedAt: number,
+) {
+  return recoveryDigest(`recovery-email-change:${userId}:${sessionId}:${email}:${issuedAt}`);
+}
+
+export async function prepareRecoveryEmailChange(input: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return { ok: false as const, error: "Sign in with a passkey first." };
+  if (!recoveryConfigured()) return { ok: false as const, error: unavailable };
+  const parsed = recoveryEmailSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false as const, error: "Enter a valid recovery email address." };
+  const issuedAt = Date.now();
+  return {
+    ok: true as const,
+    userId: session.user.id,
+    sessionId: session.session.id,
+    issuedAt,
+    signature: await recoveryChangeSignature(
+      session.user.id,
+      session.session.id,
+      parsed.data,
+      issuedAt,
+    ),
+  };
+}
+
+function sameSignature(a: string, b: string) {
+  if (!/^[a-f0-9]{64}$/.test(a) || !/^[a-f0-9]{64}$/.test(b)) return false;
+  let difference = 0;
+  for (let i = 0; i < 64; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
 export async function recoveryEmailStatus() {
   const user = await currentUser();
   if (!user) return { configured: false, email: null };
@@ -39,12 +79,35 @@ export async function recoveryEmailStatus() {
 }
 export async function sendRecoveryVerification(
   input: string,
+  proof: RecoveryProof,
 ): Promise<{ ok: boolean; error?: string }> {
-  const user = await currentUser();
-  if (!user) return { ok: false, error: "Sign in with a passkey first." };
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return { ok: false, error: "Sign in with a passkey first." };
+  const user = session.user;
   if (!recoveryConfigured()) return { ok: false, error: unavailable };
   const parsed = recoveryEmailSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a valid recovery email address." };
+  const now = Date.now();
+  const started = new Date(session.session.createdAt).getTime();
+  if (
+    !proof ||
+    typeof proof.userId !== "string" ||
+    typeof proof.sessionId !== "string" ||
+    typeof proof.signature !== "string" ||
+    !Number.isSafeInteger(proof.issuedAt) ||
+    proof.userId !== user.id ||
+    proof.sessionId === session.session.id ||
+    proof.issuedAt > now ||
+    now - proof.issuedAt > REAUTH_WINDOW_MS ||
+    !Number.isFinite(started) ||
+    started < proof.issuedAt - 1000 ||
+    now - started > REAUTH_WINDOW_MS ||
+    !sameSignature(
+      proof.signature,
+      await recoveryChangeSignature(proof.userId, proof.sessionId, parsed.data, proof.issuedAt),
+    )
+  )
+    return { ok: false, error: "Verify your passkey and try again." };
   if (!(await recoveryRateLimit("setup", user.id, 5, 3600_000)))
     return { ok: false, error: "Too many requests. Try again later." };
   const code = randomRecoveryCode();

@@ -144,7 +144,7 @@ export default async function BillingPage({
               {params.error === "open_checkout"
                 ? "You already have a checkout in progress. Complete it or wait for it to expire before starting another."
                 : params.error === "rate_limit"
-                  ? "Too many checkout attempts. Please wait and try again later."
+                  ? "Too many billing requests. Please wait and try again later."
                   : "Billing is unavailable right now. Please try again later."}
             </p>
           )}

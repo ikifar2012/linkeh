@@ -312,6 +312,8 @@ export async function checkout(form: FormData) {
 }
 export async function portal() {
   const user = await account();
+  if (!(await recoveryRateLimit("billing-portal", user.id, 12, 60 * 60_000)))
+    redirect("/dashboard/billing?error=rate_limit");
   const row = await getBillingAccount(user.id);
   if (!row || !config.APP_URL) redirect("/dashboard/billing");
   const session = await stripeClient().billingPortal.sessions.create({
@@ -323,6 +325,8 @@ export async function portal() {
 
 export async function cancelCheckout() {
   const user = await account();
+  if (!(await recoveryRateLimit("checkout-cancel", user.id, 12, 60 * 60_000)))
+    redirect("/dashboard/billing?error=rate_limit");
   const order = await pendingOrder(user.id);
   if (!order?.stripeSessionId) redirect("/dashboard/billing?error=checkout");
   let canceled = false;
