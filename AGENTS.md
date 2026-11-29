@@ -38,4 +38,6 @@ Make changes on feature branches and submit them through pull requests; never wr
 
 Keep generated pull request descriptions and comments descriptive, professional, human-readable, and concise; avoid walls of text. Include the attribution: "Generated on behalf of <username> by <model>." Use the actual username and model when known; do not guess them.
 
+Format pull request descriptions and comments with GitHub-flavored Markdown for readability: use short paragraphs, lists, headings, links, and code formatting where useful, without adding unnecessary structure.
+
 Have agents babysit pull requests through code review, address feedback, and continue until the required approvals are in place and the pull requests are merged.
