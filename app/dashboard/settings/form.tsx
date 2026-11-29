@@ -12,14 +12,23 @@ import { AnalyticsPrivacy } from "./analytics-privacy";
 
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
 
-export default function SettingsForm() {
+export default function SettingsForm({ userId }: { userId: string }) {
   const [busy, setBusy] = useState<"add" | "remove" | "signout" | null>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
   const [passkeyName, setPasskeyName] = useState("");
   const [loading, setLoading] = useState(true);
   const [pendingRemoval, setPendingRemoval] = useState<PasskeyRecord | null>(null);
+  async function copyUserId() {
+    try {
+      await navigator.clipboard.writeText(userId);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("error");
+    }
+  }
   useEffect(() => {
     void authClient.passkey
       .listUserPasskeys()
@@ -92,6 +101,27 @@ export default function SettingsForm() {
       <p className="text-sm text-muted-foreground">Account settings</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Your account.</h1>
       <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <h2 className="font-medium">User ID</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Your unique account identifier.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <code className="min-w-0 break-all text-sm">{userId}</code>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void copyUserId()}
+          >
+            {copyStatus === "copied" ? "Copied" : "Copy user ID"}
+          </Button>
+        </div>
+        <p role="status" className={copyStatus === "error" ? "mt-2 text-sm text-danger" : "sr-only"}>
+          {copyStatus === "copied"
+            ? "User ID copied."
+            : copyStatus === "error"
+              ? "Couldn’t copy your user ID. Select it above to copy it."
+              : ""}
+        </p>
+      </section>
+      <section className="mt-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="font-medium">Sign out</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           End your current Linkeh session on this device.
