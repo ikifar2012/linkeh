@@ -13,9 +13,11 @@ import {
 export function RecoveryEmail({
   required = false,
   returnTo = "/dashboard",
+  embedded = false,
 }: {
   required?: boolean;
   returnTo?: string;
+  embedded?: boolean;
 }) {
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -78,7 +80,11 @@ export function RecoveryEmail({
   }
   return (
     <section
-      className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+      className={
+        embedded
+          ? "mt-6 border-t border-line pt-6"
+          : "mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+      }
       aria-labelledby="recovery-email-heading"
     >
       <div className="flex items-center gap-3">

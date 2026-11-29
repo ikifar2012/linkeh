@@ -109,13 +109,14 @@ export default function SettingsForm({ userId }: { userId: string }) {
       </header>
       <section
         className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"
-        aria-labelledby="account-id-heading"
+        aria-labelledby="account-details-heading"
       >
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <h2 id="account-details-heading" className="text-lg font-semibold">
+          Account details
+        </h2>
+        <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id="account-id-heading" className="text-base font-medium">
-              Your user ID
-            </h2>
+            <h3 className="text-base font-medium">Your user ID</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Your unique account identifier, useful when contacting support.
             </p>
@@ -140,14 +141,15 @@ export default function SettingsForm({ userId }: { userId: string }) {
               ? "Couldn’t copy your user ID. Select it above to copy it."
               : ""}
         </p>
+        <RecoveryEmail embedded />
       </section>
       <div className="mt-10">
-        <h2 className="text-xl font-semibold tracking-tight">Sign-in &amp; recovery</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Sign-in</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
           Keep access to your account, even if you lose a device.
         </p>
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start [&>section]:mt-0">
+      <div className="mt-4 [&>section]:mt-0">
         <section
           id="passkeys"
           className="mt-4 scroll-mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-6"
@@ -218,7 +220,6 @@ export default function SettingsForm({ userId }: { userId: string }) {
             </Button>
           </form>
         </section>
-        <RecoveryEmail />
       </div>
       <div className="mt-10">
         <h2 className="text-xl font-semibold tracking-tight">Privacy &amp; data</h2>
