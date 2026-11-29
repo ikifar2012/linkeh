@@ -27,13 +27,51 @@ export default async function ShortLinksPage({
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/shortlinks");
-  if (!(await hasPaidAccess(session.user.id)))
+  const hasAccess = await hasPaidAccess(session.user.id);
+  if (!hasAccess) {
+    const { links } = await loadShortLinks();
     return (
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <h1 className="text-3xl font-semibold tracking-[-.04em]">Short links</h1>
         <PaidFeaturePreview feature="shortlinks" />
+        {links.length > 0 && (
+          <section className="mt-8" aria-labelledby="existing-links-heading">
+            <h2 id="existing-links-heading" className="text-lg font-semibold">
+              Your existing links
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Existing links remain available. You can pause them at any time; resuming or editing
+              them requires access.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {links.map((link) => (
+                <li
+                  key={link.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="break-words font-medium">{link.title}</p>
+                    <p className="mt-1 break-all text-sm text-muted-foreground">
+                      /{link.slug} · {link.active ? "Active" : "Paused"}
+                    </p>
+                  </div>
+                  {link.active && (
+                    <form action={setShortLinkActive}>
+                      <input type="hidden" name="id" value={link.id} />
+                      <input type="hidden" name="active" value="false" />
+                      <Button type="submit" variant="secondary">
+                        Pause link
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
     );
+  }
   const [{ profile, domain, links, stats }, params] = await Promise.all([
     loadShortLinks(),
     searchParams,

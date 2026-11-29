@@ -56,8 +56,9 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-2">
             Linkeh uses essential cookies for sign-in, security, selecting a page, and account
-            recovery. Service providers may receive technical request information such as IP
-            addresses to operate and protect the service.
+            recovery. To prevent abuse, Linkeh temporarily stores keyed hashes of visitor IP
+            addresses for security rate limits. Service providers may receive technical request
+            information such as IP addresses to operate and protect the service.
           </p>
         </section>
         <section>

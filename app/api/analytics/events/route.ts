@@ -1,4 +1,5 @@
 import {
+  allowAnalyticsClient,
   findAnalyticsProfile,
   pruneAnalytics,
   recordAnalyticsEvent,
@@ -131,6 +132,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   }
   const now = Date.now();
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  if (!(await allowAnalyticsClient(ip, row.profile.id, now)))
+    return NextResponse.json(
+      { error: "Analytics event limit reached." },
+      { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
+    );
   await pruneAnalytics(row.profile.id, now);
   const referrerHost =
     body.data.kind === "view"

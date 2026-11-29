@@ -1,9 +1,39 @@
 import { env } from "cloudflare:workers";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, like, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { analyticsEvents, profileDocuments, profiles } from "@/db/schema";
+import { analyticsEvents, profileDocuments, profiles, rateLimits } from "@/db/schema";
+import { recoveryDigest } from "@/lib/server/recovery";
 
 const db = drizzle(env.DB);
+export async function allowAnalyticsClient(ip: string, profileId: string, now: number) {
+  const digest = await recoveryDigest(`analytics:${Math.floor(now / 86_400_000)}:${ip}`);
+  const windowMs = 60_000;
+  async function increment(key: string, limit: number) {
+    const [row] = await db
+      .insert(rateLimits)
+      .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: now })
+      .onConflictDoUpdate({
+        target: rateLimits.key,
+        set: {
+          count: sql`case when ${rateLimits.lastRequest} <= ${now - windowMs} then 1 else ${rateLimits.count} + 1 end`,
+          lastRequest: sql`case when ${rateLimits.lastRequest} <= ${now - windowMs} then excluded.last_request else ${rateLimits.lastRequest} end`,
+        },
+      })
+      .returning({ count: rateLimits.count });
+    return (row?.count ?? limit + 1) <= limit;
+  }
+  if (crypto.getRandomValues(new Uint8Array(1))[0] === 0)
+    await db
+      .delete(rateLimits)
+      .where(
+        and(
+          like(rateLimits.key, "analytics:%"),
+          lt(rateLimits.lastRequest, now - 24 * 60 * 60 * 1000),
+        ),
+      );
+  if (!(await increment(`analytics:client:${digest}`, 120))) return false;
+  return increment(`analytics:profile:${profileId}:${digest}`, 30);
+}
 export async function findAnalyticsProfile(username: string) {
   const [row] = await db
     .select({ profile: profiles, document: profileDocuments })

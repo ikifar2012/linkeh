@@ -29,6 +29,7 @@ export default async function BillingPage({
     pendingOrder(session.user.id),
   ]);
   const paid = access.allowed;
+  const canSubscribe = !access.admin && !access.subscribed;
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <header className="border-b border-line pb-6">
@@ -157,7 +158,7 @@ export default async function BillingPage({
                 </p>
               )}
               <div className="mt-3 flex flex-wrap gap-3">
-                {!paid && (
+                {canSubscribe && (
                   <form action={checkout}>
                     <button
                       type="submit"
@@ -182,7 +183,7 @@ export default async function BillingPage({
               </div>
             </div>
           )}
-          {!paid && (
+          {canSubscribe && (
             <>
               <h2 className="text-lg font-semibold">Choose how to pay</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">

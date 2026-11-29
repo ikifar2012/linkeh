@@ -8,16 +8,16 @@ import { customDomains, profiles, shortLinkClicks, shortLinks } from "@/db/schem
 import { webLinkSchema } from "@/lib/profile/url";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
-import { requirePaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle(env.DB);
-async function selected() {
+async function selected(requirePaid = true) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/shortlinks");
   if (await recoverySetupRequired(session.user.id))
     redirect("/recovery/setup?next=%2Fdashboard%2Fshortlinks");
-  await requirePaidAccess(session.user.id);
+  if (requirePaid) await requirePaidAccess(session.user.id);
   return getSelectedProfile(session.user.id);
 }
 function fail(message: string): never {
@@ -136,10 +136,10 @@ export async function updateShortLink(form: FormData) {
   redirect("/dashboard/shortlinks?saved=1");
 }
 export async function setShortLinkActive(form: FormData) {
-  const profile = await selected();
+  const active = form.get("active") === "true";
+  const profile = await selected(active);
   if (!profile) fail("Page not found.");
   const id = String(form.get("id") ?? "");
-  const active = form.get("active") === "true";
   const updated = await db
     .update(shortLinks)
     .set({ active, updatedAt: Date.now() })
@@ -149,7 +149,7 @@ export async function setShortLinkActive(form: FormData) {
   revalidatePath("/dashboard/shortlinks");
 }
 export async function loadShortLinks() {
-  const profile = await selected();
+  const profile = await selected(false);
   if (!profile) return { profile: null, domain: null, links: [], stats: [] };
   const [domain] = await db
     .select({ hostname: customDomains.hostname })
@@ -167,6 +167,8 @@ export async function loadShortLinks() {
     .from(shortLinks)
     .where(eq(shortLinks.profileId, profile.id))
     .orderBy(desc(shortLinks.createdAt));
+  if (!(await hasPaidAccess(profile.ownerId)))
+    return { profile, domain: domain ?? null, links, stats: [] };
   const since = new Date(Date.now() - 29 * 86400_000).toISOString().slice(0, 10);
   const stats = await db
     .select({
