@@ -6,5 +6,5 @@ import { auth } from "@/lib/server/auth";
 export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/settings");
-  return <SettingsForm userId={session.user.id} />;
+  return <SettingsForm userId={session.user.id} currentSessionId={session.session.id} />;
 }

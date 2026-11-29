@@ -2,6 +2,10 @@
 
 import * as service from "@/lib/server/account/settings";
 
+export async function listActiveSessions() {
+  return service.listActiveSessions();
+}
+
 export async function removePasskey(...args: Parameters<typeof service.removePasskey>) {
   return service.removePasskey(...args);
 }

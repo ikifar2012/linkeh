@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { and, eq, exists, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
@@ -11,11 +11,29 @@ import {
   customDomains,
   passkeys,
   profiles,
+  sessions,
   shortLinkClicks,
   shortLinks,
   users,
   verifications,
 } from "@/db/schema";
+
+export async function listActiveSessions() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return { ok: false as const, error: "Sign in to view active sessions." };
+  const db = drizzle((env as unknown as CloudflareEnv).DB);
+  const active = await db
+    .select({
+      id: sessions.id,
+      userAgent: sessions.userAgent,
+      createdAt: sessions.createdAt,
+      expiresAt: sessions.expiresAt,
+    })
+    .from(sessions)
+    .where(and(eq(sessions.userId, session.user.id), gt(sessions.expiresAt, new Date())))
+    .orderBy(desc(sessions.createdAt));
+  return { ok: true as const, sessions: active };
+}
 
 export async function removePasskey(
   id: string,
