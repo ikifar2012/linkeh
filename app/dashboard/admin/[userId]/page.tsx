@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ExternalLink from "lucide-react/icons/external-link";
 import { creatorAddress } from "@/lib/profile/address";
+import { DashboardNumber } from "@/components/dashboard-number";
 import { checkSupportDomain, getSupportAccount } from "@/lib/server/admin/support";
 
 export const dynamic = "force-dynamic";
@@ -83,7 +84,8 @@ export default async function SupportAccountPage({
               <div>
                 <p className="text-xs text-muted-foreground">Short links</p>
                 <p className="mt-1">
-                  {page.activeShortLinkCount} active of {page.shortLinkCount}
+                  <DashboardNumber value={page.activeShortLinkCount} /> active of{" "}
+                  <DashboardNumber value={page.shortLinkCount} />
                 </p>
               </div>
               <div>
@@ -121,13 +123,14 @@ export default async function SupportAccountPage({
                       <p>Value: linkeh-verify={page.domainId}</p>
                     </div>
                   )}
-                    {page.domainVerifiedAt && cnameTarget && (
+                  {page.domainVerifiedAt && cnameTarget && (
                     <p className="mt-3 break-all text-xs text-muted-foreground">
-                        CNAME target: {cnameTarget}
+                      CNAME target: {cnameTarget}
                     </p>
                   )}
                   <Link
                     href={`/dashboard/admin/${encodeURIComponent(userId)}?domain=${encodeURIComponent(page.domainId!)}`}
+                    prefetch={false}
                     className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised"
                   >
                     Check Cloudflare status

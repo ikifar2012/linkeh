@@ -6,6 +6,7 @@ import Clock from "lucide-react/icons/clock";
 import ExternalLink from "lucide-react/icons/external-link";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { DashboardNumber } from "@/components/dashboard-number";
 import { creatorAddress } from "@/lib/profile/address";
 import {
   listSubscribers,
@@ -122,7 +123,7 @@ export default async function AdminPage({
               <Icon size={18} aria-hidden="true" />
             </div>
             <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums">
-              {value.toLocaleString("en-CA")}
+              <DashboardNumber value={value} />
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
           </div>
@@ -148,6 +149,7 @@ export default async function AdminPage({
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
+                key={query}
                 name="q"
                 defaultValue={query}
                 maxLength={100}
@@ -168,14 +170,14 @@ export default async function AdminPage({
           className="mt-5 flex flex-wrap gap-2 border-b border-line pb-4"
         >
           {filters.map(([value, label]) => (
-            <a
+            <Link
               key={value}
               href={url(value)}
               aria-current={filter === value ? "page" : undefined}
               className={`rounded-lg px-3 py-2 text-sm font-medium ${filter === value ? "bg-surface-raised text-ink" : "text-muted-foreground hover:bg-surface hover:text-ink"}`}
             >
               {label}
-            </a>
+            </Link>
           ))}
         </nav>
         <p className="mt-4 text-xs leading-5 text-muted-foreground">
@@ -189,12 +191,12 @@ export default async function AdminPage({
               <p className="mt-2 text-sm text-muted-foreground">
                 Try another search or choose a different filter.
               </p>
-              <a
+              <Link
                 className="mt-4 inline-block text-sm underline underline-offset-4"
                 href="/dashboard/admin"
               >
                 Clear search and filters
-              </a>
+              </Link>
             </div>
           ) : (
             visible.map((row) => {
@@ -227,7 +229,8 @@ export default async function AdminPage({
                         {row.id}
                       </p>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Joined {date(row.createdAt.getTime())} UTC · {row.profileCount}{" "}
+                        Joined {date(row.createdAt.getTime())} UTC ·{" "}
+                        <DashboardNumber value={row.profileCount} />{" "}
                         {row.profileCount === 1 ? "page" : "pages"}
                       </p>
                     </div>
@@ -347,15 +350,15 @@ export default async function AdminPage({
         </div>
         <nav aria-label="Account pages" className="mt-6 flex items-center gap-4 text-sm">
           {page > 0 && (
-            <a className="underline underline-offset-4" href={url(filter, page - 1)}>
+            <Link className="underline underline-offset-4" href={url(filter, page - 1)}>
               Previous
-            </a>
+            </Link>
           )}
           <span className="text-muted-foreground">Page {page + 1}</span>
           {rows.length > 50 && (
-            <a className="underline underline-offset-4" href={url(filter, page + 1)}>
+            <Link className="underline underline-offset-4" href={url(filter, page + 1)}>
               Next
-            </a>
+            </Link>
           )}
         </nav>
       </section>

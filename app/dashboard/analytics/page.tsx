@@ -446,7 +446,7 @@ export default async function AnalyticsPage({
                             />
                           </div>
                           <span className="ml-auto w-9 text-right text-xs tabular-nums text-muted-foreground">
-                            {share}%
+                            <DashboardNumber value={share} suffix="%" />
                           </span>
                         </div>
                       </td>
@@ -493,7 +493,9 @@ export default async function AnalyticsPage({
                     /{link.slug}
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums">{number(link.clicks)} redirects</span>
+                <span className="shrink-0 tabular-nums">
+                  <DashboardNumber value={link.clicks} /> redirects
+                </span>
               </li>
             ))}
           </ul>
