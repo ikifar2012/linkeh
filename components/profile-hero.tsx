@@ -39,6 +39,8 @@ export function ProfileHero({
                 transformOrigin: imagePosition,
               }}
             />
+            <div className="profile-hero-edge-blur profile-hero-edge-blur-soft absolute inset-0" />
+            <div className="profile-hero-edge-blur profile-hero-edge-blur-strong absolute inset-0" />
             <div className="absolute inset-0 backdrop-blur-[3px] [mask-image:linear-gradient(to_bottom,transparent_62%,black_88%)]" />
             <div className="absolute inset-0 backdrop-blur-[12px] [mask-image:linear-gradient(to_bottom,transparent_76%,black_100%)]" />
             <div
