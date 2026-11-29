@@ -627,6 +627,28 @@ body {
   .profile-viewport .profile-hero {
     max-width: none;
   }
+  .profile-viewport .profile-hero-art {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 20%) 5%,
+      rgb(0 0 0 / 75%) 15%,
+      black 25%,
+      black 60%,
+      rgb(0 0 0 / 80%) 78%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 20%) 5%,
+      rgb(0 0 0 / 75%) 15%,
+      black 25%,
+      black 60%,
+      rgb(0 0 0 / 80%) 78%,
+      transparent
+    );
+  }
   .profile-viewport .profile-hero-image-frame {
     left: 50%;
     width: min(100%, 760px);
