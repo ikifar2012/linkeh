@@ -248,7 +248,7 @@ export function SortableBlock({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-danger"
+              className="text-danger data-highlighted:bg-danger/10"
               onClick={() => setPendingDelete({ kind: "block" })}
             >
               <Trash2 size={15} />
@@ -612,12 +612,12 @@ export function SortableBlock({
                       />
                     </label>
                     <Button
-                      variant="ghost"
+                      variant="destructive-ghost"
                       type="button"
                       aria-label={`Remove ${item.platform} link`}
                       disabled={block.data.items.length <= 1}
                       onClick={() => setPendingDelete({ kind: "social", index })}
-                      className="min-h-11 px-2 text-sm text-danger disabled:opacity-40 sm:self-end"
+                      className="min-h-11 px-2 text-sm sm:self-end"
                     >
                       ×
                     </Button>

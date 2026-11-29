@@ -92,7 +92,7 @@ export function DeleteAccount() {
         <Button render={<a href="/api/account/export" />} nativeButton={false} variant="secondary">
           Download data
         </Button>
-        <Button variant="ghost" className="text-danger" onClick={() => changeOpen(true)}>
+        <Button variant="destructive-ghost" onClick={() => changeOpen(true)}>
           Delete account
         </Button>
       </div>
@@ -139,7 +139,7 @@ export function DeleteAccount() {
             <Button
               onClick={() => void remove()}
               disabled={busy || loading || !proof || confirmation !== "DELETE"}
-              className="bg-danger text-black hover:bg-danger/85"
+              variant="destructive"
             >
               {busy ? "Deleting…" : loading ? "Checking…" : "Verify and delete"}
             </Button>

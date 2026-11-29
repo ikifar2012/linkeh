@@ -875,7 +875,7 @@ export default function ProfileEditor({
                             </label>
                             <Button
                               className="self-end"
-                              variant="secondary"
+                              variant="destructive-ghost"
                               disabled={busy !== null}
                               onClick={() => {
                                 setSelectedGroup("");

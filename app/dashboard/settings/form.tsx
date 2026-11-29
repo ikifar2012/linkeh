@@ -182,12 +182,12 @@ export default function SettingsForm({ userId }: { userId: string }) {
               >
                 <span className="min-w-0 flex-1 break-words">{passkey.name || "Passkey"}</span>
                 <Button
-                  variant="ghost"
+                  variant="destructive-ghost"
                   type="button"
                   aria-label={`Remove ${passkey.name || "passkey"}`}
                   disabled={busy !== null || passkeys.length < 2}
                   onClick={() => setPendingRemoval(passkey)}
-                  className="min-h-11 shrink-0 px-2 text-danger disabled:opacity-50"
+                  className="min-h-11 shrink-0 px-2"
                 >
                   Remove
                 </Button>

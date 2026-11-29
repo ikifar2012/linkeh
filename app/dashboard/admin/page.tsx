@@ -5,6 +5,7 @@ import CreditCard from "lucide-react/icons/credit-card";
 import Clock from "lucide-react/icons/clock";
 import ExternalLink from "lucide-react/icons/external-link";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { creatorAddress } from "@/lib/profile/address";
 import {
   listSubscribers,
@@ -313,7 +314,7 @@ export default async function AdminPage({
                         <form action={revokeTrial}>
                           {contextFields}
                           <input type="hidden" name="userId" value={row.id} />
-                          <button type="submit" className={button}>
+                          <button type="submit" className={buttonVariants("destructive-ghost")}>
                             Revoke trial
                           </button>
                         </form>

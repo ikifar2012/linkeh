@@ -316,7 +316,7 @@ export default function DomainManager({
               You can disconnect this domain at any time.
             </p>
             <Button
-              variant="secondary"
+              variant="destructive-ghost"
               className="mt-3"
               disabled={busy}
               onClick={() => void remove(domain.id)}
@@ -447,10 +447,9 @@ export default function DomainManager({
                     </p>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="destructive-ghost"
                     disabled={busy}
                     onClick={() => setRemoveId(domain.id)}
-                    className="text-danger hover:text-danger"
                   >
                     Remove
                   </Button>

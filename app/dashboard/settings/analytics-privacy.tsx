@@ -75,8 +75,8 @@ export function AnalyticsPrivacy() {
             />
           </div>
           <Button
-            variant="ghost"
-            className="mt-3 text-danger"
+            variant="destructive-ghost"
+            className="mt-3"
             disabled={busy}
             onClick={() => setConfirm(true)}
           >

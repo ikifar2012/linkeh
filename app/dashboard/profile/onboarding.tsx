@@ -466,7 +466,7 @@ export default function Onboarding({
                       </label>
                       {document.profile.avatar && (
                         <Button
-                          variant="ghost"
+                          variant="destructive-ghost"
                           type="button"
                           onClick={() =>
                             setDocument((current) => ({
@@ -474,7 +474,6 @@ export default function Onboarding({
                               profile: { ...current.profile, avatar: null },
                             }))
                           }
-                          className="text-sm text-muted-foreground hover:text-ink"
                         >
                           Remove photo
                         </Button>
