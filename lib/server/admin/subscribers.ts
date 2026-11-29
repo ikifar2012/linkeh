@@ -140,13 +140,25 @@ export async function listSubscribers(
       >`(select granted_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
       lastGrantedBy: sql<
         string | null
-      >`(select granted_by from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
+      >`(select case when actor.id is null then null else coalesce(
+          (select coalesce(nullif(case when json_valid(d.draft_json) then json_extract(d.draft_json, '$.profile.displayName') end, ''), '@' || p.username)
+           from profiles p left join profile_documents d on d.profile_id = p.id
+           where p.owner_id = actor.id order by p.created_at, p.id limit 1),
+          nullif(actor.name, ''), 'Administrator') end
+        from trial_grants g left join user actor on actor.id = g.granted_by
+        where g.user_id = ${users.id} order by g.granted_at desc, g.id desc limit 1)`,
       lastRevokedAt: sql<
         number | null
       >`(select revoked_at from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
       lastRevokedBy: sql<
         string | null
-      >`(select revoked_by from trial_grants where user_id = ${users.id} order by granted_at desc, id desc limit 1)`,
+      >`(select case when actor.id is null then null else coalesce(
+          (select coalesce(nullif(case when json_valid(d.draft_json) then json_extract(d.draft_json, '$.profile.displayName') end, ''), '@' || p.username)
+           from profiles p left join profile_documents d on d.profile_id = p.id
+           where p.owner_id = actor.id order by p.created_at, p.id limit 1),
+          nullif(actor.name, ''), 'Administrator') end
+        from trial_grants g left join user actor on actor.id = g.revoked_by
+        where g.user_id = ${users.id} order by g.granted_at desc, g.id desc limit 1)`,
       username: sql<
         string | null
       >`(select username from profiles where owner_id = ${users.id} order by created_at, id limit 1)`,
