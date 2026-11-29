@@ -123,7 +123,7 @@ export default async function AdminPage({
               <Icon size={18} aria-hidden="true" />
             </div>
             <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums">
-              <DashboardNumber value={value} />
+              <DashboardNumber value={value} animateOnMount />
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
           </div>
