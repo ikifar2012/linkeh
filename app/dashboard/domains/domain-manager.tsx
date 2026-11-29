@@ -148,12 +148,17 @@ export default function DomainManager({
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [method, setMethod] = useState<"choose" | "manual" | "auto">("choose");
+  const [method, setMethod] = useState<"choose" | "manual" | "auto">(
+    initial.ok && initial.domainConnectAvailable ? "choose" : "manual",
+  );
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
   useEffect(() => {
     try {
-      const domain = initial.ok ? initial.domains.find((item) => !item.verified) : undefined;
+      const domain =
+        initial.ok && initial.domainConnectAvailable
+          ? initial.domains.find((item) => !item.verified)
+          : undefined;
       if (domain && sessionStorage.getItem(`linkeh-domain-connect-${domain.id}`) === "started")
         setMethod("auto");
     } catch {
@@ -537,17 +542,19 @@ export default function DomainManager({
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>
                                 {busy ? "Checking…" : "Check verification"}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                disabled={busy}
-                                onClick={() => {
-                                  setMethod("choose");
-                                  setMessage("");
-                                  setAutoNotice("");
-                                }}
-                              >
-                                Back
-                              </Button>
+                              {state.ok && state.domainConnectAvailable && (
+                                <Button
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setMethod("choose");
+                                    setMessage("");
+                                    setAutoNotice("");
+                                  }}
+                                >
+                                  Back
+                                </Button>
+                              )}
                             </div>
                           </>
                         )}

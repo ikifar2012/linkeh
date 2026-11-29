@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 import { domainClient, hasDomainAccess, ownershipRecordExists } from "@/lib/server/domains";
-import { ownershipConnectUrl } from "@/lib/server/domains/connect";
+import { domainConnectConfigured, ownershipConnectUrl } from "@/lib/server/domains/connect";
 import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
@@ -88,6 +88,7 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   return {
     ok: true as const,
     profileId: profile.id,
+    domainConnectAvailable: domainConnectConfigured(),
     cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
     initialDetails,
     canAdd: await hasDomainAccess(profile.id),
