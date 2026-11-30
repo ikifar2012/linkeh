@@ -6,6 +6,7 @@ const reservedUsernames = new Set([
   "support",
   "help",
   "media",
+  "setup",
   "assets",
   "static",
   "cdn",
