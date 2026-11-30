@@ -49,6 +49,8 @@ process.env.CLOUDFLARE_D1_DATABASE_ID = databaseId;
 console.log("Applying D1 migrations before deployment...");
 run(process.execPath, [cf, "d1", "migrations", "apply", databaseId, "--dir", "migrations"]);
 run("bun", ["run", "build"]);
+// The checked-in configuration is authoritative for automated deployments.
+process.env.CI = "true";
 run(process.execPath, [
   cf,
   "deploy",
