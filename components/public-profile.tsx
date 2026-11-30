@@ -59,7 +59,7 @@ export function PublicProfile({
     <ProfileScrollProvider>
       <ProfileEntranceProvider>
         <Container
-          className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-dvh"}`}
+          className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-lvh"}`}
           data-preview={preview || undefined}
           style={
             {
@@ -88,8 +88,9 @@ export function PublicProfile({
           {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
           {document.profile.avatar && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+              {/* Keep the background behind translucent browser toolbars. */}
               <div
-                className={`overflow-hidden ${preview ? "absolute inset-0" : "sticky top-0 h-dvh"}`}
+                className={`overflow-hidden ${preview ? "absolute inset-0" : "sticky top-0 h-lvh"}`}
               >
                 <img
                   src={document.profile.avatar}
