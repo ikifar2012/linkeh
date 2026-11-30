@@ -15,6 +15,11 @@ export default defineConfig(({ mode, isPreview }) => {
     throw new Error(`Unsupported Cloudflare mode: ${mode}`);
   const production = mode === "production";
   const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
+  if (production && !databaseId && process.env.CLOUDFLARE_D1_PROVISION !== "1") {
+    throw new Error(
+      "Set CLOUDFLARE_D1_DATABASE_ID to the existing production database UUID, or set CLOUDFLARE_D1_PROVISION=1 to explicitly provision a new database.",
+    );
+  }
   if (
     databaseId &&
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(databaseId)
