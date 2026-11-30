@@ -29,6 +29,7 @@ Keep `AGENTS.md` up to date when changes affect the project stack, structure, co
 - Root configuration files define the build, Cloudflare deployment, styling, and tooling; `worker.ts` is the Worker entry point.
 - `cloudflare.config.ts` declares Worker bindings, including D1, R2, assets, the payment workflow, runtime secrets and text values; the Vinext response-store helper supplies its cache bindings. Keep it aligned with the bindings the application uses.
 - `scripts/deploy.mjs` resolves or creates the D1 database, applies pending migrations, and builds and deploys with its ID.
+- Recovery email templates use React Email and Tailwind. `scripts/render-recovery-emails.ts` pre-renders them during the build; commit the generated templates when changing their source.
 
 Use descriptive filenames that reflect a module's responsibility instead of generic `index.ts` files. Keep framework-required filenames such as `page.tsx` and `route.ts` where needed.
 
