@@ -4,10 +4,9 @@ import { APIError } from "better-auth/api";
 import {
   RECOVERY_CONTEXT,
   RECOVERY_COOKIE,
-  recoveryTokenUser,
-  consumeRecoveryToken,
   recoveryConfigured,
-} from "@/lib/server/recovery";
+} from "@/lib/server/recovery/recovery-config";
+import { recoveryTokenUser, consumeRecoveryToken } from "@/lib/server/recovery/recovery-tokens";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";

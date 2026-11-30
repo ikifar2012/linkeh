@@ -1,5 +1,5 @@
 import { hasRecoveryEmail } from "@/lib/server/recovery/records";
-import { recoveryConfigured } from "@/lib/server/recovery";
+import { recoveryConfigured } from "@/lib/server/recovery/recovery-config";
 
 /** Existing accounts remain manageable if the email provider is not configured. */
 export async function recoverySetupRequired(userId: string) {

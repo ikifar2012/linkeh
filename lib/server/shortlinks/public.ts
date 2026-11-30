@@ -2,7 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profiles, shortLinks } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 
 export async function findPublicShortLink(slug: string, host: string) {
   const [link] = await drizzle(env.DB)

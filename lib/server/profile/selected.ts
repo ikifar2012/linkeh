@@ -2,7 +2,7 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profileDocuments, profiles } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 const db = drizzle(env.DB);
 
 export async function getOwnedProfile(userId: string, profileId: string) {

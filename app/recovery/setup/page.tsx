@@ -2,7 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
-import { recoveryConfigured } from "@/lib/server/recovery";
+import { recoveryConfigured } from "@/lib/server/recovery/recovery-config";
 import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery/requirement";
 import { RecoveryEmail } from "@/app/dashboard/settings/recovery-email";
 

@@ -2,7 +2,7 @@ import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isAdmin } from "@/lib/server/admin";
+import { isAdmin } from "@/lib/server/admin/authorization";
 import { auth } from "@/lib/server/auth";
 import { accountName } from "@/lib/server/account/name";
 import { getSelectedProfile, listOwnedProfiles } from "@/lib/server/profile/selection";
