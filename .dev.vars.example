@@ -1,6 +1,7 @@
 # Local Worker secrets. Generate a unique secret of at least 32 bytes.
 BETTER_AUTH_SECRET=generate-a-32-byte-or-longer-random-secret
 CLOUDFLARE_API_TOKEN=
+# Optional; only needed when Domain Connect is enabled.
 DOMAIN_CONNECT_PRIVATE_KEY=
 NIGHTMAIL_API_KEY=
 STRIPE_SECRET_KEY=
