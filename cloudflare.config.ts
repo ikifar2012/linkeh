@@ -16,11 +16,10 @@ export default defineConfig(({ mode, isPreview }) => {
   const production = mode === "production";
   const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
   if (
-    production &&
-    (!databaseId ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(databaseId))
+    databaseId &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(databaseId)
   ) {
-    throw new Error("Set CLOUDFLARE_D1_DATABASE_ID to the production D1 UUID before building.");
+    throw new Error("CLOUDFLARE_D1_DATABASE_ID must be a valid D1 UUID when set.");
   }
   return {
     worker: {
@@ -41,7 +40,7 @@ export default defineConfig(({ mode, isPreview }) => {
         // The response-store helper supplies its own cache bindings.
         ...responseStore.env,
         ASSETS: bindings.assets(),
-        // Use the same local UUID as the Cloudflare CLI migration command.
+        // cf can provision production D1 when no ID is provided; keep local migrations stable.
         DB: bindings.d1({
           name: "linkeh",
           id: production ? databaseId : "00000000-0000-4000-8000-000000000001",
