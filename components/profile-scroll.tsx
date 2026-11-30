@@ -76,17 +76,10 @@ function useHeroScroll() {
   return progress;
 }
 
-export function ProfileScrollFrost({ ambient = false }: { ambient?: boolean }) {
+export function ProfileScrollFrost() {
   const progress = useHeroScroll();
   const opacity = useTransform(progress, [0, 0.7], [0, 1]);
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="profile-hero-frost"
-      data-ambient={ambient || undefined}
-      style={{ opacity }}
-    />
-  );
+  return <motion.div aria-hidden="true" className="profile-hero-frost" style={{ opacity }} />;
 }
 
 export function ProfileScrollBar({ profile }: { profile: ProfileDocument["profile"] }) {

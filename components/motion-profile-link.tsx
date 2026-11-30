@@ -19,6 +19,33 @@ export function ProfileEntranceProvider({ children }: { children: ReactNode }) {
   return <EntranceContext.Provider value={entrance.current}>{children}</EntranceContext.Provider>;
 }
 
+export function ProfileEntranceOverlay() {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const overlay = ref.current;
+    if (!overlay) return;
+
+    const hide = () => {
+      overlay.hidden = true;
+    };
+    const hideInBackground = () => {
+      if (document.hidden) hide();
+    };
+    hideInBackground();
+    document.addEventListener("visibilitychange", hideInBackground);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hideInBackground);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, []);
+
+  return (
+    <div ref={ref} aria-hidden="true" data-glass-skip="" className="profile-entrance-overlay" />
+  );
+}
+
 /** CSS starts the entrance on first paint; Motion takes over without resetting it. */
 export function MotionProfileItem({ delay, children }: { delay: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

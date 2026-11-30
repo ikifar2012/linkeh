@@ -16,7 +16,11 @@ import {
   ProfileScrollFrost,
   ProfileScrollProvider,
 } from "@/components/profile-scroll";
-import { MotionProfileItem, ProfileEntranceProvider } from "@/components/motion-profile-link";
+import {
+  MotionProfileItem,
+  ProfileEntranceOverlay,
+  ProfileEntranceProvider,
+} from "@/components/motion-profile-link";
 import type { PublishedProfile } from "@/lib/server/profile/view";
 import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
 
@@ -74,6 +78,7 @@ export function PublicProfile({
             } as CSSProperties
           }
         >
+          {!preview && <ProfileEntranceOverlay />}
           {document.theme.font.startsWith("google:") && (
             <link
               rel="stylesheet"
@@ -101,7 +106,7 @@ export function PublicProfile({
                     background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
                   }}
                 />
-                <ProfileScrollFrost ambient={!preview} />
+                <ProfileScrollFrost />
               </div>
             </div>
           )}
