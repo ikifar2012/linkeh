@@ -5,7 +5,8 @@ import ShieldCheck from "lucide-react/icons/shield-check";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
-import { getAccess, getBillingAccount } from "@/lib/server/billing/billing-service";
+import { getAccess } from "@/lib/server/billing/paid-access";
+import { getBillingAccount } from "@/lib/server/billing/billing-accounts";
 import { pendingOrder } from "@/lib/server/billing/checkout";
 import { cancelCheckout, checkout, portal } from "./actions";
 

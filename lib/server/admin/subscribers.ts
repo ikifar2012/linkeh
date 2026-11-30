@@ -105,7 +105,7 @@ export async function refreshSubscriber(form: FormData) {
   if (!account) adminResult(form, "invalid");
   let refreshed = false;
   try {
-    const { syncCustomer } = await import("@/lib/server/billing/billing-service");
+    const { syncCustomer } = await import("@/lib/server/billing/billing-accounts");
     await syncCustomer(account.customer);
     refreshed = true;
   } catch (error) {

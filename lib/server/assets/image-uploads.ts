@@ -89,7 +89,3 @@ export async function storeProfileImage(file: File, userId: string): Promise<{ u
   );
   return { url: mediaOrigin ? `${mediaOrigin}/${key}` : `/api/media/${key}` };
 }
-
-export function isSafeAssetKey(key: string): boolean {
-  return /^profiles\/[0-9a-f-]{36}\.(?:jpg|png|webp|avif|gif)$/i.test(key);
-}

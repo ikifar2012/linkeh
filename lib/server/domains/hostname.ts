@@ -2,7 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profiles } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing/billing-service";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 export async function findCustomDomainProfile(hostname: string) {
   const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [domain] = await db

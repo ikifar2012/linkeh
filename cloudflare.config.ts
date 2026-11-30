@@ -38,6 +38,7 @@ export default defineConfig(({ mode, isPreview }) => {
         runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
       },
       env: {
+        // The response-store helper supplies its own cache bindings.
         ...responseStore.env,
         ASSETS: bindings.assets(),
         // Use the same local UUID as the Cloudflare CLI migration command.

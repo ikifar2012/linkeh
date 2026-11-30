@@ -15,15 +15,14 @@ import {
   renderRecoveryEmail,
   renderVerificationEmail,
 } from "@/lib/server/recovery/emails/templates";
+import { recoveryConfigured, recoveryEmailSchema } from "@/lib/server/recovery/recovery-config";
 import {
-  recoveryConfigured,
   recoveryDigest,
-  recoveryEmailSchema,
-  recoveryRateLimit,
   randomRecoveryCode,
   randomRecoveryToken,
-  sendRecoveryMail,
-} from "@/lib/server/recovery/recovery-service";
+} from "@/lib/server/recovery/recovery-tokens";
+import { recoveryRateLimit } from "@/lib/server/recovery/recovery-rate-limit";
+import { sendRecoveryMail } from "@/lib/server/recovery/recovery-mail";
 
 const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;

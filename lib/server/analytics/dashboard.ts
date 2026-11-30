@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { analyticsEvents, profileDocuments, shortLinks, shortLinkClicks } from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
-import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/billing-service";
+import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/paid-access";
 import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
 import {

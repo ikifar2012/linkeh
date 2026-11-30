@@ -152,7 +152,7 @@ export async function deleteAccount(input: {
       .limit(1);
     if (billing) {
       try {
-        const { stripeClient } = await import("@/lib/server/billing/billing-service");
+        const { stripeClient } = await import("@/lib/server/billing/stripe-client");
         const stripe = stripeClient();
         for await (const subscription of stripe.subscriptions.list({
           customer: billing.stripeCustomerId,
@@ -221,7 +221,7 @@ export async function deleteAccount(input: {
       const { verifiedBillingEmail } = await import("@/lib/server/billing/checkout");
       const email = await verifiedBillingEmail(input.userId);
       if (!email) throw new Error("Verified billing email is missing");
-      const { stripeClient } = await import("@/lib/server/billing/billing-service");
+      const { stripeClient } = await import("@/lib/server/billing/stripe-client");
       await stripeClient().customers.update(billing.customer, {
         email,
         metadata: { linkeh_user_id: input.userId, linkeh: "1" },

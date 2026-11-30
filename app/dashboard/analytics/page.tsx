@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
-import { hasPaidAccess } from "@/lib/server/billing/billing-service";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import { redirect } from "next/navigation";

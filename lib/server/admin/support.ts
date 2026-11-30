@@ -10,7 +10,7 @@ import {
   users,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/server/admin/authorization";
-import { domainClient } from "@/lib/server/domains/domain-service";
+import { domainClient } from "@/lib/server/domains/domain-client";
 
 const db = drizzle(env.DB);
 
