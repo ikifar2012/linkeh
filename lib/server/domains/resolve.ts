@@ -8,7 +8,7 @@ export type HostnameResolution =
   | { kind: "profile"; username: string }
   | { kind: "invalid" };
 
-const reservedSubdomains = new Set(["www", "app", "media", "api"]);
+const reservedSubdomains = new Set(["www", "app", "media", "api", "setup"]);
 
 function normalizeHostname(hostHeader: string | null): string {
   const host = (hostHeader ?? "").trim().toLowerCase();

@@ -26,8 +26,9 @@ export default defineConfig(({ mode, isPreview }) => {
       name: "linkeh",
       // Production traffic uses the configured Linkeh hosts.
       workersDev: false,
+      previewUrls: false,
       entrypoint: "./worker.ts",
-      compatibilityDate: "2026-11-09",
+      compatibilityDate: "2026-11-30",
       compatibilityFlags: ["nodejs_compat"],
       assets: {
         htmlHandling: "none",

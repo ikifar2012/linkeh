@@ -21,6 +21,7 @@ const reservedHosts = new Set([
   "app.linkeh.ca",
   "media.linkeh.ca",
   "api.linkeh.ca",
+  "setup.linkeh.ca",
 ]);
 
 /** Accept a bare hostname only; normalize IDNs and trailing dots to their ASCII form. */
