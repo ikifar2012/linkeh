@@ -124,9 +124,9 @@ BETTER_AUTH_SECRET=replace-with-a-long-random-secret
 
 Users create an account with a WebAuthn passkey. Passkey-only accounts use an internal, non-deliverable address because Better Auth requires an email field. Passkeys require a supported browser and a secure origin (localhost is allowed for local development). Better Auth rate limits are persisted in D1 and identify clients through Cloudflare's `CF-Connecting-IP` header.
 
-Set `CLOUDFLARE_D1_DATABASE_ID` (the D1 UUID) as a production build variable to bind an existing database. If no ID is set, `cf deploy` can provision a database; provisioning does not apply migrations. `cloudflare.config.ts` selects local bindings in development and uses Linkeh’s production domains for hostname routing and passkeys. `MEDIA_BASE_URL` can be set to `https://media.linkeh.ca` after configuring that host. Local and production migrations use Cloudflare's `cf` CLI and `cloudflare.config.ts`.
+`bun run deploy` finds the D1 database named `linkeh` (or creates it), applies pending migrations, then builds and deploys with its ID. Set `CLOUDFLARE_D1_DATABASE_ID` to select a particular existing database instead. The Cloudflare credentials used for deployment need D1 read, create, and migration permissions as well as Worker deployment permissions. `cloudflare.config.ts` selects local bindings in development and uses Linkeh’s production domains for hostname routing and passkeys. `MEDIA_BASE_URL` can be set to `https://media.linkeh.ca` after configuring that host.
 
-Apply D1 migrations before deploying code that depends on them. Migrations are not run automatically by Workers Builds:
+To apply D1 migrations separately:
 
 ```sh
 node node_modules/cf/bin/cf auth login
@@ -136,22 +136,20 @@ CLOUDFLARE_D1_DATABASE_ID=your-database-uuid bun run db:migrate:remote
 For the first deployment, create an ignored `.prod.secrets` containing the Worker secret entries from `.dev.vars.example`, and set a long random `BETTER_AUTH_SECRET`. Include `ADMIN_USER_IDS` and the Stripe Price IDs as Worker secrets if you use those features; although they are not passwords, this keeps them as runtime values across deployments. Set the remaining non-secret values as build variables. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
 
 ```sh
-export CLOUDFLARE_D1_DATABASE_ID=your-database-uuid
-bun run build
-bun run deploy:prebuilt --secrets-file .prod.secrets
+bun run deploy --secrets-file .prod.secrets
 ```
 
-`bun run deploy` builds and deploys in one command; it needs the production build variables in the environment. To validate without uploading, run `bun run deploy:prebuilt --dry-run` after building. The Node invocation is required by the `cf` TypeScript configuration loader; Bun remains the package manager and script runner. Configure DNS and Worker routes for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca`, and `*.linkeh.ca` in Cloudflare. The Worker has `workersDev: false`, so it needs those routes before serving traffic. Creator subdomains require wildcard DNS and a Worker route. Custom domains use Cloudflare for SaaS; see the setup below.
+To validate without provisioning, migrating, or uploading, run `bun run build` followed by `node node_modules/cf/bin/cf deploy --prebuilt --mode production --dry-run`. The Node invocation is required by the `cf` TypeScript configuration loader; Bun remains the package manager and script runner. Configure DNS and Worker routes for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca`, and `*.linkeh.ca` in Cloudflare. The Worker has `workersDev: false`, so it needs those routes before serving traffic. Creator subdomains require wildcard DNS and a Worker route. Custom domains use Cloudflare for SaaS; see the setup below.
 
 ### GitHub auto-deploy with Workers Builds
 
 1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET` as a **runtime secret** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
 2. In the Worker dashboard, open **Settings > Builds > Connect**, connect the GitHub repository, select the production branch, and use the repository root.
 3. Add `ADMIN_USER_IDS`, `STRIPE_MONTHLY_PRICE_ID`, and `STRIPE_YEARLY_PRICE_ID` as Worker secrets under **Settings > Variables and Secrets** when those features are configured. If they were previously plaintext variables, change them to secrets before deploying this version. Under build variables, set `SKIP_DEPENDENCY_INSTALL=1` and optionally `CLOUDFLARE_D1_DATABASE_ID` for an existing database. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
-4. Set the **build command** to `bun install --frozen-lockfile && bun run build` and the **deploy command** to `bun run deploy:prebuilt`. Workers Builds runs them in order. The deploy command uses `--prebuilt --mode production` to deploy the build from that run.
+4. Set the **build command** to `bun install --frozen-lockfile` and the **deploy command** to `bun run deploy`. The deploy script applies migrations before building and deploying against the resolved database.
 5. Disable branch previews in Workers Builds. Preview deployments are rejected by the config until separate preview D1, R2, auth origins, and secrets are set up; never point preview traffic at production data. Verify DNS and routes separately, then push to the production branch to trigger a deployment.
 
-Before a deployment involving schema changes, apply and verify its D1 migration separately. Review backward compatibility with the currently deployed Worker and any rollback before migrating. `bun run build` is a production build and therefore needs the production build variables even for a dry run; `bun run dev` uses local bindings without it.
+Review migration compatibility with the currently deployed Worker and any rollback before deploying schema changes. `bun run dev` uses local bindings.
 
 ## Optional integrations
 
@@ -169,7 +167,7 @@ Before a deployment involving schema changes, apply and verify its D1 migration 
 - `bun run db:generate` — generate Drizzle SQL migrations
 - `bun run db:migrate:local` / `bun run db:migrate:remote` — apply migrations
 - `bun run deploy` — build and deploy the Vinext Worker and its self-contained response cache
-- `bun run deploy:prebuilt` — deploy an existing production build (used by Workers Builds)
+- `bun run deploy:prebuilt` — alias for the migration-aware deploy command; it rebuilds with the resolved D1 ID
 
 `bun.lock` is the package lockfile. Vinext's Cloudflare integration is beta; review Cloudflare's compatibility guidance before production use.
 
