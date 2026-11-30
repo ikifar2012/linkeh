@@ -128,12 +128,27 @@ export async function sendRecoveryVerification(
       target: recoveryEmailChallenges.userId,
       set: { email: parsed.data, codeHash, expiresAt: Date.now() + 15 * 60_000, attempts: 0 },
     });
+  let html: string;
+  try {
+    html = await renderVerificationEmail(code);
+  } catch {
+    console.error("Recovery email: verification template rendering failed");
+    await db
+      .delete(recoveryEmailChallenges)
+      .where(
+        and(
+          eq(recoveryEmailChallenges.userId, user.id),
+          eq(recoveryEmailChallenges.codeHash, codeHash),
+        ),
+      );
+    return { ok: false, error: "Couldn’t send the verification email. Please try again." };
+  }
   try {
     await sendRecoveryMail(
       parsed.data,
       "Confirm your Linkeh recovery email",
       `Your Linkeh recovery email verification code is ${code}.\n\nEnter this code in Linkeh within 15 minutes. If you didn't request it, you can ignore this email.`,
-      await renderVerificationEmail(code),
+      html,
     );
     return { ok: true };
   } catch {
@@ -259,12 +274,20 @@ export async function requestPasskeyRecovery(
   });
   const url = new URL("/recovery/restore", runtime.APP_URL);
   url.hash = token;
+  let html: string;
+  try {
+    html = await renderRecoveryEmail(url.toString());
+  } catch {
+    console.error("Recovery email: recovery template rendering failed");
+    await db.delete(recoveryTokens).where(eq(recoveryTokens.tokenHash, hash));
+    return { ok: true };
+  }
   try {
     await sendRecoveryMail(
       email,
       "Restore your Linkeh passkey",
       `Open this link to create a replacement passkey for your Linkeh account:\n\n${url}\n\nThe link expires in 15 minutes and can be used once. If you didn't request it, you can ignore this email.`,
-      await renderRecoveryEmail(url.toString()),
+      html,
     );
   } catch {
     await db.delete(recoveryTokens).where(eq(recoveryTokens.tokenHash, hash));
