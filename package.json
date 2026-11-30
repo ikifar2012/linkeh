@@ -58,7 +58,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "bun scripts/render-recovery-emails.ts && vite build",
     "start": "vite preview",
     "deploy": "node scripts/deploy.mjs",
     "deploy:prebuilt": "node scripts/deploy.mjs",

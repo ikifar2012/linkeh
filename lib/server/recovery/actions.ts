@@ -11,10 +11,7 @@ import {
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
-import {
-  renderRecoveryEmail,
-  renderVerificationEmail,
-} from "@/lib/server/recovery/emails/templates";
+import { renderRecoveryEmail, renderVerificationEmail } from "@/lib/server/recovery/emails/render";
 import { recoveryConfigured, recoveryEmailSchema } from "@/lib/server/recovery/recovery-config";
 import {
   recoveryDigest,

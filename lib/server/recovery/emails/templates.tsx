@@ -6,6 +6,7 @@ import {
   Heading,
   Html,
   Preview,
+  Tailwind,
   Text,
 } from "@react-email/components";
 import { render } from "@react-email/render";
@@ -24,40 +25,20 @@ function EmailLayout({
     <Html lang="en">
       <Head />
       <Preview>{preview}</Preview>
-      <Body
-        style={{
-          backgroundColor: "#f5f4f0",
-          fontFamily: "Arial, sans-serif",
-          padding: "32px 16px",
-        }}
-      >
-        <Container
-          style={{
-            backgroundColor: "#ffffff",
-            borderRadius: "16px",
-            margin: "0 auto",
-            maxWidth: "480px",
-            padding: "32px",
-          }}
-        >
-          <Text
-            style={{ color: "#171717", fontSize: "20px", fontWeight: "bold", margin: "0 0 32px" }}
-          >
-            Linkeh
-          </Text>
-          <Heading
-            style={{ color: "#171717", fontSize: "24px", lineHeight: "32px", margin: "0 0 16px" }}
-          >
-            {title}
-          </Heading>
-          {children}
-          <Text
-            style={{ color: "#737373", fontSize: "13px", lineHeight: "20px", marginTop: "32px" }}
-          >
-            If you didn’t request this, you can ignore this email.
-          </Text>
-        </Container>
-      </Body>
+      <Tailwind>
+        <Body className="m-0 bg-black px-[16px] py-[32px] font-sans text-[#f5f5f7]">
+          <Container className="mx-auto max-w-[480px] rounded-[16px] border border-solid border-[#303032] bg-[#101010] p-[32px]">
+            <Text className="m-0 mb-[32px] text-[20px] font-bold text-[#f5f5f7]">Linkeh</Text>
+            <Heading className="m-0 mb-[16px] text-[24px] leading-[32px] font-bold text-[#f5f5f7]">
+              {title}
+            </Heading>
+            {children}
+            <Text className="mb-0 mt-[32px] text-[13px] leading-[20px] text-[#a1a1a6]">
+              If you didn’t request this, you can ignore this email.
+            </Text>
+          </Container>
+        </Body>
+      </Tailwind>
     </Html>
   );
 }
@@ -65,21 +46,10 @@ function EmailLayout({
 export async function renderVerificationEmail(code: string) {
   return render(
     <EmailLayout preview="Your Linkeh verification code" title="Confirm your recovery email">
-      <Text style={{ color: "#404040", fontSize: "16px", lineHeight: "24px" }}>
+      <Text className="text-[16px] leading-[24px] text-[#f5f5f7]">
         Enter this code in Linkeh within 15 minutes:
       </Text>
-      <Text
-        style={{
-          backgroundColor: "#f5f4f0",
-          borderRadius: "8px",
-          color: "#171717",
-          fontSize: "28px",
-          fontWeight: "bold",
-          letterSpacing: "4px",
-          padding: "16px",
-          textAlign: "center",
-        }}
-      >
+      <Text className="rounded-[8px] bg-[#1c1c1e] p-[16px] text-center text-[28px] font-bold tracking-[4px] text-[#f5f5f7]">
         {code}
       </Text>
     </EmailLayout>,
@@ -89,27 +59,17 @@ export async function renderVerificationEmail(code: string) {
 export async function renderRecoveryEmail(url: string) {
   return render(
     <EmailLayout preview="Restore your Linkeh passkey" title="Restore your passkey">
-      <Text style={{ color: "#404040", fontSize: "16px", lineHeight: "24px" }}>
+      <Text className="text-[16px] leading-[24px] text-[#f5f5f7]">
         Use this link to create a replacement passkey for your Linkeh account. It expires in 15
         minutes and can be used once.
       </Text>
       <Button
         href={url}
-        style={{
-          backgroundColor: "#171717",
-          borderRadius: "8px",
-          color: "#ffffff",
-          fontSize: "16px",
-          fontWeight: "bold",
-          padding: "14px 20px",
-          textDecoration: "none",
-        }}
+        className="rounded-[8px] bg-[#f5f5f7] px-[20px] py-[14px] text-[16px] font-bold text-[#111113] no-underline"
       >
         Restore passkey
       </Button>
-      <Text
-        style={{ color: "#737373", fontSize: "13px", lineHeight: "20px", overflowWrap: "anywhere" }}
-      >
+      <Text className="break-all text-[13px] leading-[20px] text-[#a1a1a6]">
         If the button doesn’t work, open this link: {url}
       </Text>
     </EmailLayout>,
