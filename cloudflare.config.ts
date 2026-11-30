@@ -5,6 +5,8 @@ const responseStore = await createWorkersResponseStoreSelfContainedConfig({
   worker: "linkeh",
   bucket: "linkeh-cache-bodies",
 });
+const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000001";
+const D1_UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export default defineConfig(({ mode, isPreview }) => {
   if (isPreview)
@@ -15,23 +17,14 @@ export default defineConfig(({ mode, isPreview }) => {
     throw new Error(`Unsupported Cloudflare mode: ${mode}`);
   const production = mode === "production";
   const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
-  if (production && !databaseId && process.env.CLOUDFLARE_D1_PROVISION !== "1") {
-    throw new Error(
-      "Set CLOUDFLARE_D1_DATABASE_ID to the existing production database UUID, or set CLOUDFLARE_D1_PROVISION=1 to explicitly provision a new database.",
-    );
-  }
-  if (
-    databaseId &&
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(databaseId)
-  ) {
+  if (databaseId && !D1_UUID.test(databaseId)) {
     throw new Error("CLOUDFLARE_D1_DATABASE_ID must be a valid D1 UUID when set.");
   }
   return {
     worker: {
       ...responseStore,
       name: "linkeh",
-      // Production traffic should enter through the configured Linkeh hosts,
-      // not an additional workers.dev hostname with a different auth origin.
+      // Production traffic uses the configured Linkeh hosts.
       workersDev: false,
       entrypoint: "./worker.ts",
       compatibilityDate: "2026-11-09",
@@ -45,10 +38,10 @@ export default defineConfig(({ mode, isPreview }) => {
         // The response-store helper supplies its own cache bindings.
         ...responseStore.env,
         ASSETS: bindings.assets(),
-        // cf can provision production D1 when no ID is provided; keep local migrations stable.
+        // Match the local migration script; cf can provision production D1 when no ID is set.
         DB: bindings.d1({
           name: "linkeh",
-          id: production ? databaseId : "00000000-0000-4000-8000-000000000001",
+          id: production ? databaseId : LOCAL_DATABASE_ID,
         }),
         MEDIA: bindings.r2({ name: "linkeh-media" }),
         APP_URL: bindings.text(production ? "https://app.linkeh.ca" : "http://localhost:5173"),
