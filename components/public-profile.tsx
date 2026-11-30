@@ -16,7 +16,11 @@ import {
   ProfileScrollFrost,
   ProfileScrollProvider,
 } from "@/components/profile-scroll";
-import { MotionProfileItem, ProfileEntranceProvider } from "@/components/motion-profile-link";
+import {
+  MotionProfileItem,
+  ProfileEntranceOverlay,
+  ProfileEntranceProvider,
+} from "@/components/motion-profile-link";
 import type { PublishedProfile } from "@/lib/server/profile/view";
 import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
 
@@ -55,9 +59,8 @@ export function PublicProfile({
     <ProfileScrollProvider>
       <ProfileEntranceProvider>
         <Container
-          className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-[100svh]"}`}
+          className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-dvh"}`}
           data-preview={preview || undefined}
-          data-profile-dark={!light || undefined}
           style={
             {
               "--profile-bg": document.theme.background,
@@ -75,6 +78,7 @@ export function PublicProfile({
             } as CSSProperties
           }
         >
+          {!preview && <ProfileEntranceOverlay />}
           {document.theme.font.startsWith("google:") && (
             <link
               rel="stylesheet"
@@ -83,26 +87,27 @@ export function PublicProfile({
           )}
           {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
           {document.profile.avatar && (
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none inset-0 -z-10 overflow-hidden ${preview ? "absolute" : "fixed"}`}
-            >
-              <img
-                src={document.profile.avatar!}
-                alt=""
-                className="profile-ambient-image absolute inset-0 size-full scale-110 object-cover"
-                style={{
-                  opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
-                  filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
-                }}
-              />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
               <div
-                className="absolute inset-0"
-                style={{
-                  background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-                }}
-              />
-              <ProfileScrollFrost />
+                className={`overflow-hidden ${preview ? "absolute inset-0" : "sticky top-0 h-dvh"}`}
+              >
+                <img
+                  src={document.profile.avatar}
+                  alt=""
+                  className="absolute inset-0 size-full scale-110 object-cover"
+                  style={{
+                    opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
+                    filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
+                  }}
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+                  }}
+                />
+                <ProfileScrollFrost />
+              </div>
             </div>
           )}
           <div className="profile-viewport">

@@ -391,21 +391,20 @@ body {
   -webkit-text-size-adjust: 100%;
   padding-bottom: env(safe-area-inset-bottom);
 }
-.public-profile[data-profile-dark] .profile-ambient-image {
-  opacity: 0.08;
+.profile-entrance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  visibility: hidden;
+  background: #000;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .public-profile:not([data-preview])::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    pointer-events: none;
-    background: #000;
+  .profile-entrance-overlay:not([hidden]) {
     animation: profile-black-reveal 850ms linear both;
   }
-  .public-profile:not([data-preview]):focus-within::after {
-    opacity: 0 !important;
+  .public-profile:focus-within .profile-entrance-overlay {
+    visibility: hidden !important;
   }
   /* Start before hydration; Motion continues from the current opacity. */
   .public-profile:not([data-preview]) .motion-profile-item:not([data-motion-ready]) {
@@ -418,9 +417,11 @@ body {
 @keyframes profile-black-reveal {
   from {
     opacity: 1;
+    visibility: visible;
   }
   to {
     opacity: 0;
+    visibility: hidden;
   }
 }
 @keyframes profile-arrival {

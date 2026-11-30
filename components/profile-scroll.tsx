@@ -39,16 +39,25 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
       progress.set(reducedMotion ? (value >= 0.75 ? 1 : 0) : value);
     };
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+      if (!frame && !document.hidden) frame = requestAnimationFrame(update);
+    };
+    const refreshOnVisibility = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      schedule();
     };
     update();
     target.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    window.addEventListener("pageshow", refreshOnVisibility);
+    document.addEventListener("visibilitychange", refreshOnVisibility);
     const observer = new ResizeObserver(schedule);
     observer.observe(hero);
     return () => {
       target.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("pageshow", refreshOnVisibility);
+      document.removeEventListener("visibilitychange", refreshOnVisibility);
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
