@@ -70,7 +70,7 @@ export default defineConfig(({ mode, isPreview }) => {
         CLOUDFLARE_API_TOKEN: bindings.secret(),
         // Add DOMAIN_CONNECT_PRIVATE_KEY as a secret binding when Domain Connect is enabled.
         DOMAIN_CONNECT_KEY_HOST: bindings.text(process.env.DOMAIN_CONNECT_KEY_HOST ?? ""),
-        CLOUDFLARE_ZONE_ID: bindings.text(process.env.CLOUDFLARE_ZONE_ID ?? ""),
+        CLOUDFLARE_ZONE_ID: bindings.secret(),
         CLOUDFLARE_CNAME_TARGET: bindings.text(process.env.CLOUDFLARE_CNAME_TARGET ?? (production ? "setup.linkeh.ca" : "")),
       },
       exports: {
