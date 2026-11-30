@@ -108,8 +108,8 @@ export async function sendRecoveryVerification(
     )
   )
     return { ok: false, error: "Verify your passkey and try again." };
-  if (!(await recoveryRateLimit("setup", user.id, 5, 3600_000)))
-    return { ok: false, error: "Too many requests. Try again later." };
+  if (!(await recoveryRateLimit("setup", user.id, 5, 15 * 60_000)))
+    return { ok: false, error: "Too many requests. Try again in 15 minutes." };
   const code = randomRecoveryCode();
   const codeHash = await recoveryDigest(`verify:${user.id}:${code}`);
   await db
