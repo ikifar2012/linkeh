@@ -226,6 +226,7 @@ export function PublicProfile({
                                   data-glass-host=""
                                   blockId={block.id}
                                   href={block.data.url}
+                                  target="_blank"
                                   className="profile-link"
                                   style={style}
                                 >
@@ -234,6 +235,8 @@ export function PublicProfile({
                               ) : (
                                 <a
                                   href={block.data.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   data-glass-host=""
                                   className="profile-link"
                                   style={style}
