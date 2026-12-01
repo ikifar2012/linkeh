@@ -11,6 +11,7 @@ const adapter = {
 };
 
 mock.module("@better-auth/mcp", () => ({
+  mcp: (options: unknown) => options,
   requireMcpAuth:
     (_auth: unknown, handler: (request: Request, claims: unknown) => Promise<Response>) =>
     (request: Request) =>

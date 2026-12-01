@@ -6,7 +6,7 @@ const MAX_ACTIVE_TOKENS = 20;
 export async function createApiToken(
   headers: Headers,
   name: string,
-): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; token: string; id: string } | { ok: false; error: string }> {
   const label = name.trim();
   if (!label || label.length > 60)
     return { ok: false, error: "Name the token in 60 characters or fewer." };
@@ -15,7 +15,7 @@ export async function createApiToken(
     return { ok: false, error: "Revoke an unused token before creating another." };
   try {
     const created = await auth.api.createApiKey({ headers, body: { name: label } });
-    return { ok: true, token: created.key };
+    return { ok: true, token: created.key, id: created.id };
   } catch {
     return { ok: false, error: "Couldn’t create the token. Please try again." };
   }
@@ -42,7 +42,9 @@ export type AgentAuth =
 
 /** Verifies `Authorization: Bearer lnk_…` with Better Auth's API key plugin. */
 export async function authenticateAgent(request: Request): Promise<AgentAuth> {
-  const match = /^Bearer\s+(lnk_\S+)$/.exec(request.headers.get("Authorization") ?? "");
+  const match = /^[Bb][Ee][Aa][Rr][Ee][Rr]\s+(lnk_\S+)$/.exec(
+    request.headers.get("Authorization") ?? "",
+  );
   if (!match) return { ok: false, reason: "invalid" };
   const result = await auth.api.verifyApiKey({ body: { key: match[1] } });
   if (!result.valid || !result.key) {

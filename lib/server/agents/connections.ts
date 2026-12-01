@@ -21,7 +21,8 @@ export async function listConnections(headers: Headers) {
 export async function revokeConnection(headers: Headers, consentId: string) {
   const session = await auth.api.getSession({ headers });
   const consent = (await auth.api.getOAuthConsents({ headers })).find((c) => c.id === consentId);
-  if (!session || !consent) return;
+  if (!session) throw new Error("Sign in again to disconnect the app.");
+  if (!consent) return;
   const { adapter } = await auth.$context;
   const where = [
     { field: "userId", value: session.user.id },

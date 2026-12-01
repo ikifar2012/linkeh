@@ -8,31 +8,31 @@ import { createApiToken, listApiTokens, revokeApiToken } from "@/lib/server/agen
 async function signedInHeaders() {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
-  return session ? requestHeaders : null;
+  if (!session) throw new Error("Sign in again to manage agent access.");
+  return requestHeaders;
 }
 
 export async function loadAgentTokens() {
   const requestHeaders = await signedInHeaders();
-  return requestHeaders ? listApiTokens(requestHeaders) : [];
+  return listApiTokens(requestHeaders);
 }
 
 export async function createAgentToken(name: string) {
   const requestHeaders = await signedInHeaders();
-  if (!requestHeaders) return { ok: false as const, error: "Sign in to create a token." };
   return createApiToken(requestHeaders, name);
 }
 
 export async function revokeAgentToken(tokenId: string) {
   const requestHeaders = await signedInHeaders();
-  if (requestHeaders) await revokeApiToken(requestHeaders, tokenId);
+  await revokeApiToken(requestHeaders, tokenId);
 }
 
 export async function loadConnections() {
   const requestHeaders = await signedInHeaders();
-  return requestHeaders ? listConnections(requestHeaders) : [];
+  return listConnections(requestHeaders);
 }
 
 export async function revokeAgentConnection(consentId: string) {
   const requestHeaders = await signedInHeaders();
-  if (requestHeaders) await revokeConnection(requestHeaders, consentId);
+  await revokeConnection(requestHeaders, consentId);
 }

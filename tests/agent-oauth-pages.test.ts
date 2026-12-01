@@ -71,6 +71,15 @@ describe("OAuth authorization pages", () => {
     }
   });
 
+  test("renders passkey login for signed requests requiring reauthentication", async () => {
+    for (const extra of [{ prompt: "login" }, { max_age: "0" }, { max_age: "60" }]) {
+      const element = await LoginPage({
+        searchParams: Promise.resolve({ sig: "signed", ...extra }),
+      });
+      expect(element.props.returnPath).toBe("/dashboard");
+    }
+  });
+
   test("preserves the signed authorization request when consent requires signing in again", async () => {
     session = null;
     try {

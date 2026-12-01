@@ -46,7 +46,7 @@ export async function withAgent(
   request: Request,
   run: (userId: string) => Promise<Response>,
 ): Promise<Response> {
-  if (/^Bearer\s+lnk_/.test(request.headers.get("Authorization") ?? "")) {
+  if (/^[Bb][Ee][Aa][Rr][Ee][Rr]\s+lnk_/.test(request.headers.get("Authorization") ?? "")) {
     const userId = await requireAgent(request);
     return userId instanceof Response ? userId : run(userId);
   }

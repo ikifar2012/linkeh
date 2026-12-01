@@ -151,7 +151,7 @@ async function editDraft(
         ok: true,
         data: { page: page.username, published: false, publicationError: published.error },
       };
-    return { ok: true, data: { page: page.username, published: true } };
+    return { ok: true, data: { page: loaded.doc.draftUsername ?? page.username, published: true } };
   }
   return fail("The page kept changing. Try again.", 409);
 }

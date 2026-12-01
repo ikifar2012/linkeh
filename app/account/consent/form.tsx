@@ -19,14 +19,19 @@ export default function ConsentForm({
   async function decide(accept: boolean) {
     setBusy(true);
     setError("");
-    const result = await authClient.oauth2.consent({ accept });
-    const data = result.data as { redirect?: boolean; url?: string } | null;
-    if (data?.redirect && data.url) {
-      window.location.assign(data.url);
-      return;
+    try {
+      const result = await authClient.oauth2.consent({ accept });
+      const data = result.data as { redirect?: boolean; url?: string } | null;
+      if (data?.redirect && data.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      setError(result.error?.message ?? "Couldn’t complete the request. Please try again.");
+    } catch {
+      setError("Couldn’t complete the request. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    setError(result.error?.message ?? "Couldn’t complete the request. Please try again.");
-    setBusy(false);
   }
 
   return (

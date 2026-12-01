@@ -29,7 +29,13 @@ export default async function LoginPage({
   const { next } = params;
   const returnPath = safeReturnPath(next);
   const session = await auth.api.getSession({ headers: await headers() });
-  if (session) {
+  const prompts = (Array.isArray(params.prompt) ? params.prompt : [params.prompt ?? ""]).flatMap(
+    (value) => value.split(" "),
+  );
+  const requiresReauthentication =
+    typeof params.sig === "string" &&
+    (prompts.includes("login") || prompts.includes("create") || params.max_age !== undefined);
+  if (session && !requiresReauthentication) {
     // A signed query means an MCP client is waiting; resume its authorization.
     if (typeof params.sig === "string") {
       const resume = new URLSearchParams();

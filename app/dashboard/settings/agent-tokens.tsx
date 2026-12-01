@@ -59,12 +59,16 @@ export function AgentTokens() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [name, setName] = useState("");
   const [fresh, setFresh] = useState("");
+  const [freshId, setFreshId] = useState("");
+  const [connectionError, setConnectionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [origin, setOrigin] = useState("");
   useEffect(() => {
     setOrigin(window.location.origin);
-    void loadConnections().then(setConnections, () => undefined);
+    void loadConnections().then(setConnections, () =>
+      setConnectionError("Couldn’t load connected apps. Refresh the page to try again."),
+    );
     void loadAgentTokens()
       .then(setTokens)
       .catch(() => setError("Couldn’t load your tokens."));
@@ -73,7 +77,7 @@ export function AgentTokens() {
     setBusy(true);
     try {
       await revokeAgentConnection(id);
-      setConnections(await loadConnections());
+      setConnections((current) => current.filter((connection) => connection.id !== id));
     } catch {
       setError("Couldn’t disconnect the app. Please try again.");
     } finally {
@@ -85,11 +89,13 @@ export function AgentTokens() {
     setBusy(true);
     setError("");
     setFresh("");
+    setFreshId("");
     try {
       const result = await createAgentToken(name);
       if (!result.ok) setError(result.error);
       else {
         setFresh(result.token);
+        setFreshId(result.id);
         setName("");
         setTokens(await loadAgentTokens());
       }
@@ -105,6 +111,10 @@ export function AgentTokens() {
     try {
       await revokeAgentToken(id);
       setTokens((current) => current.filter((token) => token.id !== id));
+      if (id === freshId) {
+        setFresh("");
+        setFreshId("");
+      }
     } catch {
       setError("Couldn’t revoke that token. Please try again.");
     } finally {
@@ -211,6 +221,11 @@ export function AgentTokens() {
       {error && (
         <p role="alert" className="mt-4 text-sm text-danger">
           {error}
+        </p>
+      )}
+      {connectionError && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {connectionError}
         </p>
       )}
       {connections.length > 0 && (

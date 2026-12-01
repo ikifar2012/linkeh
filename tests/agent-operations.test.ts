@@ -5,6 +5,7 @@ const runtime = { DB: {}, BASE_DOMAIN: "linkeh.ca", APP_URL: "https://app.linkeh
 let document = structuredClone(defaultProfileDocument);
 let publication: { ok: true } | { ok: false; error: string } = { ok: true };
 let publicationThrows = false;
+let draftUsername = "alice";
 const page = { id: "page", username: "alice", status: "active" };
 let saved: unknown;
 
@@ -17,7 +18,7 @@ mock.module("drizzle-orm/d1", () => ({
           limit: async () => [
             {
               draftJson: JSON.stringify(document),
-              draftUsername: "alice",
+              draftUsername,
               draftRevision: 1,
               publishedJson: "{}",
             },
@@ -62,6 +63,26 @@ describe("agent mutations and addresses", () => {
     });
     runtime.BASE_DOMAIN = "linkeh.ca";
     runtime.APP_URL = "https://app.linkeh.ca";
+  });
+
+  test("returns the new username only after successful publication", async () => {
+    draftUsername = "bob";
+    try {
+      const input = { title: "Example", url: "https://example.com" };
+      expect(await addLink("user", input)).toMatchObject({
+        data: { page: "bob", published: true },
+      });
+      expect(await addLink("user", { ...input, publish: false })).toMatchObject({
+        data: { page: "alice", published: false },
+      });
+      publication = { ok: false, error: "Publication failed" };
+      expect(await addLink("user", input)).toMatchObject({
+        data: { page: "alice", published: false },
+      });
+    } finally {
+      draftUsername = "alice";
+      publication = { ok: true };
+    }
   });
 
   test("returns the saved link ID and publication error without retrying", async () => {

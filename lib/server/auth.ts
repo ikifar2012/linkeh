@@ -145,6 +145,7 @@ export const auth = betterAuth({
     apiKey({
       defaultPrefix: "lnk_",
       requireName: true,
+      maximumNameLength: 60,
       rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 60 },
     }),
     passkey({

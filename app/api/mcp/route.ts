@@ -83,8 +83,14 @@ async function respond(request: Request, userId: string) {
       replies.push(rpcError(null, -32600, "Invalid Request"));
       continue;
     }
-    const reply = await handle(userId, raw as RpcRequest);
-    if (reply) replies.push(reply);
+    try {
+      const reply = await handle(userId, raw as RpcRequest);
+      if (reply) replies.push(reply);
+    } catch (error) {
+      console.error("Agent RPC request failed", error);
+      const { id } = raw as RpcRequest;
+      if (id !== undefined) replies.push(rpcError(id, -32603, "Internal error"));
+    }
   }
   if (!replies.length)
     return new Response(null, { status: 202, headers: { "Cache-Control": "no-store" } });

@@ -14,7 +14,9 @@ async function respond(request: Request, name: string, input: unknown) {
 
 export async function GET(request: Request, { params }: Context) {
   const { tool } = await params;
-  if (!findAgentTool(tool)?.readOnly)
+  const definition = findAgentTool(tool);
+  if (!definition) return agentJson({ error: `Unknown tool "${tool}".` }, 404);
+  if (!definition.readOnly)
     return agentJson({ error: "Use POST for this tool." }, 405, { Allow: "POST" });
   return respond(request, tool, Object.fromEntries(new URL(request.url).searchParams));
 }
