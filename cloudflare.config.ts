@@ -49,13 +49,13 @@ export default defineConfig(({ mode, isPreview }) => {
         ...responseStore.env,
         ASSETS: bindings.assets(),
         // Match the local migration script; cf can provision production D1 when no ID is set.
-        // Keep production's generated config name-based so it matches the
-        // dashboard's database_name field. The deploy script still resolves
-        // and applies migrations against the database UUID before building.
-        DB: bindings.d1({
-          name: "linkeh",
-          id: production ? undefined : LOCAL_DATABASE_ID,
-        }),
+        // Production's Dashboard binding is UUID-based. The deploy script
+        // resolves this UUID and applies migrations before building.
+        DB: bindings.d1(
+          production
+            ? { id: databaseId }
+            : { name: "linkeh", id: LOCAL_DATABASE_ID },
+        ),
         MEDIA: bindings.r2({ name: "linkeh-media" }),
         APP_URL: bindings.text(production ? "https://app.linkeh.ca" : "http://localhost:5173"),
         BASE_DOMAIN: bindings.text(production ? "linkeh.ca" : "localhost"),
