@@ -8,6 +8,7 @@ import {
 } from "@/lib/server/recovery/recovery-config";
 import { recoveryTokenUser, consumeRecoveryToken } from "@/lib/server/recovery/recovery-tokens";
 import { passkey } from "@better-auth/passkey";
+import { apiKey } from "@better-auth/api-key";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
@@ -30,6 +31,7 @@ export const auth = betterAuth({
       verification: schema.verifications,
       rateLimit: schema.rateLimits,
       passkey: schema.passkeys,
+      apikey: schema.apikeys,
     },
   }),
   // The built-in endpoint permits deleting the final passkey. The studio uses
@@ -45,6 +47,11 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    apiKey({
+      defaultPrefix: "lnk_",
+      requireName: true,
+      rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 60 },
+    }),
     passkey({
       rpName: "Linkeh",
       rpID: new URL(runtimeEnv.APP_URL).hostname,

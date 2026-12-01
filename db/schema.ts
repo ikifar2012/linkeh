@@ -269,24 +269,39 @@ export const recoveryTokens = sqliteTable(
   (table) => [index("recovery_tokens_expires_idx").on(table.expiresAt)],
 );
 
-/** Personal access tokens let AI agents manage a user's pages through the agent API; only a SHA-256 hash is stored. */
-export const apiTokens = sqliteTable(
-  "api_tokens",
+/** Better Auth API keys let AI agents manage a user's pages through the agent API; the plugin stores only a hash. */
+export const apikeys = sqliteTable(
+  "apikey",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
+    configId: text("config_id").notNull().default("default"),
+    name: text("name"),
+    start: text("start"),
+    referenceId: text("reference_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    tokenHash: text("token_hash").notNull(),
-    prefix: text("prefix").notNull(),
-    createdAt: integer("created_at").notNull(),
-    lastUsedAt: integer("last_used_at"),
-    revokedAt: integer("revoked_at"),
+    prefix: text("prefix"),
+    key: text("key").notNull(),
+    refillInterval: integer("refill_interval"),
+    refillAmount: integer("refill_amount"),
+    lastRefillAt: integer("last_refill_at", { mode: "timestamp_ms" }),
+    enabled: integer("enabled", { mode: "boolean" }).default(true),
+    rateLimitEnabled: integer("rate_limit_enabled", { mode: "boolean" }).default(true),
+    rateLimitTimeWindow: integer("rate_limit_time_window"),
+    rateLimitMax: integer("rate_limit_max"),
+    requestCount: integer("request_count").default(0),
+    remaining: integer("remaining"),
+    lastRequest: integer("last_request", { mode: "timestamp_ms" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    permissions: text("permissions"),
+    metadata: text("metadata"),
   },
   (table) => [
-    uniqueIndex("api_tokens_hash_unique").on(table.tokenHash),
-    index("api_tokens_user_idx").on(table.userId),
+    index("apikey_config_id_idx").on(table.configId),
+    index("apikey_reference_id_idx").on(table.referenceId),
+    index("apikey_key_idx").on(table.key),
   ],
 );
 

@@ -4,23 +4,24 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/server/auth";
 import { createApiToken, listApiTokens, revokeApiToken } from "@/lib/server/agents/tokens";
 
-async function userId() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user.id ?? null;
+async function signedInHeaders() {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  return session ? requestHeaders : null;
 }
 
 export async function loadAgentTokens() {
-  const id = await userId();
-  return id ? listApiTokens(id) : [];
+  const requestHeaders = await signedInHeaders();
+  return requestHeaders ? listApiTokens(requestHeaders) : [];
 }
 
 export async function createAgentToken(name: string) {
-  const id = await userId();
-  if (!id) return { ok: false as const, error: "Sign in to create a token." };
-  return createApiToken(id, name);
+  const requestHeaders = await signedInHeaders();
+  if (!requestHeaders) return { ok: false as const, error: "Sign in to create a token." };
+  return createApiToken(requestHeaders, name);
 }
 
 export async function revokeAgentToken(tokenId: string) {
-  const id = await userId();
-  if (id) await revokeApiToken(id, tokenId);
+  const requestHeaders = await signedInHeaders();
+  if (requestHeaders) await revokeApiToken(requestHeaders, tokenId);
 }

@@ -11,17 +11,19 @@ export function agentJson(body: unknown, status = 200, headers: Record<string, s
 }
 
 export async function requireAgent(request: Request): Promise<string | Response> {
-  const userId = await authenticateAgent(request);
-  return (
-    userId ??
-    agentJson(
-      {
-        error:
-          "Send a valid Linkeh API token as `Authorization: Bearer lnk_…`. Create one in Settings.",
-      },
-      401,
-      { "WWW-Authenticate": 'Bearer realm="linkeh"' },
-    )
+  const result = await authenticateAgent(request);
+  if (result.ok) return result.userId;
+  if (result.reason === "rate_limited")
+    return agentJson({ error: "Too many requests. Slow down and retry." }, 429, {
+      "Retry-After": String(result.retryAfterSeconds ?? 60),
+    });
+  return agentJson(
+    {
+      error:
+        "Send a valid Linkeh API token as `Authorization: Bearer lnk_…`. Create one in Settings.",
+    },
+    401,
+    { "WWW-Authenticate": 'Bearer realm="linkeh"' },
   );
 }
 
