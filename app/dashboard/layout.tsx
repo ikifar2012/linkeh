@@ -25,6 +25,8 @@ export default async function DashboardLayout({
     redirect(`/account/setup?next=${encodeURIComponent(requested)}`);
   const pathname = new URL(requested, "https://linkeh.invalid").pathname;
   const accountAccess =
+    pathname === "/dashboard/agents" ||
+    pathname.startsWith("/dashboard/agents/") ||
     pathname === "/dashboard/settings" ||
     pathname.startsWith("/dashboard/settings/") ||
     pathname === "/dashboard/domains" ||

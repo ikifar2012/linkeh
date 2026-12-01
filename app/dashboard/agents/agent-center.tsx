@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Bot from "lucide-react/icons/bot";
 import Copy from "lucide-react/icons/copy";
 import Check from "lucide-react/icons/check";
-import { Button } from "@/components/ui/button";
+import { Button as AgentButton } from "@ui-sdk/react/button";
+import { buttonVariants, Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   createAgentToken,
@@ -12,7 +13,7 @@ import {
   loadConnections,
   revokeAgentConnection,
   revokeAgentToken,
-} from "./agent-actions";
+} from "./actions";
 
 type Token = {
   id: string;
@@ -39,22 +40,31 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   }
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => void copy()} disabled={!value}>
+      <AgentButton
+        type="button"
+        className={buttonVariants("secondary")}
+        onClick={copy}
+        disabled={!value}
+      >
         {state === "copied" ? (
           <Check size={16} aria-hidden="true" />
         ) : (
           <Copy size={16} aria-hidden="true" />
         )}
-        {state === "copied" ? "Copied" : label}
-      </Button>
+        {label}
+      </AgentButton>
       <span role="status" className={state === "error" ? "text-sm text-danger" : "sr-only"}>
-        {state === "error" ? "Couldn’t copy. Select the text to copy it." : ""}
+        {state === "copied"
+          ? `${label.replace(/^Copy /, "")} copied to clipboard.`
+          : state === "error"
+            ? "Couldn’t copy. Select the displayed text and copy it manually."
+            : ""}
       </span>
     </>
   );
 }
 
-export function AgentTokens() {
+export function AgentCenter() {
   const [tokens, setTokens] = useState<Token[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [name, setName] = useState("");
@@ -131,9 +141,29 @@ export function AgentTokens() {
     null,
     2,
   );
+  const mcpInstructions = `Connect an agent to my Linkeh account using the MCP server at ${mcpUrl}.
+
+Use OAuth when the client supports Linkeh's connector sign-in. Otherwise, configure the server with an API token in the client's secret settings. Do not put a token in a prompt or share it with another service.`;
+  const agentInstructions = `You can manage my Linkeh creator pages through the connected Linkeh MCP server.
+
+- Start with list_pages. If I have multiple pages, ask which page I mean before changing anything.
+- Use create_page when I ask for a new page. Use get_profile before update_profile and preserve content I did not ask you to change.
+- Use list_tabs and create_tab for tabs. Use add_link and remove_link for page links; use create_short_link and update_short_link for short links.
+- Use import_linktree only for a public Linktree profile. For a damaged draft, check get_profile_recovery_status before restore_published_draft.
+- Use get_subscription_status before paid features. For domains, show me the DNS records from add_custom_domain, and don't say the domain is connected until its status is active. Only remove a domain when I ask.
+- Use get_analytics for metrics and export_analytics when I ask for a CSV or PDF report.
+- Changes to an already published page publish by default. Set publish:false when I ask to keep changes as a draft.
+- Report a change only after its tool call succeeds, and explain any setup steps I still need to do.`;
+  const restInstructions = `Use the Linkeh REST API.
+
+Base URL: ${origin ? `${origin}/api/agent` : "/api/agent"}
+OpenAPI: ${origin ? `${origin}/api/agent/openapi.json` : "/api/agent/openapi.json"}
+Authorization: Bearer <LINKeh_API_TOKEN>
+
+Use GET for read-only tools and POST with a JSON body for changes. Store the token in the client's secret configuration; never put it in shared prompts or source control.`;
   return (
     <section
-      className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+      className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"
       aria-labelledby="agent-tokens-heading"
     >
       <div className="flex items-center gap-3">
@@ -141,7 +171,7 @@ export function AgentTokens() {
           <Bot size={19} aria-hidden="true" />
         </span>
         <h2 id="agent-tokens-heading" className="font-medium">
-          AI agents
+          Connect agents and manage access
         </h2>
       </div>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
@@ -185,6 +215,31 @@ export function AgentTokens() {
           </a>{" "}
           with the same token.
         </p>
+      </div>
+      <div className="mt-6 grid gap-4 xl:grid-cols-3">
+        {[
+          {
+            title: "MCP connection setup",
+            value: mcpInstructions,
+            label: "Copy MCP setup instructions",
+          },
+          {
+            title: "Instructions for your agent",
+            value: agentInstructions,
+            label: "Copy agent instructions",
+          },
+          { title: "REST API setup", value: restInstructions, label: "Copy REST API instructions" },
+        ].map((item) => (
+          <section key={item.title} className="min-w-0 rounded-xl border border-line p-4">
+            <h3 className="text-sm font-medium">{item.title}</h3>
+            <pre className="mt-3 max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
+              {item.value}
+            </pre>
+            <div className="mt-3">
+              <CopyButton value={item.value} label={item.label} />
+            </div>
+          </section>
+        ))}
       </div>
       <p className="mt-4 max-w-xl text-xs leading-5 text-muted-foreground">
         Agents can manage profile content, tabs, short links, custom domains, and analytics, and
