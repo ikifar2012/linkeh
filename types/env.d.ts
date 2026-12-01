@@ -16,4 +16,5 @@ interface CloudflareEnv extends Cloudflare.Env {
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ZONE_ID?: string;
   CLOUDFLARE_CNAME_TARGET?: string;
+  HARK_WEBHOOK_URL?: string;
 }

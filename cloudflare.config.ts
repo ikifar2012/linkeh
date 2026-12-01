@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports as workerExports } from "cf/config";
+import { bindings, defineConfig, exports as workerExports, triggers } from "cf/config";
 import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflare/cache/config";
 
 const responseStore = await createWorkersResponseStoreSelfContainedConfig({
@@ -30,6 +30,15 @@ export default defineConfig(({ mode, isPreview }) => {
       entrypoint: "./worker.ts",
       compatibilityDate: "2026-11-11",
       compatibilityFlags: ["nodejs_compat"],
+      triggers: [
+        triggers.queue({
+          name: "linkeh-build-events",
+          deadLetterQueue: "linkeh-build-events-dlq",
+          maxBatchSize: 10,
+          maxRetries: 5,
+          retryDelay: 60,
+        }),
+      ],
       assets: {
         htmlHandling: "none",
         notFoundHandling: "none",
@@ -68,6 +77,7 @@ export default defineConfig(({ mode, isPreview }) => {
           process.env.PRIVACY_CONTACT_EMAIL ?? "privacy@mathesonsteplock.ca",
         ),
         CLOUDFLARE_API_TOKEN: bindings.secret(),
+        HARK_WEBHOOK_URL: bindings.secret(),
         // Add DOMAIN_CONNECT_PRIVATE_KEY as a secret binding when Domain Connect is enabled.
         DOMAIN_CONNECT_KEY_HOST: bindings.text(process.env.DOMAIN_CONNECT_KEY_HOST ?? ""),
         CLOUDFLARE_ZONE_ID: bindings.secret(),

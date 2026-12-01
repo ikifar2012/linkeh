@@ -149,6 +149,31 @@ To validate without provisioning, migrating, or uploading, run `bun run build` f
 4. Set the **build command** to `bun install --frozen-lockfile` and the **deploy command** to `bun run deploy`. The deploy script applies migrations before building and deploying against the resolved database.
 5. Disable branch previews in Workers Builds. Preview deployments are rejected by the config until separate preview D1, R2, auth origins, and secrets are set up; never point preview traffic at production data. Verify DNS and routes separately, then push to the production branch to trigger a deployment.
 
+### Production deploy alerts with Hark
+
+The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It filters out builds from branches other than `main`, retries failed deliveries five times, and sends exhausted messages to `linkeh-build-events-dlq`.
+
+1. Create both queues in the Cloudflare account:
+
+   ```sh
+   node node_modules/wrangler/bin/wrangler.js queues create linkeh-build-events
+   node node_modules/wrangler/bin/wrangler.js queues create linkeh-build-events-dlq
+   ```
+
+2. Create a Hark webhook service and store its webhook URL as the `HARK_WEBHOOK_URL` runtime secret for the `linkeh` Worker. Treat the URL as a credential; do not commit it or put it in build variables.
+3. Deploy the Worker so it has the queue consumer binding.
+4. Subscribe the queue to the `workersBuilds.worker` source for `build.succeeded,build.failed,build.canceled`, with the Worker name set to `linkeh`. You can do this from the Queue's **Subscriptions** tab in the Cloudflare dashboard, or run:
+
+   ```sh
+   node node_modules/wrangler/bin/wrangler.js queues subscription create linkeh-build-events \
+     --source workersBuilds.worker \
+     --events build.succeeded,build.failed,build.canceled \
+     --worker-name linkeh \
+     --name linkeh-production-builds
+   ```
+
+Events have an idempotency key based on the build ID and outcome, so queue retries do not create duplicate Hark notifications. Cloudflare's event payload includes the commit hash, message, author, and branch when available.
+
 Review migration compatibility with the currently deployed Worker and any rollback before deploying schema changes. `bun run dev` uses local bindings.
 
 ## Optional integrations
