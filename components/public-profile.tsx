@@ -89,7 +89,6 @@ export function PublicProfile({
             />
           )}
           {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
-          <div aria-hidden="true" className="profile-ambient-light" />
           {document.profile.avatar && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
               {/* Keep the background behind translucent browser toolbars. */}
