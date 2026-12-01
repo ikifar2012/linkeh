@@ -1,0 +1,264 @@
+import { and, asc, desc, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { env } from "cloudflare:workers";
+import { customDomains, profileDocuments, shortLinks } from "@/db/schema";
+import { migrateProfileDocument, safeMigrateProfileDocument } from "@/lib/profile/schema";
+import { webLinkSchema } from "@/lib/profile/url";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { publishProfileForUser, saveProfileForUser } from "@/lib/server/profile/editor";
+import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
+import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
+import { listOwnedProfiles } from "@/lib/server/profile/selected";
+
+const db = drizzle(env.DB);
+
+export type AgentResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
+const fail = (error: string, status = 400): { ok: false; error: string; status: number } => ({
+  ok: false,
+  error,
+  status,
+});
+
+async function resolvePage(userId: string, username?: string) {
+  if (await recoverySetupRequired(userId))
+    return fail(
+      "Finish account recovery setup at /recovery/setup before using the agent API.",
+      403,
+    );
+  const pages = await listOwnedProfiles(userId);
+  if (!pages.length) return fail("Create a page in the Linkeh dashboard first.", 404);
+  const name = username?.trim().toLowerCase().replace(/^@/, "");
+  if (!name) {
+    if (pages.length > 1)
+      return fail(
+        `This account has several pages (${pages.map((page) => page.username).join(", ")}). Specify \`page\`.`,
+      );
+    return { ok: true as const, page: pages[0] };
+  }
+  const page = pages.find((item) => item.username === name);
+  return page ? { ok: true as const, page } : fail(`No page named "${name}" on this account.`, 404);
+}
+
+export async function listPages(userId: string): Promise<AgentResult<unknown>> {
+  const pages = await listOwnedProfiles(userId);
+  const origin = env.APP_URL;
+  return {
+    ok: true,
+    data: {
+      pages: pages.map((page) => ({
+        username: page.username,
+        status: page.status,
+        url: `${new URL(origin).protocol}//${new URL(origin).host}/${page.username}`,
+      })),
+    },
+  };
+}
+
+async function loadDocument(profileId: string) {
+  const [doc] = await db
+    .select()
+    .from(profileDocuments)
+    .where(eq(profileDocuments.profileId, profileId))
+    .limit(1);
+  if (!doc) return null;
+  try {
+    return { doc, document: migrateProfileDocument(JSON.parse(doc.draftJson)) };
+  } catch {
+    return null;
+  }
+}
+
+export async function listLinks(userId: string, pageName?: string): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const loaded = await loadDocument(resolved.page.id);
+  if (!loaded)
+    return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+  const groups = new Map((loaded.document.linkGroups ?? []).map((group) => [group.id, group.name]));
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      published: loaded.doc.publishedJson !== null,
+      hasUnpublishedChanges:
+        loaded.doc.publishedJson !== null &&
+        loaded.doc.publishedRevision !== loaded.doc.draftRevision,
+      links: loaded.document.blocks.flatMap((block) =>
+        block.type === "link"
+          ? [
+              {
+                id: block.id,
+                title: block.data.title,
+                url: block.data.url,
+                description: block.data.description ?? null,
+                group: block.data.groupId ? (groups.get(block.data.groupId) ?? null) : null,
+                enabled: block.enabled,
+              },
+            ]
+          : [],
+      ),
+    },
+  };
+}
+
+const MAX_ATTEMPTS = 3;
+
+/** Applies `change` to the draft with optimistic concurrency, then optionally publishes it. */
+async function editDraft(
+  userId: string,
+  pageName: string | undefined,
+  publish: boolean | undefined,
+  change: (document: ReturnType<typeof migrateProfileDocument>) => string | null,
+): Promise<AgentResult<{ page: string; published: boolean }>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const { page } = resolved;
+  if (page.status !== "active") return fail("This page is suspended.", 403);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const loaded = await loadDocument(page.id);
+    if (!loaded)
+      return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+    const error = change(loaded.document);
+    if (error) return fail(error);
+    const saved = await saveProfileForUser(userId, {
+      profileId: page.id,
+      username: loaded.doc.draftUsername ?? page.username,
+      document: loaded.document,
+      revision: loaded.doc.draftRevision,
+    });
+    if (!saved.ok) {
+      if (/changed in another session/.test(saved.error) && attempt < MAX_ATTEMPTS - 1) continue;
+      return fail(saved.error, /changed in another session/.test(saved.error) ? 409 : 400);
+    }
+    const shouldPublish = publish ?? loaded.doc.publishedJson !== null;
+    if (!shouldPublish) return { ok: true, data: { page: page.username, published: false } };
+    const published = await publishProfileForUser(userId, page.id, saved.revision);
+    if (!published.ok) return fail(published.error, 409);
+    return { ok: true, data: { page: page.username, published: true } };
+  }
+  return fail("The page kept changing. Try again.", 409);
+}
+
+export async function addLink(
+  userId: string,
+  input: {
+    page?: string;
+    title: string;
+    url: string;
+    description?: string;
+    group?: string;
+    publish?: boolean;
+  },
+): Promise<AgentResult<unknown>> {
+  const url = webLinkSchema.safeParse(input.url);
+  if (!url.success) return fail("`url` must be a full HTTP or HTTPS link without credentials.");
+  const id = `agent-${crypto.randomUUID().slice(0, 12)}`;
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    let groupId: string | undefined;
+    const groupName = input.group?.trim();
+    if (groupName) {
+      const groups = (document.linkGroups ??= []);
+      const existing = groups.find((group) => group.name.toLowerCase() === groupName.toLowerCase());
+      if (existing) groupId = existing.id;
+      else {
+        if (groups.length >= 12) return "This page already has the maximum number of link groups.";
+        groupId = `group-${crypto.randomUUID().slice(0, 8)}`;
+        groups.push({ id: groupId, name: groupName });
+      }
+    }
+    document.blocks.push({
+      id,
+      type: "link",
+      enabled: true,
+      style: {},
+      data: {
+        title: input.title,
+        url: url.data,
+        ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+        ...(groupId ? { groupId } : {}),
+      },
+    });
+    const valid = safeMigrateProfileDocument(document);
+    return valid.success ? null : valid.error;
+  });
+  return result.ok ? { ok: true, data: { id, ...result.data } } : result;
+}
+
+export async function removeLink(
+  userId: string,
+  input: { page?: string; id: string; publish?: boolean },
+): Promise<AgentResult<unknown>> {
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    const index = document.blocks.findIndex(
+      (block) => block.type === "link" && block.id === input.id,
+    );
+    if (index < 0) return `No link with id "${input.id}" on this page.`;
+    document.blocks.splice(index, 1);
+    return null;
+  });
+  return result.ok ? { ok: true, data: { id: input.id, ...result.data } } : result;
+}
+
+export async function listShortLinks(
+  userId: string,
+  pageName?: string,
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const [domain] = await db
+    .select({ hostname: customDomains.hostname })
+    .from(customDomains)
+    .where(and(eq(customDomains.profileId, resolved.page.id), eq(customDomains.status, "active")))
+    .limit(1);
+  const rows = await db
+    .select()
+    .from(shortLinks)
+    .where(eq(shortLinks.profileId, resolved.page.id))
+    .orderBy(desc(shortLinks.createdAt), asc(shortLinks.slug));
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      domain: domain?.hostname ?? null,
+      shortLinks: rows.map((row) => ({
+        id: row.id,
+        slug: row.slug,
+        url: domain ? `https://${domain.hostname}/${row.slug}` : null,
+        destination: row.destination,
+        title: row.title,
+        active: row.active,
+      })),
+    },
+  };
+}
+
+export async function createShortLink(
+  userId: string,
+  input: { page?: string; slug: string; destination: string; title?: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  if (!(await hasPaidAccess(userId)))
+    return fail("Short links need an active Linkeh subscription or trial.", 402);
+  const destination = webLinkSchema.safeParse(input.destination);
+  if (!destination.success)
+    return fail("`destination` must be a full HTTP or HTTPS link without credentials.");
+  const title = input.title?.trim() || new URL(destination.data).hostname;
+  if (title.length > 100) return fail("Keep the title under 100 characters.");
+  const created = await createShortLinkForProfile(resolved.page, {
+    slug: input.slug,
+    destination: destination.data,
+    title,
+  });
+  if (!created.ok) return fail(created.error, /already in use/.test(created.error) ? 409 : 400);
+  return {
+    ok: true,
+    data: {
+      id: created.id,
+      slug: created.slug,
+      url: `https://${created.hostname}/${created.slug}`,
+      destination: destination.data,
+      title,
+    },
+  };
+}

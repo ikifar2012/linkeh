@@ -1,0 +1,149 @@
+import { z } from "zod";
+import * as ops from "@/lib/server/agents/operations";
+
+const page = z
+  .string()
+  .max(60)
+  .optional()
+  .describe("Username of the page. Optional when the account has only one page.");
+const publish = z
+  .boolean()
+  .optional()
+  .describe(
+    "Publish immediately. Defaults to true for pages that are already published and false for never-published drafts.",
+  );
+
+export type AgentTool = {
+  name: string;
+  title: string;
+  description: string;
+  method: "GET" | "POST";
+  readOnly: boolean;
+  input: z.ZodObject<z.ZodRawShape>;
+  run: (userId: string, input: never) => Promise<ops.AgentResult<unknown>>;
+};
+
+function tool<S extends z.ZodRawShape>(
+  definition: Omit<AgentTool, "input" | "run"> & {
+    input: z.ZodObject<S>;
+    run: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<ops.AgentResult<unknown>>;
+  },
+): AgentTool {
+  return definition as unknown as AgentTool;
+}
+
+export const agentTools: AgentTool[] = [
+  tool({
+    name: "list_pages",
+    title: "List pages",
+    description: "List the Linkeh pages owned by the authenticated account.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({}),
+    run: (userId) => ops.listPages(userId),
+  }),
+  tool({
+    name: "list_links",
+    title: "List page links",
+    description:
+      "List the links on a user's link page, including each link's id, group, and whether unpublished changes exist.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listLinks(userId, input.page),
+  }),
+  tool({
+    name: "add_link",
+    title: "Add link to page",
+    description:
+      "Add a link button to the end of a user's link page. Publishing also publishes any other pending draft changes.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      title: z.string().trim().min(1).max(120).describe("Button label shown to visitors."),
+      url: z.string().max(2048).describe("Full HTTP or HTTPS destination."),
+      description: z.string().max(240).optional().describe("Optional short caption."),
+      group: z
+        .string()
+        .trim()
+        .max(40)
+        .optional()
+        .describe("Link group name; an existing group is reused and a missing one is created."),
+      publish,
+    }),
+    run: (userId, input) => ops.addLink(userId, input),
+  }),
+  tool({
+    name: "remove_link",
+    title: "Remove link from page",
+    description:
+      "Remove a link from a user's link page by the id returned from list_links or add_link.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({ page, id: z.string().min(1).max(80), publish }),
+    run: (userId, input) => ops.removeLink(userId, input),
+  }),
+  tool({
+    name: "list_short_links",
+    title: "List short links",
+    description: "List a page's short links and the custom domain they are served from.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listShortLinks(userId, input.page),
+  }),
+  tool({
+    name: "create_short_link",
+    title: "Create short link",
+    description:
+      "Create a short link on the page's active custom domain. Requires a subscription or trial and a connected custom domain.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      slug: z
+        .string()
+        .min(3)
+        .max(40)
+        .describe("Ending of the short URL: 3–40 lowercase letters, numbers, or hyphens."),
+      destination: z.string().max(2048).describe("Full HTTP or HTTPS destination."),
+      title: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("Optional label; defaults to the destination host."),
+    }),
+    run: (userId, input) => ops.createShortLink(userId, input),
+  }),
+];
+
+export function findAgentTool(name: string) {
+  return agentTools.find((item) => item.name === name);
+}
+
+/** Validates input and runs a tool; shared by the REST and MCP transports. */
+export async function runAgentTool(
+  userId: string,
+  name: string,
+  input: unknown,
+): Promise<ops.AgentResult<unknown>> {
+  const definition = findAgentTool(name);
+  if (!definition) return { ok: false, error: `Unknown tool "${name}".`, status: 404 };
+  const parsed = definition.input.strict().safeParse(input ?? {});
+  if (!parsed.success)
+    return {
+      ok: false,
+      error: parsed.error.issues
+        .map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`)
+        .join("; "),
+      status: 400,
+    };
+  return definition.run(userId, parsed.data as never);
+}
+
+export function toolJsonSchema(definition: AgentTool) {
+  const schema = z.toJSONSchema(definition.input.strict()) as Record<string, unknown>;
+  delete schema.$schema;
+  return schema;
+}

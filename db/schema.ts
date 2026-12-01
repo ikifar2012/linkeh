@@ -269,6 +269,27 @@ export const recoveryTokens = sqliteTable(
   (table) => [index("recovery_tokens_expires_idx").on(table.expiresAt)],
 );
 
+/** Personal access tokens let AI agents manage a user's pages through the agent API; only a SHA-256 hash is stored. */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    prefix: text("prefix").notNull(),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+    revokedAt: integer("revoked_at"),
+  },
+  (table) => [
+    uniqueIndex("api_tokens_hash_unique").on(table.tokenHash),
+    index("api_tokens_user_idx").on(table.userId),
+  ],
+);
+
 /** Keeps account deletion retryable while external assets are being removed. */
 export const accountDeletions = sqliteTable("account_deletions", {
   userId: text("user_id")

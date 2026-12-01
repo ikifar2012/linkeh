@@ -1,0 +1,96 @@
+import { agentJson, readJsonBody, requireAgent } from "@/lib/server/agents/http";
+import { agentTools, runAgentTool, toolJsonSchema } from "@/lib/server/agents/tools";
+
+export const dynamic = "force-dynamic";
+
+const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+type RpcRequest = {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+};
+
+const rpcError = (id: RpcRequest["id"], code: number, message: string) => ({
+  jsonrpc: "2.0",
+  id: id ?? null,
+  error: { code, message },
+});
+
+async function handle(userId: string, message: RpcRequest) {
+  const { id, method, params } = message;
+  if (id === undefined) return null;
+  const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
+  switch (method) {
+    case "initialize": {
+      const requested = typeof params?.protocolVersion === "string" ? params.protocolVersion : "";
+      return ok({
+        protocolVersion: PROTOCOLS.includes(requested) ? requested : PROTOCOLS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "linkeh", title: "Linkeh", version: "1.0.0" },
+        instructions:
+          "Add links to a user's Linkeh link page and create short links. Changes publish automatically on published pages.",
+      });
+    }
+    case "ping":
+      return ok({});
+    case "tools/list":
+      return ok({
+        tools: agentTools.map((tool) => ({
+          name: tool.name,
+          title: tool.title,
+          description: tool.description,
+          inputSchema: toolJsonSchema(tool),
+          annotations: {
+            readOnlyHint: tool.readOnly,
+            destructiveHint: tool.name === "remove_link",
+          },
+        })),
+      });
+    case "tools/call": {
+      if (typeof params?.name !== "string") return rpcError(id, -32602, "Missing tool name.");
+      const result = await runAgentTool(userId, params.name, params.arguments);
+      if (!result.ok && result.status === 404 && result.error.startsWith("Unknown tool"))
+        return rpcError(id, -32602, result.error);
+      return ok({
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(result.ok ? result.data : { error: result.error }, null, 2),
+          },
+        ],
+        ...(result.ok ? { structuredContent: result.data } : { isError: true }),
+      });
+    }
+    default:
+      return rpcError(id, -32601, `Method not found: ${method}`);
+  }
+}
+
+export async function POST(request: Request) {
+  const userId = await requireAgent(request);
+  if (userId instanceof Response) return userId;
+  const body = await readJsonBody(request);
+  if (!body.ok) return agentJson(rpcError(null, -32700, "Parse error"), 400);
+  const messages = Array.isArray(body.value) ? body.value : [body.value];
+  const replies = [];
+  for (const raw of messages) {
+    if (!raw || typeof raw !== "object" || (raw as RpcRequest).jsonrpc !== "2.0") {
+      replies.push(rpcError(null, -32600, "Invalid Request"));
+      continue;
+    }
+    const reply = await handle(userId, raw as RpcRequest);
+    if (reply) replies.push(reply);
+  }
+  if (!replies.length)
+    return new Response(null, { status: 202, headers: { "Cache-Control": "no-store" } });
+  return agentJson(Array.isArray(body.value) ? replies : replies[0]);
+}
+
+export function GET() {
+  return new Response("This MCP server uses POST (Streamable HTTP).", {
+    status: 405,
+    headers: { Allow: "POST" },
+  });
+}

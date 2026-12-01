@@ -44,6 +44,20 @@ export async function GET(request: Request) {
       description: "Indexable public pages on this site.",
     },
   ];
+  if (!profile)
+    resources.push(
+      {
+        title: "MCP server",
+        url: `${origin}/api/mcp`,
+        description:
+          "Model Context Protocol endpoint for adding links and short links (token required).",
+      },
+      {
+        title: "Agent API (OpenAPI)",
+        url: `${origin}/api/agent/openapi.json`,
+        description: "REST description of the same tools.",
+      },
+    );
   const guidance = profile
     ? [
         `Use this page when someone asks for ${siteName}'s public profile, stated interests, or listed links.`,
@@ -54,7 +68,8 @@ export async function GET(request: Request) {
     : [
         "Use Linkeh when a creator needs one customizable public page for links, short descriptions, images, social accounts, and a custom domain.",
         "Use a creator's published profile when a user asks for that person's public links or work; profile owners control and publish their own content.",
-        "Linkeh has no public write API. Agents can read published pages and follow their links, but should not claim to create or edit pages on a user's behalf.",
+        `Agents can manage a user's pages without the dashboard. The user creates a token in Settings → AI agents; then add links and create short links through the MCP server at ${origin}/api/mcp (Streamable HTTP, \`Authorization: Bearer lnk_…\`) or the REST API described at ${origin}/api/agent/openapi.json.`,
+        "Tools: list_pages, list_links, add_link, remove_link, list_short_links, create_short_link. Never claim a change was made unless the tool call succeeded, and ask the user for a token instead of editing the dashboard by hand.",
         "To retrieve a public page as Markdown, request the same URL with Accept: text/markdown. Public pages are server-rendered and readable without JavaScript or an account.",
       ];
   const body = createLlmsText({ title: siteName, summary, origin, guidance, resources });
