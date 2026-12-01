@@ -1,14 +1,26 @@
 "use client";
 
 import { Glass } from "glisse";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { defaultGlassSettings, type GlassSettings } from "@/lib/profile/theme";
 
-export function ProfileGlassSurface({ settings }: { settings: GlassSettings }) {
+export function ProfileGlassSurface({
+  settings,
+  children,
+}: {
+  settings: GlassSettings;
+  children: ReactNode;
+}) {
   return (
     <Glass
-      aria-hidden="true"
+      interactive={settings.swell}
       className="profile-glisse-surface"
+      onPointerMove={(event) => {
+        if (event.pointerType !== "mouse") return;
+        const box = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty("--lg-x", `${event.clientX - box.left}px`);
+        event.currentTarget.style.setProperty("--lg-y", `${event.clientY - box.top}px`);
+      }}
       variant="clear"
       tint={`color-mix(in srgb, ${settings.tintColor ?? "var(--profile-highlight)"} ${Math.round(settings.tint * 100)}%, transparent)`}
       style={
@@ -19,6 +31,8 @@ export function ProfileGlassSurface({ settings }: { settings: GlassSettings }) {
           "--lg-rim-shine": settings.rim,
         } as CSSProperties
       }
-    />
+    >
+      {children}
+    </Glass>
   );
 }

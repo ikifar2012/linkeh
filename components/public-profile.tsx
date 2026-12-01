@@ -154,8 +154,7 @@ export function PublicProfile({
                           textAlign: block.style.alignment ?? "center",
                         };
                         const content = (
-                          <>
-                            <ProfileGlassSurface settings={glass} />
+                          <ProfileGlassSurface settings={glass}>
                             <LinkIcon url={block.data.url} />
                             <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">
                               <span className="block text-[15px] font-semibold leading-5 tracking-[-.01em]">
@@ -173,7 +172,7 @@ export function PublicProfile({
                             >
                               <ArrowUpRight size={16} className="profile-link-arrow opacity-50" />
                             </span>
-                          </>
+                          </ProfileGlassSurface>
                         );
                         return (
                           <ProfileGroupedLink key={block.id} groupId={block.data.groupId}>

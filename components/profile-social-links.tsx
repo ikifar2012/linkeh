@@ -59,10 +59,9 @@ export function ProfileSocialLinks({
                 const className =
                   "profile-social public-profile-social inline-flex size-11 items-center justify-center rounded-full";
                 const icon = (
-                  <>
-                    <ProfileGlassSurface settings={glass} />
+                  <ProfileGlassSurface settings={glass}>
                     <SocialIcon platform={item.platform} label={item.label} />
-                  </>
+                  </ProfileGlassSurface>
                 );
                 const delay = 520 + itemIndex++ * 100;
                 const content = preview ? (
