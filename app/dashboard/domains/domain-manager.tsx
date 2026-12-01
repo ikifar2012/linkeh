@@ -201,6 +201,7 @@ export default function DomainManager({
     try {
       const result = await addCustomDomain(hostname, state.ok ? state.profileId : "");
       if (result.ok && state.ok) {
+        setDetails(result.providerDetails);
         setState({
           ...state,
           domains: [...state.domains, { ...result.domain, createdAt: Date.now(), verified: false }],
@@ -294,12 +295,14 @@ export default function DomainManager({
     }
   }
   function downloadDnsRecords(domain: Domain) {
-    if (!state.ok) return;
+    if (!state.ok || !details) return;
     const records = domainDnsRecords(domain, state.cnameTarget, details?.records);
     const zoneFile = [
-      `; Linkeh DNS records for ${domain.hostname}`,
-      "; Partial zone file: contains only the records needed for this Linkeh connection.",
-      "; Review the DNS provider's import options before applying it to an existing zone.",
+      `; Complete Linkeh DNS setup for ${domain.hostname}`,
+      "; Includes all records required to verify, route, and issue a certificate for this hostname.",
+      "; Unrelated records already in your DNS zone are not included.",
+      `$ORIGIN ${domain.hostname}.`,
+      "$TTL 300",
       ...records.map((record) => {
         const name = record.name.endsWith(".") ? record.name : `${record.name}.`;
         const ttl = record.ttl ?? 300;
@@ -508,7 +511,11 @@ export default function DomainManager({
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button variant="secondary" onClick={() => downloadDnsRecords(domain)}>
+                    <Button
+                      variant="secondary"
+                      disabled={!details}
+                      onClick={() => downloadDnsRecords(domain)}
+                    >
                       <Download size={15} aria-hidden="true" />
                       Download zone file
                     </Button>
@@ -527,27 +534,43 @@ export default function DomainManager({
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="text-sm font-semibold">DNS records</h4>
-                    <span className="text-xs text-muted-foreground">
-                      {dnsRecords.length} {dnsRecords.length === 1 ? "record" : "records"}
-                    </span>
+                    {details && (
+                      <span className="text-xs text-muted-foreground">
+                        {dnsRecords.length} {dnsRecords.length === 1 ? "record" : "records"}
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                    Add these records at the provider that manages your DNS. The TXT record verifies
-                    ownership; the CNAME points your domain to Linkeh.
-                  </p>
-                  <div className="mt-2 grid gap-3">
-                    {dnsRecords.map((record, index) => (
-                      <DnsRecord
-                        key={`${record.type}-${record.name}-${record.value}-${index}`}
-                        {...record}
-                      />
-                    ))}
-                  </div>
-                  {!domain.verified && (
-                    <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                      Any provider-specific certificate records will appear here after ownership is
-                      verified.
-                    </p>
+                  {details ? (
+                    <>
+                      <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                        Add all records together in one pass, or import the zone file. This includes
+                        ownership, certificate validation, and routing records.
+                      </p>
+                      <div className="mt-2 grid gap-3">
+                        {dnsRecords.map((record, index) => (
+                          <DnsRecord
+                            key={`${record.type}-${record.name}-${record.value}-${index}`}
+                            {...record}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div role="alert" className="mt-3 rounded-lg border border-danger/30 p-3">
+                      <p className="text-sm text-ink">
+                        {state.ok && state.providerDetailsError
+                          ? state.providerDetailsError
+                          : "The complete DNS record list is not available yet. Reload to try again."}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="mt-2"
+                        onClick={() => window.location.reload()}
+                      >
+                        Reload DNS records
+                      </Button>
+                    </div>
                   )}
                 </section>
                 {!connected && (
@@ -564,7 +587,8 @@ export default function DomainManager({
                           <>
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                               First, we need to confirm the address belongs to you. If your DNS is
-                              managed by Cloudflare, we can add the TXT verification record for you.
+                              managed by Cloudflare, we can add the Linkeh ownership TXT record for
+                              you. Add the other records from the list or zone file as well.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void connect(domain.id)}>
@@ -590,7 +614,8 @@ export default function DomainManager({
                         {method === "auto" && (
                           <>
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                              If you approved the TXT record in Cloudflare, return here and check
+                              Cloudflare added the Linkeh ownership TXT record. Add the remaining
+                              certificate and routing records from the list or zone file, then check
                               verification. Approval alone doesn’t verify ownership.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
@@ -621,7 +646,8 @@ export default function DomainManager({
                               </p>
                             )}
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                              Add the DNS records above at your provider, then check ownership.
+                              Add all records from the list or import the zone file in one pass,
+                              then check ownership.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>

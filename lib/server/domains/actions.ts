@@ -72,12 +72,17 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
       ReturnType<ReturnType<typeof domainClient>["get"]>
     >["certificate"]["status"];
   } | null = null;
+  let providerDetailsError: string | null = null;
   const domainWithProviderDetails = rows[0];
   if (domainWithProviderDetails && options.includeProviderDetails) {
     try {
-      const domain = await domainClient().get(domainWithProviderDetails.hostname, {
-        signal: AbortSignal.timeout(8000),
-      });
+      const client = domainClient();
+      const request = { signal: AbortSignal.timeout(8000) };
+      // Older pending domains were saved before a Cloudflare hostname existed. Create it
+      // during the first DNS setup page load so certificate validation records are included.
+      const domain = domainWithProviderDetails.verifiedAt
+        ? await client.get(domainWithProviderDetails.hostname, request)
+        : await client.add(domainWithProviderDetails.hostname, request);
       initialDetails = {
         status: domain.status,
         records: domain.records,
@@ -85,7 +90,8 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
         certificate: domain.certificate.status,
       };
     } catch {
-      // The next connection check can retry provisioning or fetching the provider state.
+      providerDetailsError =
+        "Could not load the complete DNS record list. Reload this page to try again before adding records.";
     }
   }
   return {
@@ -94,6 +100,7 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
     domainConnectAvailable: domainConnectConfigured(),
     cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
     initialDetails,
+    providerDetailsError,
     canAdd: await hasDomainAccess(profile.id),
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
@@ -152,11 +159,38 @@ export async function addCustomDomain(input: string, profileId: string) {
       error: "That domain is already registered or could not be added.",
     };
   }
+  let providerDetails: {
+    status: Awaited<ReturnType<ReturnType<typeof domainClient>["add"]>>["status"];
+    records: Awaited<ReturnType<ReturnType<typeof domainClient>["add"]>>["records"];
+    issues: Awaited<ReturnType<ReturnType<typeof domainClient>["add"]>>["issues"];
+    certificate: Awaited<
+      ReturnType<ReturnType<typeof domainClient>["add"]>
+    >["certificate"]["status"];
+  };
+  try {
+    // Provision the pending Cloudflare hostname now so its certificate TXT records are
+    // available with the Linkeh ownership and CNAME records in the initial setup step.
+    const domain = await domainClient().add(hostname, { signal: AbortSignal.timeout(8000) });
+    providerDetails = {
+      status: domain.status,
+      records: domain.records,
+      issues: domain.issues,
+      certificate: domain.certificate.status,
+    };
+  } catch (error) {
+    console.error("Could not prepare custom domain DNS records", error);
+    await db
+      .delete(customDomains)
+      .where(and(eq(customDomains.id, id), eq(customDomains.profileId, profile.id)));
+    return {
+      ok: false as const,
+      error: "Couldn’t prepare the complete DNS record list right now. Please try again shortly.",
+    };
+  }
   return {
     ok: true as const,
     domain: { id, hostname, status: "pending" as const, verificationTxt: `linkeh-verify=${id}` },
-    instructions:
-      "Add the TXT record at _linkeh-verification.<domain>. Domain verification and Cloudflare for SaaS routing must be completed by an operator before this domain serves a profile.",
+    providerDetails,
   };
 }
 
@@ -171,10 +205,10 @@ export async function removeCustomDomain(domainId: string, profileId: string) {
     .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
     .limit(1);
   if (!domain) return { ok: false as const, error: "Domain not found." };
-  if (domain.verifiedAt) {
-    try {
-      await domainClient().remove(domain.hostname);
-    } catch {
+  try {
+    await domainClient().remove(domain.hostname);
+  } catch {
+    if (domain.verifiedAt) {
       return { ok: false as const, error: "Could not disconnect this domain. Please try again." };
     }
   }
