@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as ops from "@/lib/server/agents/operations";
+import { profileDocumentV1Schema } from "@/lib/profile/schema";
 
 const page = z
   .string()
@@ -34,6 +35,18 @@ function tool<S extends z.ZodRawShape>(
 
 export const agentTools: AgentTool[] = [
   tool({
+    name: "create_page",
+    title: "Create page",
+    description:
+      "Create a new Linkeh page with the requested username. The new page starts as an unpublished draft.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      username: z.string().trim().min(1).max(30).describe("Username for the new page."),
+    }),
+    run: (userId, input) => ops.createPage(userId, input.username),
+  }),
+  tool({
     name: "list_pages",
     title: "List pages",
     description: "List the Linkeh pages owned by the authenticated account.",
@@ -41,6 +54,31 @@ export const agentTools: AgentTool[] = [
     readOnly: true,
     input: z.object({}),
     run: (userId) => ops.listPages(userId),
+  }),
+  tool({
+    name: "get_profile",
+    title: "Get page profile",
+    description:
+      "Read a page's complete editable profile document, including profile details, theme, groups, and content blocks.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.getProfile(userId, input.page),
+  }),
+  tool({
+    name: "update_profile",
+    title: "Update page profile",
+    description:
+      "Replace a page's editable profile document and optionally change its username. Send the complete document returned by get_profile; publishing also publishes all draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      username: z.string().trim().min(1).max(30).optional(),
+      document: profileDocumentV1Schema,
+      publish,
+    }),
+    run: (userId, input) => ops.updateProfile(userId, input),
   }),
   tool({
     name: "list_links",
@@ -115,6 +153,30 @@ export const agentTools: AgentTool[] = [
         .describe("Optional label; defaults to the destination host."),
     }),
     run: (userId, input) => ops.createShortLink(userId, input),
+  }),
+  tool({
+    name: "update_short_link",
+    title: "Update short link",
+    description:
+      "Change a short link's destination, title, or active state using its id from list_short_links.",
+    method: "POST",
+    readOnly: false,
+    input: z
+      .object({
+        page,
+        id: z.string().min(1).max(80),
+        destination: z.string().max(2048).optional(),
+        title: z.string().trim().min(1).max(100).optional(),
+        active: z.boolean().optional(),
+      })
+      .refine(
+        (input) =>
+          input.destination !== undefined ||
+          input.title !== undefined ||
+          input.active !== undefined,
+        "Provide destination, title, or active.",
+      ),
+    run: (userId, input) => ops.updateShortLink(userId, input),
   }),
 ];
 
