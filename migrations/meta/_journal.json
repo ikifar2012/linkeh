@@ -155,6 +155,13 @@
       "when": 1796075533280,
       "tag": "0021_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796161933280,
+      "tag": "0022_oauth_provider",
+      "breakpoints": true
     }
   ]
 }

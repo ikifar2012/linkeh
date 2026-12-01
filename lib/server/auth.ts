@@ -9,12 +9,17 @@ import {
 import { recoveryTokenUser, consumeRecoveryToken } from "@/lib/server/recovery/recovery-tokens";
 import { passkey } from "@better-auth/passkey";
 import { apiKey } from "@better-auth/api-key";
+import { mcp } from "@better-auth/mcp";
+import { jwt } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import * as schema from "@/db/schema";
 
+export const MCP_SCOPE = "linkeh:manage";
 const runtimeEnv = env as unknown as CloudflareEnv;
+export const MCP_RESOURCE = `${runtimeEnv.APP_URL.replace(/\/$/, "")}/api/mcp`;
+export const AUTH_ISSUER = `${runtimeEnv.APP_URL.replace(/\/$/, "")}/api/auth`;
 const db = drizzle(runtimeEnv.DB, { schema });
 export const auth = betterAuth({
   appName: "Linkeh",
@@ -32,11 +37,20 @@ export const auth = betterAuth({
       rateLimit: schema.rateLimits,
       passkey: schema.passkeys,
       apikey: schema.apikeys,
+      jwks: schema.jwks,
+      oauthClient: schema.oauthClients,
+      oauthResource: schema.oauthResources,
+      oauthClientResource: schema.oauthClientResources,
+      oauthRefreshToken: schema.oauthRefreshTokens,
+      oauthAccessToken: schema.oauthAccessTokens,
+      oauthConsent: schema.oauthConsents,
+      oauthClientAssertion: schema.oauthClientAssertions,
     },
   }),
   // The built-in endpoint permits deleting the final passkey. The studio uses
   // an atomic, ownership-checked action that keeps one sign-in method.
-  disabledPaths: ["/passkey/delete-passkey"],
+  // The JWT plugin's /token route would mint session JWTs with the same signing key as OAuth access tokens.
+  disabledPaths: ["/passkey/delete-passkey", "/token"],
   rateLimit: {
     storage: "database",
     window: 10,
@@ -47,6 +61,19 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    // Claude, ChatGPT and other MCP clients register themselves dynamically and
+    // sign in through /login; their tokens are bound to the MCP resource URL.
+    mcp({
+      loginPage: "/login",
+      consentPage: "/consent",
+      resource: MCP_RESOURCE,
+      scopes: ["openid", "offline_access", MCP_SCOPE],
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationDefaultApplicationType: "infer",
+      clientRegistrationDefaultScopes: ["openid", "offline_access", MCP_SCOPE],
+    }),
     apiKey({
       defaultPrefix: "lnk_",
       requireName: true,

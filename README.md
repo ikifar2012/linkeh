@@ -230,6 +230,7 @@ Set `ADMIN_USER_IDS` in `.dev.vars` for local development, or as a Worker secret
 Create a token in **Settings → AI agents**, then let any agent add links and short links for you.
 
 - **MCP:** connect a client to `https://<app-origin>/api/mcp` (Streamable HTTP) with `Authorization: Bearer lnk_…`.
+- **Chat apps (Claude, ChatGPT):** add the MCP URL as a custom connector. The server is an OAuth 2.1 provider (`@better-auth/mcp`) with dynamic client registration, PKCE, and a consent page at `/consent`; discovery lives at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server/api/auth`. ChatGPT limits custom MCP connectors to some plans.
 - **REST:** `POST /api/agent/<tool>` with a JSON body (`GET` for read-only tools); the spec is at `/api/agent/openapi.json`.
 - **Tools:** `list_pages`, `list_links`, `add_link`, `remove_link`, `list_short_links`, `create_short_link`.
 

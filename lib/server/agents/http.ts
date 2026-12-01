@@ -1,3 +1,6 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import { isAccountDeleting } from "@/lib/server/account/queries";
+import { AUTH_ISSUER, auth, MCP_RESOURCE, MCP_SCOPE } from "@/lib/server/auth";
 import { authenticateAgent } from "@/lib/server/agents/tokens";
 
 export const AGENT_HEADERS = {
@@ -25,6 +28,31 @@ export async function requireAgent(request: Request): Promise<string | Response>
     401,
     { "WWW-Authenticate": 'Bearer realm="linkeh"' },
   );
+}
+
+/**
+ * Accepts either a `lnk_` API token or an OAuth access token issued to an MCP
+ * client such as Claude or ChatGPT. Unauthenticated requests get the RFC 9728
+ * challenge that starts the client's OAuth flow.
+ */
+export async function withAgent(
+  request: Request,
+  run: (userId: string) => Promise<Response>,
+): Promise<Response> {
+  if (/^Bearer\s+lnk_/.test(request.headers.get("Authorization") ?? "")) {
+    const userId = await requireAgent(request);
+    return userId instanceof Response ? userId : run(userId);
+  }
+  return requireMcpAuth(
+    auth,
+    async (_request, claims) => {
+      const userId = claims.sub;
+      if (!userId || (await isAccountDeleting(userId)))
+        return agentJson({ error: "Invalid access token." }, 401);
+      return run(userId);
+    },
+    { resource: MCP_RESOURCE, issuer: AUTH_ISSUER, requiredScopes: [MCP_SCOPE] },
+  )(request);
 }
 
 export async function readJsonBody(

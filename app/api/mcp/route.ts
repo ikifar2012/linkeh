@@ -1,4 +1,4 @@
-import { agentJson, readJsonBody, requireAgent } from "@/lib/server/agents/http";
+import { agentJson, readJsonBody, withAgent } from "@/lib/server/agents/http";
 import { agentTools, runAgentTool, toolJsonSchema } from "@/lib/server/agents/tools";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +45,7 @@ async function handle(userId: string, message: RpcRequest) {
           annotations: {
             readOnlyHint: tool.readOnly,
             destructiveHint: tool.name === "remove_link",
+            openWorldHint: false,
           },
         })),
       });
@@ -68,9 +69,11 @@ async function handle(userId: string, message: RpcRequest) {
   }
 }
 
-export async function POST(request: Request) {
-  const userId = await requireAgent(request);
-  if (userId instanceof Response) return userId;
+export function POST(request: Request) {
+  return withAgent(request, (userId) => respond(request, userId));
+}
+
+async function respond(request: Request, userId: string) {
   const body = await readJsonBody(request);
   if (!body.ok) return agentJson(rpcError(null, -32700, "Parse error"), 400);
   const messages = Array.isArray(body.value) ? body.value : [body.value];

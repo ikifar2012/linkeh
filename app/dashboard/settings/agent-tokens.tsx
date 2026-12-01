@@ -117,11 +117,19 @@ export function AgentTokens() {
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
         Let an AI agent manage your page for you, so you never have to edit links by hand.
       </p>
-      <ol className="mt-4 grid max-w-xl list-decimal gap-1.5 pl-5 text-sm leading-6 text-muted-foreground">
+      <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+        <strong className="font-medium text-ink">Chat apps (Claude, ChatGPT):</strong> add the MCP
+        URL below as a custom connector and approve the sign-in. No token needed. ChatGPT only
+        allows custom connectors on some plans.
+      </p>
+      <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+        <strong className="font-medium text-ink">Coding agents and scripts:</strong>
+      </p>
+      <ol className="mt-1 grid max-w-xl list-decimal gap-1.5 pl-5 text-sm leading-6 text-muted-foreground">
         <li>Create a token below and copy it. It is shown only once.</li>
         <li>
-          Add the server below to your agent (Claude, ChatGPT, Cursor, Codex, and other MCP
-          clients).
+          Add the server below to an MCP client that supports custom headers (Claude Code, Cursor,
+          VS Code, Codex), or call the REST API.
         </li>
         <li>
           Ask in plain language, for example: “Add https://example.com to my Linkeh page as ‘My
