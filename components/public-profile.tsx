@@ -101,13 +101,15 @@ export function PublicProfile({
                     filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
                   }}
                 />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-                  }}
-                />
-                <ProfileScrollFrost />
+                <div className="absolute inset-0 overflow-hidden">
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+                    }}
+                  />
+                  <ProfileScrollFrost />
+                </div>
               </div>
             </div>
           )}
