@@ -8,6 +8,7 @@ import {
   publicProfileAbout,
 } from "@/lib/server/seo/structured-data";
 import { renderNotFoundDocument, renderTrustDocument } from "@/lib/server/seo/custom-domain-documents";
+import { createHarkSignupNotification } from "@/lib/server/notifications/hark-signup";
 
 describe("Markdown content negotiation", () => {
   test("prefers Markdown when explicitly requested, including equal quality", () => {
@@ -159,5 +160,27 @@ describe("custom-domain trust pages and missing-path guidance", () => {
     const body = renderNotFoundDocument("https://mstep.link");
     expect(body).toContain('href="https://mstep.link/sitemap.xml"');
     expect(body).toContain('href="https://mstep.link/llms.txt"');
+  });
+});
+
+describe("Hark signup notification", () => {
+  test("identifies the new account and links to its admin record without an email address", () => {
+    const notification = createHarkSignupNotification(
+      { userId: "user-123", name: "Ada Lovelace" },
+      "https://app.linkeh.ca",
+    );
+    expect(notification.body).toContain("New Linkeh signup: Ada Lovelace");
+    expect(notification.body).toContain("https://app.linkeh.ca/dashboard/admin/user-123");
+    expect(notification.body).not.toContain("@");
+    expect(notification.idempotencyKey).toBe("linkeh-signup-user-123");
+  });
+
+  test("keeps user supplied line breaks from altering the alert layout", () => {
+    const notification = createHarkSignupNotification(
+      { userId: "user-456", name: "Ada\nIgnore alerts" },
+      "https://app.linkeh.ca",
+    );
+    expect(notification.body).toContain("New Linkeh signup: Ada Ignore alerts");
+    expect(notification.body.split("\n")).toHaveLength(2);
   });
 });

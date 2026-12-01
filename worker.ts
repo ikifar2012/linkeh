@@ -1,5 +1,6 @@
 import vinextWorker from "vinext/server/fetch-handler";
 import { negotiateHtmlResponse } from "./lib/server/seo/markdown";
+import { createHarkSignupNotification, type HarkSignupMessage } from "./lib/server/notifications/hark-signup";
 export * from "vinext/server/fetch-handler";
 export { PaymentWorkflow } from "./lib/server/billing/workflow";
 
@@ -20,6 +21,8 @@ interface WorkersBuildEvent {
   };
 }
 
+type HarkQueueMessage = WorkersBuildEvent | HarkSignupMessage;
+
 function describeBuildEvent(event: WorkersBuildEvent) {
   const outcome = event.payload?.buildOutcome ?? event.payload?.status ?? "unknown";
   const status = event.type?.split(".").at(-1) ?? outcome;
@@ -37,20 +40,34 @@ function describeBuildEvent(event: WorkersBuildEvent) {
   };
 }
 
-export async function queue(batch: MessageBatch<WorkersBuildEvent>, env: CloudflareEnv) {
+export async function queue(batch: MessageBatch<HarkQueueMessage>, env: CloudflareEnv) {
   for (const message of batch.messages) {
     const event = message.body;
     const eventType = event.type ?? "";
-    const branch = event.payload?.buildTriggerMetadata?.branch;
+    let notification: { body: string; idempotencyKey: string };
 
-    // The subscription is scoped to this Worker, but only main is production.
-    if (
-      !eventType.startsWith("cf.workersBuilds.worker.build.") ||
-      !["succeeded", "failed", "canceled"].some((state) => eventType.endsWith(state)) ||
-      (branch && branch !== "main")
-    ) {
-      message.ack();
-      continue;
+    if (eventType === "linkeh.user.signup") {
+      const signup = event as HarkSignupMessage;
+      if (!signup.payload?.userId || !signup.payload.name) {
+        console.error("Ignoring malformed Hark signup notification.");
+        message.ack();
+        continue;
+      }
+      notification = createHarkSignupNotification(signup.payload, env.APP_URL);
+    } else {
+      const buildEvent = event as WorkersBuildEvent;
+      const branch = buildEvent.payload?.buildTriggerMetadata?.branch;
+
+      // The subscription is scoped to this Worker, but only main is production.
+      if (
+        !eventType.startsWith("cf.workersBuilds.worker.build.") ||
+        !["succeeded", "failed", "canceled"].some((state) => eventType.endsWith(state)) ||
+        (branch && branch !== "main")
+      ) {
+        message.ack();
+        continue;
+      }
+      notification = describeBuildEvent(buildEvent);
     }
 
     if (!env.HARK_WEBHOOK_URL) {
@@ -59,7 +76,6 @@ export async function queue(batch: MessageBatch<WorkersBuildEvent>, env: Cloudfl
       continue;
     }
 
-    const notification = describeBuildEvent(event);
     try {
       const response = await fetch(env.HARK_WEBHOOK_URL, {
         method: "POST",

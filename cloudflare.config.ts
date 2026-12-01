@@ -81,6 +81,7 @@ export default defineConfig(({ mode, isPreview }) => {
         ),
         CLOUDFLARE_API_TOKEN: bindings.secret(),
         HARK_WEBHOOK_URL: bindings.secret(),
+        HARK_SIGNUP_QUEUE: bindings.queue({ name: "linkeh-build-events" }),
         // Add DOMAIN_CONNECT_PRIVATE_KEY as a secret binding when Domain Connect is enabled.
         DOMAIN_CONNECT_KEY_HOST: bindings.text(process.env.DOMAIN_CONNECT_KEY_HOST ?? ""),
         CLOUDFLARE_ZONE_ID: bindings.secret(),

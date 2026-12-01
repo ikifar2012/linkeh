@@ -151,7 +151,7 @@ To validate without provisioning, migrating, or uploading, run `bun run build` f
 
 ### Production deploy alerts with Hark
 
-The deploy script ensures the Cloudflare queues `linkeh-build-events` and `linkeh-build-events-dlq` exist before deploying. The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It filters out builds from branches other than `main`, retries failed deliveries five times, and sends exhausted messages to `linkeh-build-events-dlq`.
+The deploy script ensures the Cloudflare queues `linkeh-build-events` and `linkeh-build-events-dlq` exist before deploying. The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It also queues a signup alert after a new account verifies its first recovery email. Signup alerts include the account name and a link to its admin record, but not the recovery email address. Failed deliveries retry five times, then go to `linkeh-build-events-dlq`.
 
 1. Create a Hark webhook service and store its webhook URL as the `HARK_WEBHOOK_URL` runtime secret for the `linkeh` Worker. Treat the URL as a credential; do not commit it or put it in build variables.
 2. Deploy the Worker so the script creates both queues and installs the consumer binding.
