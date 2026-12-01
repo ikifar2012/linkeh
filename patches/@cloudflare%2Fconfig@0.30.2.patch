@@ -1,0 +1,13 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 1b2c89987856a93a706320c9d462c843047ec358..51cc408299520358af17bd0bc4e016c3f5f0c6f9 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1142,7 +1142,7 @@ function convertBindingsAndAssets(config, result) {
+ 				durableObjectBindings.push({
+ 					name,
+ 					class_name: binding.exportName,
+-					script_name: binding.worker
++					...(binding.worker !== config.name && { script_name: binding.worker })
+ 				});
+ 				break;
+ 			case "flagship":
