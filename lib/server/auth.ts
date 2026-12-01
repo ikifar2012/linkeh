@@ -68,6 +68,7 @@ export const auth = betterAuth({
       loginPage: "/login",
       consentPage: "/consent",
       resource: MCP_RESOURCE,
+      accessTokenExpiresIn: 900,
       scopes: ["openid", "offline_access", MCP_SCOPE],
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,

@@ -6,7 +6,13 @@ import Copy from "lucide-react/icons/copy";
 import Check from "lucide-react/icons/check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createAgentToken, loadAgentTokens, revokeAgentToken } from "./agent-actions";
+import {
+  createAgentToken,
+  loadAgentTokens,
+  loadConnections,
+  revokeAgentConnection,
+  revokeAgentToken,
+} from "./agent-actions";
 
 type Token = {
   id: string;
@@ -15,6 +21,7 @@ type Token = {
   createdAt: number;
   lastUsedAt: number | null;
 };
+type Connection = { id: string; name: string; createdAt: number };
 const formatDate = (value: number) =>
   new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value),
@@ -49,6 +56,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 export function AgentTokens() {
   const [tokens, setTokens] = useState<Token[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
   const [name, setName] = useState("");
   const [fresh, setFresh] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,10 +64,22 @@ export function AgentTokens() {
   const [origin, setOrigin] = useState("");
   useEffect(() => {
     setOrigin(window.location.origin);
+    void loadConnections().then(setConnections, () => undefined);
     void loadAgentTokens()
       .then(setTokens)
       .catch(() => setError("Couldn’t load your tokens."));
   }, []);
+  async function disconnect(id: string) {
+    setBusy(true);
+    try {
+      await revokeAgentConnection(id);
+      setConnections(await loadConnections());
+    } catch {
+      setError("Couldn’t disconnect the app. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -192,6 +212,35 @@ export function AgentTokens() {
         <p role="alert" className="mt-4 text-sm text-danger">
           {error}
         </p>
+      )}
+      {connections.length > 0 && (
+        <div className="mt-6 max-w-xl">
+          <h3 className="text-sm font-medium">Connected apps</h3>
+          <ul className="mt-2 grid gap-2">
+            {connections.map((connection) => (
+              <li
+                key={connection.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3"
+              >
+                <span className="min-w-0 text-sm">
+                  {connection.name}{" "}
+                  <span className="text-xs text-muted-foreground">
+                    · connected {formatDate(connection.createdAt)}
+                  </span>
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void disconnect(connection.id)}
+                  aria-label={`Disconnect ${connection.name}`}
+                >
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {tokens.length > 0 && (
         <ul className="mt-4 grid gap-2">

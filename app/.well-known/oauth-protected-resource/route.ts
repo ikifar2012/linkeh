@@ -1,7 +1,5 @@
-import {
-  protectedResourceMetadata,
-  resourceMetadataPreflight,
-} from "@/lib/server/agents/resource-metadata";
+import { auth } from "@/lib/server/auth";
 
-export const GET = protectedResourceMetadata;
-export const OPTIONS = resourceMetadataPreflight;
+// The MCP plugin serves its own RFC 9728 metadata; Next only has to route to it.
+export const GET = (request: Request) => auth.handler(request);
+export const OPTIONS = GET;
