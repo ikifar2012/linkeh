@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Bot from "lucide-react/icons/bot";
+import Copy from "lucide-react/icons/copy";
+import Check from "lucide-react/icons/check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createAgentToken, loadAgentTokens, revokeAgentToken } from "./agent-actions";
@@ -17,6 +19,33 @@ const formatDate = (value: number) =>
   new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value),
   );
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("error");
+    }
+  }
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => void copy()} disabled={!value}>
+        {state === "copied" ? (
+          <Check size={16} aria-hidden="true" />
+        ) : (
+          <Copy size={16} aria-hidden="true" />
+        )}
+        {state === "copied" ? "Copied" : label}
+      </Button>
+      <span role="status" className={state === "error" ? "text-sm text-danger" : "sr-only"}>
+        {state === "error" ? "Couldn’t copy. Select the text to copy it." : ""}
+      </span>
+    </>
+  );
+}
 
 export function AgentTokens() {
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -62,6 +91,16 @@ export function AgentTokens() {
       setBusy(false);
     }
   }
+  const mcpUrl = origin ? `${origin}/api/mcp` : "/api/mcp";
+  const config = JSON.stringify(
+    {
+      mcpServers: {
+        linkeh: { url: mcpUrl, headers: { Authorization: `Bearer ${fresh || "YOUR_TOKEN"}` } },
+      },
+    },
+    null,
+    2,
+  );
   return (
     <section
       className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-6"
@@ -76,12 +115,41 @@ export function AgentTokens() {
         </h2>
       </div>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-        Give an AI agent a token and it can add links to your page and create short links for you.
-        Connect MCP clients to <code className="break-all">{origin}/api/mcp</code>, or read the{" "}
-        <a className="underline" href="/api/agent/openapi.json">
-          OpenAPI description
-        </a>
-        . Tokens can change your page, so treat them like passwords.
+        Let an AI agent manage your page for you, so you never have to edit links by hand.
+      </p>
+      <ol className="mt-4 grid max-w-xl list-decimal gap-1.5 pl-5 text-sm leading-6 text-muted-foreground">
+        <li>Create a token below and copy it. It is shown only once.</li>
+        <li>
+          Add the server below to your agent (Claude, ChatGPT, Cursor, Codex, and other MCP
+          clients).
+        </li>
+        <li>
+          Ask in plain language, for example: “Add https://example.com to my Linkeh page as ‘My
+          site’” or “Make a short link called summer that points to https://example.com/sale”.
+        </li>
+      </ol>
+      <div className="mt-4 max-w-xl rounded-lg border border-line p-3">
+        <p className="text-sm font-medium">MCP server</p>
+        <code className="mt-1 block break-all text-sm">{mcpUrl}</code>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <CopyButton value={mcpUrl} label="Copy URL" />
+          <CopyButton value={config} label="Copy config" />
+        </div>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          The config uses the token you just created, or a placeholder until you create one. Agents
+          without MCP can use the{" "}
+          <a className="underline" href="/api/agent/openapi.json">
+            REST API
+          </a>{" "}
+          with the same token.
+        </p>
+      </div>
+      <p className="mt-4 max-w-xl text-xs leading-5 text-muted-foreground">
+        Agents can list, add and remove links, and create short links. Short links need a
+        subscription or trial and a connected custom domain. Links on a published page go live
+        immediately, along with any other unpublished edits you have. Each token has full access to
+        your pages and is limited to 60 requests a minute, so treat it like a password and revoke it
+        if it leaks.
       </p>
       <form className="mt-4 flex max-w-md flex-wrap gap-3" onSubmit={create}>
         <label className="sr-only" htmlFor="agent-token-name">
@@ -103,10 +171,13 @@ export function AgentTokens() {
         <div role="status" className="mt-4 rounded-lg border border-line p-3 text-sm">
           <p className="font-medium">Copy your token now. It won’t be shown again.</p>
           <code className="mt-2 block break-all select-all">{fresh}</code>
+          <div className="mt-2">
+            <CopyButton value={fresh} label="Copy token" />
+          </div>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-sm text-red-600">
+        <p role="alert" className="mt-4 text-sm text-danger">
           {error}
         </p>
       )}
