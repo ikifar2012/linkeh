@@ -91,6 +91,30 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.listLinks(userId, input.page),
   }),
   tool({
+    name: "list_tabs",
+    title: "List page tabs",
+    description:
+      "List a page's tabs (link groups), including their ids, names, and the number of links or headings in each tab.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listTabs(userId, input.page),
+  }),
+  tool({
+    name: "create_tab",
+    title: "Create page tab",
+    description:
+      "Create an empty tab (link group) on a page. You can then place links or headings in it by using the tab id in update_profile or the tab name as the group in add_link. Publishing also publishes any other pending draft changes.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      name: z.string().trim().min(1).max(40).describe("Name shown for the new tab."),
+      publish,
+    }),
+    run: (userId, input) => ops.createTab(userId, input),
+  }),
+  tool({
     name: "add_link",
     title: "Add link to page",
     description:

@@ -72,24 +72,20 @@ export async function createPage(userId: string, username: string): Promise<Agen
   const now = Date.now();
   try {
     await db.batch([
-      db
-        .insert(profiles)
-        .values({
-          id,
-          ownerId: userId,
-          username: validated.username,
-          createdAt: now,
-          updatedAt: now,
-        }),
-      db
-        .insert(profileDocuments)
-        .values({
-          profileId: id,
-          draftJson: JSON.stringify(defaultProfileDocument),
-          draftUsername: validated.username,
-          draftRevision: 1,
-          updatedAt: now,
-        }),
+      db.insert(profiles).values({
+        id,
+        ownerId: userId,
+        username: validated.username,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      db.insert(profileDocuments).values({
+        profileId: id,
+        draftJson: JSON.stringify(defaultProfileDocument),
+        draftUsername: validated.username,
+        draftRevision: 1,
+        updatedAt: now,
+      }),
     ]);
   } catch {
     return fail("That username may already be taken, or the page could not be created.", 409);
@@ -224,6 +220,46 @@ export async function listLinks(userId: string, pageName?: string): Promise<Agen
       ),
     },
   };
+}
+
+export async function listTabs(userId: string, pageName?: string): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const loaded = await loadDocument(resolved.page.id);
+  if (!loaded)
+    return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      tabs: (loaded.document.linkGroups ?? []).map((group) => ({
+        id: group.id,
+        name: group.name,
+        blockCount: loaded.document.blocks.filter(
+          (block) =>
+            (block.type === "link" || block.type === "heading") && block.data.groupId === group.id,
+        ).length,
+      })),
+    },
+  };
+}
+
+export async function createTab(
+  userId: string,
+  input: { page?: string; name: string; publish?: boolean },
+): Promise<AgentResult<unknown>> {
+  const name = input.name.trim();
+  const id = `group-${crypto.randomUUID().slice(0, 8)}`;
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    const groups = (document.linkGroups ??= []);
+    if (groups.length >= 12) return "This page already has the maximum number of tabs.";
+    if (groups.some((group) => group.name.toLowerCase() === name.toLowerCase()))
+      return `A tab named "${name}" already exists on this page.`;
+    groups.push({ id, name });
+    const valid = safeMigrateProfileDocument(document);
+    return valid.success ? null : valid.error;
+  });
+  return result.ok ? { ok: true, data: { id, name, ...result.data } } : result;
 }
 
 const MAX_ATTEMPTS = 3;
