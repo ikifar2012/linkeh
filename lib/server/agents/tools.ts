@@ -288,7 +288,7 @@ export const agentTools: AgentTool[] = [
     name: "add_link",
     title: "Add link to page",
     description:
-      "Add a link button to the end of a user's link page. Publishing also publishes any other pending draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
+      "Add a link button to the end of a user's link page. Optionally include promoCode to show visitors a copy-first dialog before they open the destination. Publishing also publishes any other pending draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
     method: "POST",
     readOnly: false,
     input: z.object({
@@ -296,6 +296,13 @@ export const agentTools: AgentTool[] = [
       title: z.string().trim().min(1).max(120).describe("Button label shown to visitors."),
       url: z.string().max(2048).describe("Full HTTP or HTTPS destination."),
       description: z.string().max(240).optional().describe("Optional short caption."),
+      promoCode: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("Optional code visitors must copy before continuing to the destination."),
       group: z
         .string()
         .trim()

@@ -667,6 +667,7 @@ export async function addLink(
     title: string;
     url: string;
     description?: string;
+    promoCode?: string;
     group?: string;
     publish?: boolean;
   },
@@ -696,6 +697,7 @@ export async function addLink(
         title: input.title,
         url: url.data,
         ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+        ...(input.promoCode?.trim() ? { promoCode: input.promoCode.trim() } : {}),
         ...(groupId ? { groupId } : {}),
       },
     });

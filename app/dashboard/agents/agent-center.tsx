@@ -148,7 +148,7 @@ Use OAuth when the client supports Linkeh's connector sign-in. Otherwise, config
 
 - Start with list_pages. If I have multiple pages, ask which page I mean before changing anything.
 - Use create_page when I ask for a new page. Use get_profile before update_profile and preserve content I did not ask you to change.
-- Use list_tabs and create_tab for tabs. Use add_link and remove_link for page links; use create_short_link and update_short_link for short links.
+- Use list_tabs and create_tab for tabs. Use add_link and remove_link for page links; add_link accepts an optional promoCode to show a copy-first dialog before visitors continue to the destination. Use create_short_link and update_short_link for short links.
 - Use import_linktree only for a public Linktree profile. For a damaged draft, check get_profile_recovery_status before restore_published_draft.
 - Use get_subscription_status before paid features. For domains, show me the DNS records from add_custom_domain, and don't say the domain is connected until its status is active. Only remove a domain when I ask.
 - Use get_analytics for metrics and export_analytics when I ask for a CSV or PDF report.
