@@ -3,7 +3,12 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { PublicProfile } from "@/components/public-profile";
-import { profileForHost, profileMetadata, marketingUrl } from "@/lib/server/profile/view";
+import {
+  profileCanonicalUrl,
+  profileForHost,
+  profileMetadata,
+  marketingUrl,
+} from "@/lib/server/profile/view";
 
 // The permitted profile depends on the request host, so never cache by path alone.
 export const dynamic = "force-dynamic";
@@ -26,7 +31,13 @@ export async function generateMetadata(props: ProfileParams): Promise<Metadata> 
 }
 
 export default async function ProfilePage(props: ProfileParams) {
-  const { profile, marketingHref } = await loadVisibleProfile(props);
+  const { profile, host, baseDomain, marketingHref } = await loadVisibleProfile(props);
   if (!profile) notFound();
-  return <PublicProfile profile={profile} marketingHref={marketingHref} />;
+  return (
+    <PublicProfile
+      profile={profile}
+      marketingHref={marketingHref}
+      profileUrl={profileCanonicalUrl(profile, host, baseDomain)}
+    />
+  );
 }

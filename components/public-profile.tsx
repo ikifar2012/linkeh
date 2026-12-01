@@ -23,14 +23,17 @@ import {
 } from "@/components/motion-profile-link";
 import type { PublishedProfile } from "@/lib/server/profile/view";
 import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
+import { personStructuredData, publicProfileAbout } from "@/lib/server/seo/structured-data";
 
 export function PublicProfile({
   profile,
   marketingHref,
+  profileUrl,
   preview = false,
 }: {
   profile: PublishedProfile;
   marketingHref: string;
+  profileUrl?: string;
   preview?: boolean;
 }) {
   const { document } = profile;
@@ -55,6 +58,19 @@ export function PublicProfile({
       block,
       delay: contentStart + index * 100,
     }));
+  const sameAs = socialBlocks.flatMap((block) => block.data.items.map((item) => item.url));
+  const personData = profileUrl
+    ? personStructuredData({
+        name: document.profile.displayName,
+        description: document.profile.bio || `Public profile for ${document.profile.displayName}.`,
+        url: profileUrl,
+        image: document.profile.avatar
+          ? new URL(document.profile.avatar, profileUrl).toString()
+          : undefined,
+        sameAs,
+      })
+    : undefined;
+  const about = publicProfileAbout(document.profile.displayName);
   return (
     <ProfileScrollProvider>
       <ProfileEntranceProvider>
@@ -78,6 +94,14 @@ export function PublicProfile({
             } as CSSProperties
           }
         >
+          {personData && (
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify(personData).replace(/</g, "\\u003c"),
+              }}
+            />
+          )}
           {!preview && <ProfileEntranceOverlay />}
           {document.theme.font.startsWith("google:") && (
             <link
@@ -349,6 +373,16 @@ export function PublicProfile({
                   >
                     Made with Linkeh
                   </a>
+                )}
+                {!preview && (
+                  <details className="mx-auto mt-2 max-w-xl px-4 text-center text-xs leading-6 opacity-70">
+                    <summary className="cursor-pointer py-2 underline decoration-dotted underline-offset-4">
+                      About this page
+                    </summary>
+                    <div className="space-y-3 pb-5 text-left">
+                      {about.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                    </div>
+                  </details>
                 )}
               </div>
             </div>

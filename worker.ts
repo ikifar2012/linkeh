@@ -1,4 +1,5 @@
 import vinextWorker from "vinext/server/fetch-handler";
+import { negotiateHtmlResponse } from "./lib/server/seo/markdown";
 export * from "vinext/server/fetch-handler";
 export { PaymentWorkflow } from "./lib/server/billing/workflow";
 
@@ -80,4 +81,11 @@ export async function queue(batch: MessageBatch<WorkersBuildEvent>, env: Cloudfl
   }
 }
 
-export default { ...vinextWorker, queue };
+export default {
+  ...vinextWorker,
+  async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    const response = await vinextWorker.fetch(request, env, ctx);
+    return negotiateHtmlResponse(response, request.headers.get("accept"));
+  },
+  queue,
+};
