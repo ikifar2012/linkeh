@@ -1,8 +1,13 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, profileDocuments, shortLinks } from "@/db/schema";
-import { migrateProfileDocument, safeMigrateProfileDocument } from "@/lib/profile/schema";
+import { customDomains, profileDocuments, profiles, shortLinks } from "@/db/schema";
+import {
+  defaultProfileDocument,
+  migrateProfileDocument,
+  safeMigrateProfileDocument,
+  type ProfileDocument,
+} from "@/lib/profile/schema";
 import { webLinkSchema } from "@/lib/profile/url";
 import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { publishProfileForUser, saveProfileForUser } from "@/lib/server/profile/editor";
@@ -10,6 +15,7 @@ import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { listOwnedProfiles } from "@/lib/server/profile/selected";
 import { creatorAddress } from "@/lib/profile/address";
+import { validateUsername } from "@/lib/username";
 
 const db = drizzle(env.DB);
 
@@ -52,6 +58,125 @@ export async function listPages(userId: string): Promise<AgentResult<unknown>> {
       })),
     },
   };
+}
+
+export async function createPage(userId: string, username: string): Promise<AgentResult<unknown>> {
+  if (await recoverySetupRequired(userId))
+    return fail(
+      "Finish account recovery setup at /recovery/setup before using the agent API.",
+      403,
+    );
+  const validated = validateUsername(username);
+  if (!validated.ok) return fail(validated.error);
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  try {
+    await db.batch([
+      db
+        .insert(profiles)
+        .values({
+          id,
+          ownerId: userId,
+          username: validated.username,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      db
+        .insert(profileDocuments)
+        .values({
+          profileId: id,
+          draftJson: JSON.stringify(defaultProfileDocument),
+          draftUsername: validated.username,
+          draftRevision: 1,
+          updatedAt: now,
+        }),
+    ]);
+  } catch {
+    return fail("That username may already be taken, or the page could not be created.", 409);
+  }
+  return {
+    ok: true,
+    data: {
+      username: validated.username,
+      status: "active",
+      url: creatorAddress(validated.username, env.BASE_DOMAIN, env.APP_URL),
+    },
+  };
+}
+
+export async function getProfile(userId: string, pageName?: string): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const loaded = await loadDocument(resolved.page.id);
+  if (!loaded)
+    return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+  return {
+    ok: true,
+    data: {
+      username: loaded.doc.draftUsername ?? resolved.page.username,
+      publishedUsername: loaded.doc.publishedJson ? resolved.page.username : null,
+      revision: loaded.doc.draftRevision,
+      published: loaded.doc.publishedJson !== null,
+      hasUnpublishedChanges:
+        loaded.doc.publishedJson !== null &&
+        loaded.doc.publishedRevision !== loaded.doc.draftRevision,
+      document: loaded.document,
+    },
+  };
+}
+
+export async function updateProfile(
+  userId: string,
+  input: { page?: string; username?: string; document: ProfileDocument; publish?: boolean },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const loaded = await loadDocument(resolved.page.id);
+  if (!loaded)
+    return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+  const saved = await saveProfileForUser(userId, {
+    profileId: resolved.page.id,
+    username: input.username ?? loaded.doc.draftUsername ?? resolved.page.username,
+    document: input.document,
+    revision: loaded.doc.draftRevision,
+  });
+  if (!saved.ok)
+    return fail(saved.error, /changed in another session/.test(saved.error) ? 409 : 400);
+  const shouldPublish = input.publish ?? loaded.doc.publishedJson !== null;
+  if (!shouldPublish)
+    return {
+      ok: true,
+      data: {
+        username: input.username ?? loaded.doc.draftUsername ?? resolved.page.username,
+        published: false,
+        revision: saved.revision,
+      },
+    };
+  try {
+    const result = await publishProfileForUser(userId, resolved.page.id, saved.revision);
+    if (!result.ok)
+      return {
+        ok: true,
+        data: { published: false, revision: saved.revision, publicationError: result.error },
+      };
+    return {
+      ok: true,
+      data: {
+        username: input.username ?? loaded.doc.draftUsername ?? resolved.page.username,
+        published: true,
+        revision: saved.revision,
+      },
+    };
+  } catch {
+    return {
+      ok: true,
+      data: {
+        published: null,
+        revision: saved.revision,
+        publicationError: "Publication status is unknown. Check the page before publishing again.",
+      },
+    };
+  }
 }
 
 async function loadDocument(profileId: string) {
@@ -278,4 +403,34 @@ export async function createShortLink(
       title,
     },
   };
+}
+
+export async function updateShortLink(
+  userId: string,
+  input: { page?: string; id: string; destination?: string; title?: string; active?: boolean },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  if (input.active === true && !(await hasPaidAccess(userId)))
+    return fail("Short links need an active Linkeh subscription or trial.", 402);
+  const values: Partial<typeof shortLinks.$inferInsert> = { updatedAt: Date.now() };
+  if (input.destination !== undefined) {
+    const destination = webLinkSchema.safeParse(input.destination);
+    if (!destination.success)
+      return fail("`destination` must be a full HTTP or HTTPS link without credentials.");
+    values.destination = destination.data;
+    values.title = input.title?.trim() || new URL(destination.data).hostname;
+  } else if (input.title !== undefined) {
+    const title = input.title.trim();
+    if (!title || title.length > 100) return fail("Keep the title between 1 and 100 characters.");
+    values.title = title;
+  }
+  if (input.active !== undefined) values.active = input.active;
+  const updated = await db
+    .update(shortLinks)
+    .set(values)
+    .where(and(eq(shortLinks.id, input.id), eq(shortLinks.profileId, resolved.page.id)))
+    .returning({ id: shortLinks.id, slug: shortLinks.slug });
+  if (!updated.length) return fail("Short link not found on this page.", 404);
+  return { ok: true, data: { ...updated[0], ...values } };
 }
