@@ -17,4 +17,5 @@ interface CloudflareEnv extends Cloudflare.Env {
   CLOUDFLARE_ZONE_ID?: string;
   CLOUDFLARE_CNAME_TARGET?: string;
   HARK_WEBHOOK_URL?: string;
+  HARK_SIGNUP_QUEUE: Queue<import("@/lib/server/notifications/hark-signup").HarkSignupMessage>;
 }

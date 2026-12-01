@@ -70,7 +70,9 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold text-ink">Service providers and sharing</h2>
           <p className="mt-2">
             We use Cloudflare for hosting, storage, security and domain services, and Nightmail for
-            recovery email delivery. Stripe processes subscription payments and receives your
+            recovery email delivery. Hark receives a new account’s name and internal account
+            identifier for operator signup notifications; the recovery email address is not sent
+            to Hark. Stripe processes subscription payments and receives your
             verified recovery email and billing information. Stripe retains customer and transaction
             records under its own retention practices; free trial grants are recorded with their
             dates and the administrator who granted or revoked them. A customer record may be reused
