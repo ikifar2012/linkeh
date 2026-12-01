@@ -20,6 +20,8 @@ import {
   addCustomDomain as addCustomDomainForUser,
   refreshCustomDomain as refreshCustomDomainForUser,
 } from "@/lib/server/domains/actions";
+import { loadAnalyticsForAgent } from "@/lib/server/analytics/dashboard";
+import { customAnalyticsPeriod, type AnalyticsRange } from "@/lib/profile/analytics-period";
 
 const db = drizzle(env.DB);
 
@@ -87,6 +89,26 @@ export async function listCustomDomains(
       })),
     },
   };
+}
+
+export async function getAnalytics(
+  userId: string,
+  input: { page?: string; range?: string; from?: string; to?: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  if (!(await hasPaidAccess(userId)))
+    return fail("Analytics require an active Linkeh subscription or trial.", 402);
+  if ((input.from && !input.to) || (!input.from && input.to))
+    return fail("Provide both `from` and `to` dates for a custom analytics range.");
+  const dates = input.from && input.to ? { from: input.from, to: input.to } : undefined;
+  if (dates && !customAnalyticsPeriod(dates.from, dates.to))
+    return fail("Choose valid dates within the last 90 days, with `from` on or before `to`.");
+  const range = Number(input.range ?? "30") as AnalyticsRange;
+  if (![7, 30, 90].includes(range)) return fail("`range` must be 7, 30, or 90 days.");
+  const summary = await loadAnalyticsForAgent(userId, resolved.page.id, range, dates);
+  if (!summary) return fail("Could not load analytics for this page.", 404);
+  return { ok: true, data: summary };
 }
 
 export async function addCustomDomain(

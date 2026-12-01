@@ -57,6 +57,37 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.listCustomDomains(userId, input.page),
   }),
   tool({
+    name: "get_analytics",
+    title: "Get page analytics",
+    description:
+      "Read the dashboard analytics report for a page: views and clicks over time, previous-period comparison, top link and social clicks, referrers, and short-link redirects. Requires an eligible plan. Use range 7, 30, or 90, or provide both from and to dates within the last 90 days.",
+    method: "GET",
+    readOnly: true,
+    input: z
+      .object({
+        page,
+        range: z
+          .enum(["7", "30", "90"])
+          .optional()
+          .describe("Number of days: 7, 30, or 90. Defaults to 30."),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("Custom range start date in UTC (YYYY-MM-DD)."),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("Custom range end date in UTC (YYYY-MM-DD)."),
+      })
+      .refine(
+        (input) => Boolean(input.from) === Boolean(input.to),
+        "Provide both from and to dates.",
+      ),
+    run: (userId, input) => ops.getAnalytics(userId, input),
+  }),
+  tool({
     name: "add_custom_domain",
     title: "Add custom domain",
     description:
