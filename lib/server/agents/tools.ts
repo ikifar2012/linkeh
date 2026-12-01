@@ -35,6 +35,16 @@ function tool<S extends z.ZodRawShape>(
 
 export const agentTools: AgentTool[] = [
   tool({
+    name: "get_subscription_status",
+    title: "Get subscription status",
+    description:
+      "Read subscription/trial status and whether paid features such as custom domains, short links, and analytics are available. This does not open billing or change a subscription.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({}),
+    run: (userId) => ops.subscriptionStatus(userId),
+  }),
+  tool({
     name: "create_page",
     title: "Create page",
     description:
@@ -88,6 +98,33 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.getAnalytics(userId, input),
   }),
   tool({
+    name: "export_analytics",
+    title: "Export analytics report",
+    description:
+      "Export the dashboard analytics report as CSV or PDF for a 7-, 30-, or 90-day range, or custom dates within the last 90 days. CSV content is returned as text; PDF content is base64 encoded.",
+    method: "POST",
+    readOnly: true,
+    input: z
+      .object({
+        page,
+        range: z.enum(["7", "30", "90"]).optional(),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        format: z.enum(["csv", "pdf"]),
+      })
+      .refine(
+        (input) => Boolean(input.from) === Boolean(input.to),
+        "Provide both from and to dates.",
+      ),
+    run: (userId, input) => ops.exportAnalytics(userId, input),
+  }),
+  tool({
     name: "add_custom_domain",
     title: "Add custom domain",
     description:
@@ -122,6 +159,26 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.refreshCustomDomain(userId, input),
   }),
   tool({
+    name: "connect_custom_domain",
+    title: "Start automatic domain connection",
+    description:
+      "Start Linkeh's automatic DNS connection flow for an unverified custom domain. Returns a setup URL when the domain provider supports it; otherwise use the DNS records from add_custom_domain.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({ page, id: z.string().uuid() }),
+    run: (userId, input) => ops.connectCustomDomain(userId, input),
+  }),
+  tool({
+    name: "remove_custom_domain",
+    title: "Remove custom domain",
+    description:
+      "Disconnect and remove a custom domain from a page. The domain must belong to the selected page.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({ page, id: z.string().uuid() }),
+    run: (userId, input) => ops.removeCustomDomain(userId, input),
+  }),
+  tool({
     name: "list_pages",
     title: "List pages",
     description: "List the Linkeh pages owned by the authenticated account.",
@@ -141,6 +198,26 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.getProfile(userId, input.page),
   }),
   tool({
+    name: "get_profile_recovery_status",
+    title: "Get profile recovery status",
+    description:
+      "Check whether a page draft is damaged and whether its published version can be restored. Returns the current revision needed by restore_published_draft.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.getProfileRecoveryStatus(userId, input.page),
+  }),
+  tool({
+    name: "restore_published_draft",
+    title: "Restore published draft",
+    description:
+      "Restore a page's last published document over a damaged draft using the expected revision from get_profile_recovery_status. Only works when the draft is unreadable and a valid published version is available.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({ page, expectedRevision: z.number().int().positive() }),
+    run: (userId, input) => ops.restorePublishedDraft(userId, input),
+  }),
+  tool({
     name: "update_profile",
     title: "Update page profile",
     description:
@@ -154,6 +231,24 @@ export const agentTools: AgentTool[] = [
       publish,
     }),
     run: (userId, input) => ops.updateProfile(userId, input),
+  }),
+  tool({
+    name: "import_linktree",
+    title: "Import Linktree profile",
+    description:
+      "Fetch a public Linktree profile and add its supported links, headings, and social links to a Linkeh page. Optionally import non-empty display name, bio, and avatar fields. Duplicate URLs are skipped; publishing follows the standard draft behavior.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      url: z.string().trim().min(1).max(2048).describe("Public Linktree URL or username."),
+      includeProfile: z
+        .boolean()
+        .optional()
+        .describe("Also import non-empty display name, bio, and avatar."),
+      publish,
+    }),
+    run: (userId, input) => ops.importLinktree(userId, input),
   }),
   tool({
     name: "list_links",

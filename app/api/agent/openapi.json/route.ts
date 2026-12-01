@@ -42,7 +42,7 @@ export function GET() {
         title: "Linkeh agent API",
         version: "1.0.0",
         description:
-          "Manage Linkeh pages, profile content, links, and short links. Create a token in Settings → AI agents.",
+          "Manage Linkeh pages, profile content, links, tabs, custom domains, analytics, and subscription status. Create a token in Settings → AI agents.",
       },
       servers: [{ url: env.APP_URL.replace(/\/$/, "") }],
       security: [{ bearer: [] }],
