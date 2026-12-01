@@ -8,6 +8,7 @@ import ArrowRight from "lucide-react/icons/arrow-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Check from "lucide-react/icons/check";
 import Copy from "lucide-react/icons/copy";
+import Download from "lucide-react/icons/download";
 import Globe2 from "lucide-react/icons/earth";
 import Link2 from "lucide-react/icons/link-2";
 import ShieldCheck from "lucide-react/icons/shield-check";
@@ -29,6 +30,7 @@ import {
 } from "./actions";
 
 type Initial = Awaited<ReturnType<typeof import("./actions").listCustomDomains>>;
+type Domain = Extract<Initial, { ok: true }>["domains"][number];
 type Details = Extract<Awaited<ReturnType<typeof refreshCustomDomain>>, { ok: true }>["domain"];
 
 function RecordValue({ label, value }: { label: string; value: string }) {
@@ -263,6 +265,46 @@ export default function DomainManager({
       setBusy(false);
     }
   }
+  function downloadDnsRecords(domain: Domain) {
+    if (!state.ok) return;
+    const records: { type: string; name: string; value: string; ttl?: number }[] = [
+      {
+        type: "TXT",
+        name: `_linkeh-verification.${domain.hostname}`,
+        value: domain.verificationTxt,
+      },
+    ];
+    if (domain.verified && state.cnameTarget) {
+      records.push({ type: "CNAME", name: domain.hostname, value: state.cnameTarget });
+      for (const record of details?.records ?? []) {
+        if (record.type === "CNAME" && record.purpose === "routing") continue;
+        records.push(record);
+      }
+    }
+    const zoneFile = [
+      `; Linkeh DNS records for ${domain.hostname}`,
+      "; Partial zone file: contains only the records needed for this Linkeh connection.",
+      "; Review the DNS provider's import options before applying it to an existing zone.",
+      ...records.map((record) => {
+        const name = record.name.endsWith(".") ? record.name : `${record.name}.`;
+        const ttl = record.ttl ?? 300;
+        const value =
+          record.type === "TXT"
+            ? `"${record.value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+            : record.type === "CNAME" && !record.value.endsWith(".")
+              ? `${record.value}.`
+              : record.value;
+        return `${name} ${ttl} IN ${record.type} ${value}`;
+      }),
+      "",
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([zoneFile], { type: "text/dns;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${domain.hostname}-linkeh.zone`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
   if (!setup) {
     const domain = state.ok ? state.domains[0] : undefined;
     return (
@@ -453,13 +495,19 @@ export default function DomainManager({
                           : "Verification needed"}
                     </p>
                   </div>
-                  <Button
-                    variant="destructive-ghost"
-                    disabled={busy}
-                    onClick={() => setRemoveId(domain.id)}
-                  >
-                    Remove
-                  </Button>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => downloadDnsRecords(domain)}>
+                      <Download size={15} aria-hidden="true" />
+                      Download zone file
+                    </Button>
+                    <Button
+                      variant="destructive-ghost"
+                      disabled={busy}
+                      onClick={() => setRemoveId(domain.id)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </div>
                 {!connected && (
                   <div className="mt-6">
