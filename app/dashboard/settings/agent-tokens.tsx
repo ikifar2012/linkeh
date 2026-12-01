@@ -123,6 +123,10 @@ export function AgentTokens() {
         allows custom connectors on some plans.
       </p>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+        <strong className="font-medium text-ink">Meta Muse:</strong> ask Muse to build a connector
+        for the MCP URL below and paste a token below when it asks for a bearer token.
+      </p>
+      <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
         <strong className="font-medium text-ink">Coding agents and scripts:</strong>
       </p>
       <ol className="mt-1 grid max-w-xl list-decimal gap-1.5 pl-5 text-sm leading-6 text-muted-foreground">
