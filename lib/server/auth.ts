@@ -51,6 +51,50 @@ export const auth = betterAuth({
   // an atomic, ownership-checked action that keeps one sign-in method.
   // The JWT plugin's /token route would mint session JWTs with the same signing key as OAuth access tokens.
   disabledPaths: ["/passkey/delete-passkey", "/token"],
+  databaseHooks: {
+    verification: {
+      create: {
+        before: async (verification, context) => {
+          let value: unknown;
+          try {
+            value = JSON.parse(verification.value);
+          } catch {
+            return;
+          }
+          if (
+            !value ||
+            typeof value !== "object" ||
+            !("type" in value) ||
+            value.type !== "authorization_code"
+          )
+            return;
+          if (
+            !context ||
+            !("userId" in value) ||
+            typeof value.userId !== "string" ||
+            !("query" in value) ||
+            !value.query ||
+            typeof value.query !== "object" ||
+            !("client_id" in value.query) ||
+            typeof value.query.client_id !== "string"
+          )
+            return false;
+          const consent = await context.context.adapter.findOne<{ id: string }>({
+            model: "oauthConsent",
+            where: [
+              { field: "userId", value: value.userId },
+              { field: "clientId", value: value.query.client_id },
+            ],
+          });
+          if (!consent) return false;
+          // The provider carries referenceId from authorization codes into refresh tokens.
+          return {
+            data: { ...verification, value: JSON.stringify({ ...value, referenceId: consent.id }) },
+          };
+        },
+      },
+    },
+  },
   rateLimit: {
     storage: "database",
     window: 10,
@@ -66,7 +110,7 @@ export const auth = betterAuth({
     // sign in through /login; their tokens are bound to the MCP resource URL.
     mcp({
       loginPage: "/login",
-      consentPage: "/consent",
+      consentPage: "/account/consent",
       resource: MCP_RESOURCE,
       accessTokenExpiresIn: 900,
       scopes: ["openid", "offline_access", MCP_SCOPE],
@@ -74,6 +118,29 @@ export const auth = betterAuth({
       allowUnauthenticatedClientRegistration: true,
       clientRegistrationDefaultApplicationType: "infer",
       clientRegistrationDefaultScopes: ["openid", "offline_access", MCP_SCOPE],
+      extensions: [
+        {
+          claims: {
+            accessToken: async ({ ctx, user, client, referenceId }) => {
+              if (!user) return {};
+              const consent = await ctx.context.adapter.findOne<{ id: string }>({
+                model: "oauthConsent",
+                where: [
+                  { field: "id", value: referenceId ?? "" },
+                  { field: "userId", value: user.id },
+                  { field: "clientId", value: client.clientId },
+                ],
+              });
+              if (!consent)
+                throw new APIError("BAD_REQUEST", {
+                  error: "invalid_grant",
+                  error_description: "Authorization has been revoked.",
+                });
+              return { linkeh_consent_id: consent.id };
+            },
+          },
+        },
+      ],
     }),
     apiKey({
       defaultPrefix: "lnk_",

@@ -56,7 +56,7 @@ export const agentTools: AgentTool[] = [
     name: "add_link",
     title: "Add link to page",
     description:
-      "Add a link button to the end of a user's link page. Publishing also publishes any other pending draft changes.",
+      "Add a link button to the end of a user's link page. Publishing also publishes any other pending draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
     method: "POST",
     readOnly: false,
     input: z.object({
@@ -78,7 +78,7 @@ export const agentTools: AgentTool[] = [
     name: "remove_link",
     title: "Remove link from page",
     description:
-      "Remove a link from a user's link page by the id returned from list_links or add_link.",
+      "Remove a link from a user's link page by the id returned from list_links or add_link. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
     method: "POST",
     readOnly: false,
     input: z.object({ page, id: z.string().min(1).max(80), publish }),

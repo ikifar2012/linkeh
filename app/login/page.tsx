@@ -34,7 +34,8 @@ export default async function LoginPage({
     if (typeof params.sig === "string") {
       const resume = new URLSearchParams();
       for (const [key, value] of Object.entries(params))
-        if (typeof value === "string") resume.set(key, value);
+        for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value])
+          resume.append(key, item);
       redirect(`/api/auth/oauth2/authorize?${resume}`);
     }
     redirect(returnPath);

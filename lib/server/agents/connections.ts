@@ -27,7 +27,7 @@ export async function revokeConnection(headers: Headers, consentId: string) {
     { field: "userId", value: session.user.id },
     { field: "clientId", value: consent.clientId },
   ];
+  await auth.api.deleteOAuthConsent({ headers, body: { id: consentId } });
   await adapter.deleteMany({ model: "oauthAccessToken", where });
   await adapter.deleteMany({ model: "oauthRefreshToken", where });
-  await auth.api.deleteOAuthConsent({ headers, body: { id: consentId } });
 }

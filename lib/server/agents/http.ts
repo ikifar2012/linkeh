@@ -13,6 +13,13 @@ export function agentJson(body: unknown, status = 200, headers: Record<string, s
   return Response.json(body, { status, headers: { ...AGENT_HEADERS, ...headers } });
 }
 
+function invalidOAuthToken() {
+  const metadata = new URL("/.well-known/oauth-protected-resource/api/mcp", MCP_RESOURCE);
+  return agentJson({ error: "Invalid access token." }, 401, {
+    "WWW-Authenticate": `Bearer error="invalid_token", resource_metadata="${metadata}"`,
+  });
+}
+
 export async function requireAgent(request: Request): Promise<string | Response> {
   const result = await authenticateAgent(request);
   if (result.ok) return result.userId;
@@ -47,8 +54,25 @@ export async function withAgent(
     auth,
     async (_request, claims) => {
       const userId = claims.sub;
-      if (!userId || (await isAccountDeleting(userId)))
-        return agentJson({ error: "Invalid access token." }, 401);
+      const clientId = claims.client_id;
+      const consentId = claims.linkeh_consent_id;
+      if (
+        !userId ||
+        typeof clientId !== "string" ||
+        typeof consentId !== "string" ||
+        (await isAccountDeleting(userId))
+      )
+        return invalidOAuthToken();
+      const { adapter } = await auth.$context;
+      const consent = await adapter.findOne({
+        model: "oauthConsent",
+        where: [
+          { field: "id", value: consentId },
+          { field: "userId", value: userId },
+          { field: "clientId", value: clientId },
+        ],
+      });
+      if (!consent) return invalidOAuthToken();
       return run(userId);
     },
     { resource: MCP_RESOURCE, issuer: AUTH_ISSUER, requiredScopes: [MCP_SCOPE] },
@@ -58,8 +82,27 @@ export async function withAgent(
 export async function readJsonBody(
   request: Request,
 ): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return { ok: false };
+  const reader = request.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BODY_BYTES) {
+          void reader.cancel().catch(() => {});
+          return { ok: false };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  }
   if (!text.trim()) return { ok: true, value: {} };
   try {
     return { ok: true, value: JSON.parse(text) };

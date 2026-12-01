@@ -9,6 +9,7 @@ import { publishProfileForUser, saveProfileForUser } from "@/lib/server/profile/
 import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { listOwnedProfiles } from "@/lib/server/profile/selected";
+import { creatorAddress } from "@/lib/profile/address";
 
 const db = drizzle(env.DB);
 
@@ -41,14 +42,13 @@ async function resolvePage(userId: string, username?: string) {
 
 export async function listPages(userId: string): Promise<AgentResult<unknown>> {
   const pages = await listOwnedProfiles(userId);
-  const origin = env.APP_URL;
   return {
     ok: true,
     data: {
       pages: pages.map((page) => ({
         username: page.username,
         status: page.status,
-        url: `${new URL(origin).protocol}//${new URL(origin).host}/${page.username}`,
+        url: creatorAddress(page.username, env.BASE_DOMAIN, env.APP_URL),
       })),
     },
   };
@@ -109,7 +109,7 @@ async function editDraft(
   pageName: string | undefined,
   publish: boolean | undefined,
   change: (document: ReturnType<typeof migrateProfileDocument>) => string | null,
-): Promise<AgentResult<{ page: string; published: boolean }>> {
+): Promise<AgentResult<{ page: string; published: boolean | null; publicationError?: string }>> {
   const resolved = await resolvePage(userId, pageName);
   if (!resolved.ok) return resolved;
   const { page } = resolved;
@@ -132,8 +132,25 @@ async function editDraft(
     }
     const shouldPublish = publish ?? loaded.doc.publishedJson !== null;
     if (!shouldPublish) return { ok: true, data: { page: page.username, published: false } };
-    const published = await publishProfileForUser(userId, page.id, saved.revision);
-    if (!published.ok) return fail(published.error, 409);
+    let published: Awaited<ReturnType<typeof publishProfileForUser>>;
+    try {
+      published = await publishProfileForUser(userId, page.id, saved.revision);
+    } catch {
+      return {
+        ok: true,
+        data: {
+          page: page.username,
+          published: null,
+          publicationError:
+            "Publication status is unknown. Check the page before publishing again.",
+        },
+      };
+    }
+    if (!published.ok)
+      return {
+        ok: true,
+        data: { page: page.username, published: false, publicationError: published.error },
+      };
     return { ok: true, data: { page: page.username, published: true } };
   }
   return fail("The page kept changing. Try again.", 409);

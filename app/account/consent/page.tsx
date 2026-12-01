@@ -21,7 +21,8 @@ export default async function ConsentPage({
   const params = await searchParams;
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params))
-    if (typeof value === "string") query.set(key, value);
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value])
+      query.append(key, item);
   const context = await auth.$context;
   if (!(await verifyOAuthQueryParams(query.toString(), context.secret))) notFound();
 
@@ -37,7 +38,7 @@ export default async function ConsentPage({
 
   let host = "an app";
   try {
-    host = new URL(client.redirect_uris?.[0] ?? "").host || host;
+    host = new URL(query.get("redirect_uri") ?? client.redirect_uris?.[0] ?? "").host || host;
   } catch {
     // The client name alone is shown when the redirect URI is unparsable.
   }
