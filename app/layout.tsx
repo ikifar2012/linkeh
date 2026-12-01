@@ -4,6 +4,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/playfair-display";
+import "glisse/styles.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

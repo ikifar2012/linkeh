@@ -28,7 +28,7 @@ export default defineConfig(({ mode, isPreview }) => {
       workersDev: false,
       previewUrls: false,
       entrypoint: "./worker.ts",
-      compatibilityDate: "2026-11-30",
+      compatibilityDate: "2026-11-11",
       compatibilityFlags: ["nodejs_compat"],
       assets: {
         htmlHandling: "none",
