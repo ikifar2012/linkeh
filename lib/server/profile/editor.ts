@@ -192,14 +192,25 @@ export async function validateImportedProfile(
   return { ok: true, document: parsed.data };
 }
 
-export async function saveProfile(input: {
+type SaveProfileInput = {
   profileId: string | null;
   username: string;
   document: unknown;
   revision: number;
-}): Promise<{ ok: true; revision: number; profileId: string } | { ok: false; error: string }> {
+};
+type SaveProfileResult =
+  { ok: true; revision: number; profileId: string } | { ok: false; error: string };
+
+export async function saveProfile(input: SaveProfileInput): Promise<SaveProfileResult> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to save your profile." };
+  return saveProfileForUser(user.id, input);
+}
+
+export async function saveProfileForUser(
+  userId: string,
+  input: SaveProfileInput,
+): Promise<SaveProfileResult> {
   const usernameResult = validateUsername(input.username);
   if (!usernameResult.ok) return { ok: false, error: usernameResult.error };
   const parsed = safeMigrateProfileDocument(input.document);
@@ -216,7 +227,7 @@ export async function saveProfile(input: {
     ? await db
         .select()
         .from(profiles)
-        .where(and(eq(profiles.id, input.profileId), eq(profiles.ownerId, user.id)))
+        .where(and(eq(profiles.id, input.profileId), eq(profiles.ownerId, userId)))
         .limit(1)
     : [];
   if (input.profileId && !existingOwner)
@@ -226,7 +237,7 @@ export async function saveProfile(input: {
     const [anyProfile] = await db
       .select({ id: profiles.id })
       .from(profiles)
-      .where(eq(profiles.ownerId, user.id))
+      .where(eq(profiles.ownerId, userId))
       .limit(1);
     if (anyProfile) return { ok: false, error: "Your pages changed. Reload and try again." };
     const [existingName] = await db
@@ -240,7 +251,7 @@ export async function saveProfile(input: {
       await db.batch([
         db.insert(profiles).values({
           id: profileId,
-          ownerId: user.id,
+          ownerId: userId,
           username: usernameResult.username,
           createdAt: now,
           updatedAt: now,
@@ -326,12 +337,20 @@ export async function publishProfile(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to publish your profile." };
+  return publishProfileForUser(user.id, profileId, expectedRevision);
+}
+
+export async function publishProfileForUser(
+  userId: string,
+  profileId: string,
+  expectedRevision: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
   const [profile] = await db
     .select()
     .from(profiles)
-    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, user.id)))
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, userId)))
     .limit(1);
   if (!profile || profile.status !== "active")
     return { ok: false, error: "Create an active profile before publishing." };

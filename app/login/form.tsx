@@ -23,7 +23,13 @@ export default function LoginForm({
     setError("");
     try {
       const result = await authClient.signIn.passkey({
-        fetchOptions: { onSuccess: () => window.location.assign(returnPath) },
+        fetchOptions: {
+          // An MCP client's authorization request resumes at the returned URL.
+          onSuccess: (ctx) => {
+            const resume = ctx.data as { redirect?: boolean; url?: string } | null;
+            window.location.assign(resume?.redirect && resume.url ? resume.url : returnPath);
+          },
+        },
       });
       if (result.error) setError(result.error.message ?? "Unable to sign in with a passkey.");
     } catch {

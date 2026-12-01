@@ -224,3 +224,21 @@ Billing uses the verified recovery email, not the internal passkey placeholder. 
 ### Subscriber administration and free trials
 
 Set `ADMIN_USER_IDS` in `.dev.vars` for local development, or as a Worker secret for production, to a comma-separated list of trusted Linkeh account IDs. The ID appears in the account's JSON export. Only those accounts can open `/dashboard/admin` or perform its actions. Keep the list restricted. Cloudflare publishes a new Worker version when a runtime secret changes; no application rebuild is needed. Administrators can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial, and revoke a trial. Trials do not create Stripe subscriptions, collect a card, or convert to paid plans; access ends automatically. Grants and revocations are recorded in D1 and deleted when the recipient account is deleted. Configure and verify Stripe separately for payment support.
+
+## AI agent access
+
+Create a token in **Settings → AI agents**, then let any agent add links and short links for you.
+
+- **MCP:** connect a client to `https://<app-origin>/api/mcp` (Streamable HTTP) with `Authorization: Bearer lnk_…`.
+- **Chat apps (Claude, ChatGPT):** add the MCP URL as a custom connector. The server is an OAuth 2.1 provider (`@better-auth/mcp`) with dynamic client registration, PKCE, and a consent page at `/account/consent`; discovery lives at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server/api/auth`. ChatGPT limits custom MCP connectors to some plans. **Meta Muse** builds connectors in chat from the MCP URL and accepts a `lnk_` token as a bearer credential.
+- OAuth connections established before consent-bound tokens were introduced must reconnect.
+- **REST:** `POST /api/agent/<tool>` with a JSON body (`GET` for read-only tools); the spec is at `/api/agent/openapi.json`.
+- **Tools:** `list_pages`, `list_links`, `add_link`, `remove_link`, `list_short_links`, `create_short_link`.
+
+```sh
+curl -X POST https://<app-origin>/api/agent/add_link \
+  -H "Authorization: Bearer $LINKEH_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"My site","url":"https://example.com"}'
+```
+
+Links on already-published pages publish immediately; if publishing fails or its outcome is uncertain after saving, the result includes the mutation ID and `publicationError`, and the saved mutation should not be retried. Short links need a subscription or trial and an active custom domain.

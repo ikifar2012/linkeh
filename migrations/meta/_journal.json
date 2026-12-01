@@ -148,6 +148,20 @@
       "when": 1795989133280,
       "tag": "0020_mature_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796075533280,
+      "tag": "0021_api_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796161933280,
+      "tag": "0022_oauth_provider",
+      "breakpoints": true
     }
   ]
 }
