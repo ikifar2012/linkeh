@@ -9,12 +9,10 @@ export function ProfileGlassSurface({ settings }: { settings: GlassSettings }) {
     <Glass
       aria-hidden="true"
       className="profile-glisse-surface"
-      variant="regular"
+      variant="clear"
+      tint={`color-mix(in srgb, ${settings.tintColor ?? "var(--profile-highlight)"} ${Math.round(settings.tint * 100)}%, transparent)`}
       style={
         {
-          "--lg-glass": settings.tintColor
-            ? `color-mix(in srgb, ${settings.tintColor} ${Math.round(settings.tint * 100)}%, transparent)`
-            : undefined,
           "--lg-blur":
             settings.blur === defaultGlassSettings.blur ? undefined : `${settings.blur}px`,
           "--lg-glass-bend": settings.refraction,
