@@ -101,7 +101,6 @@ export function PublicProfile({
               >
                 <img
                   src={document.profile.avatar}
-                  data-glisse-backdrop=""
                   alt=""
                   className="absolute inset-0 size-full scale-110 object-cover"
                   style={{
