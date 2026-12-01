@@ -9,6 +9,7 @@ import {
   resolveGlassSettings,
 } from "@/lib/profile/theme";
 import { LinkIcon } from "@/components/link-icon";
+import { PromoCodeLink } from "@/components/promo-code-link";
 import { ProfileHero } from "@/components/profile-hero";
 import { ProfileSocialLinks } from "@/components/profile-social-links";
 import {
@@ -22,7 +23,11 @@ import {
   ProfileEntranceProvider,
 } from "@/components/motion-profile-link";
 import type { PublishedProfile } from "@/lib/server/profile/view";
-import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
+import {
+  TrackedLink,
+  ViewTracker,
+  trackProfileLinkClick,
+} from "@/components/public-profile-analytics";
 import { personStructuredData, publicProfileAbout } from "@/lib/server/seo/structured-data";
 
 export function PublicProfile({
@@ -220,6 +225,21 @@ export function PublicProfile({
                                 <span data-glass-host="" className="profile-link" style={style}>
                                   {content}
                                 </span>
+                              ) : block.data.promoCode ? (
+                                <PromoCodeLink
+                                  href={block.data.url}
+                                  title={block.data.title}
+                                  code={block.data.promoCode}
+                                  className="profile-link"
+                                  style={style}
+                                  onContinue={
+                                    profile.analyticsEnabled
+                                      ? () => trackProfileLinkClick(profile.username, block.id)
+                                      : undefined
+                                  }
+                                >
+                                  {content}
+                                </PromoCodeLink>
                               ) : profile.analyticsEnabled ? (
                                 <TrackedLink
                                   username={profile.username}

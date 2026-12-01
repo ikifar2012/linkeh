@@ -344,6 +344,25 @@ export function SortableBlock({
                     }
                   />
                 </label>
+                <label className="grid gap-1.5 text-xs text-muted-foreground sm:col-span-2">
+                  Promo code (optional)
+                  <Input
+                    {...fieldProps("promoCode")}
+                    aria-label="Promo code (optional)"
+                    placeholder="Add a code visitors can copy before opening this link"
+                    maxLength={100}
+                    value={block.data.promoCode ?? ""}
+                    onChange={(e) =>
+                      onChange({
+                        ...block,
+                        data: { ...block.data, promoCode: e.target.value || undefined },
+                      })
+                    }
+                  />
+                  <span className="leading-5">
+                    Visitors will need to copy this code before they can continue to the link.
+                  </span>
+                </label>
               </div>
             ) : null}
             {block.type === "heading" || block.type === "text" ? (

@@ -458,6 +458,12 @@ body {
     transform 160ms ease,
     border-color 160ms ease;
 }
+.profile-glass button.profile-link {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .profile-glass .profile-link[data-glass-ready]::before {
   content: "";
   position: absolute;
@@ -716,8 +722,13 @@ body {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
   }
+  .profile-glass button.profile-link:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
+  }
 }
-.profile-glass a.profile-link:active {
+.profile-glass a.profile-link:active,
+.profile-glass button.profile-link:active {
   transform: scale(0.99);
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -744,7 +755,9 @@ body {
     transform: none !important;
   }
   .profile-glass a.profile-link:hover,
-  .profile-glass a.profile-link:active {
+  .profile-glass a.profile-link:active,
+  .profile-glass button.profile-link:hover,
+  .profile-glass button.profile-link:active {
     transform: none;
   }
 }

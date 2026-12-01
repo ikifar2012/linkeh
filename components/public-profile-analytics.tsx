@@ -14,6 +14,15 @@ function getReferrerOrigin(): string | undefined {
   }
 }
 
+export function trackProfileLinkClick(username: string, blockId: string, socialKey?: string) {
+  void fetch("/api/analytics/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username, kind: "click", blockId, socialKey }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export function ViewTracker({ username }: { username: string }) {
   const trackedUsername = useRef<string | null>(null);
   useEffect(() => {
@@ -63,12 +72,7 @@ export function TrackedLink({
         /* Track the block if hashing is unavailable. */
       }
     }
-    void fetch("/api/analytics/events", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username, kind: "click", blockId, socialKey }),
-      keepalive: true,
-    }).catch(() => {});
+    trackProfileLinkClick(username, blockId, socialKey);
   }
   return (
     <a
