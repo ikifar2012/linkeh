@@ -38,7 +38,7 @@ for (const queue of queues) {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-    if (!/already exists/i.test(output)) {
+    if (!/already exists|queue name '[^']+' is already taken[^\n]*\[code: 11009\]/i.test(output)) {
       process.stderr.write(output);
       process.exit(result.status ?? 1);
     }
