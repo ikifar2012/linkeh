@@ -14,7 +14,12 @@ import {
 } from "@/components/home-session";
 import { HomeHero } from "@/components/home-hero";
 import { PublicProfile } from "@/components/public-profile";
-import { getPublishedProfile, profileMetadata, marketingUrl } from "@/lib/server/profile/view";
+import {
+  getPublishedProfile,
+  profileCanonicalUrl,
+  profileMetadata,
+  marketingUrl,
+} from "@/lib/server/profile/view";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +57,7 @@ export default async function Home() {
       <PublicProfile
         profile={profile}
         marketingHref={marketingUrl(requestHeaders.get("host"), baseDomain)}
+        profileUrl={profileCanonicalUrl(profile, requestHeaders.get("host"), baseDomain)}
       />
     );
   }

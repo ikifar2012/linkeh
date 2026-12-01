@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { privacyDetails } from "@/lib/server/privacy";
+import { publicOrigin } from "@/lib/server/seo/origin";
 
-export const metadata = {
-  title: "Privacy · Linkeh",
-  description: "How Linkeh handles information.",
-};
+export async function generateMetadata() {
+  return {
+    title: "Privacy · Linkeh",
+    description: "How Linkeh handles information.",
+    alternates: { canonical: new URL("/privacy", publicOrigin((await headers()).get("host"))) },
+  };
+}
 export const dynamic = "force-dynamic";
 export default function PrivacyPage() {
   const privacy = privacyDetails();

@@ -27,19 +27,7 @@ export function profileMetadata(
 ): Metadata {
   const { displayName, bio, avatar, favicon } = profile.document.profile;
   const description = bio || `Find ${displayName} online.`;
-  const localPort = baseDomain === "localhost" ? (/:(\d+)$/.exec(host ?? "")?.[1] ?? "") : "";
-  // Callers resolve the host against a verified domain before rendering a profile.
-  const requestedHost = (host ?? "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
-  const isCustomHost =
-    baseDomain !== "localhost" &&
-    requestedHost !== baseDomain &&
-    !requestedHost.endsWith(`.${baseDomain}`);
-  const canonical =
-    baseDomain === "localhost"
-      ? `http://${profile.username}.localhost${localPort ? `:${localPort}` : ""}/`
-      : isCustomHost
-        ? `https://${requestedHost}/`
-        : `https://${profile.username}.${baseDomain}/`;
+  const canonical = profileCanonicalUrl(profile, host, baseDomain);
   const image = avatar
     ? profileMediaUrl(avatar, host, baseDomain, marketingUrl(host, baseDomain))
     : undefined;
@@ -57,7 +45,7 @@ export function profileMetadata(
       url: canonical,
       type: "website",
       siteName: "Linkeh",
-      images: image ? [image] : undefined,
+      images: [image ?? "https://linkeh.ca/linkeh-icon.png"],
     },
     twitter: {
       card: "summary",
@@ -66,6 +54,25 @@ export function profileMetadata(
       images: image ? [image] : undefined,
     },
   };
+}
+
+export function profileCanonicalUrl(
+  profile: PublishedProfile,
+  host: string | null,
+  baseDomain: string,
+) {
+  // Callers resolve the host against a verified domain before rendering a profile.
+  const requestedHost = (host ?? "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  const localPort = /:(\d+)$/.exec(host ?? "")?.[1] ?? "";
+  const isCustomHost =
+    baseDomain !== "localhost" &&
+    requestedHost !== baseDomain &&
+    !requestedHost.endsWith(`.${baseDomain}`);
+  return baseDomain === "localhost"
+    ? `http://${profile.username}.localhost${localPort ? `:${localPort}` : ""}/`
+    : isCustomHost
+      ? `https://${requestedHost}/`
+      : `https://${profile.username}.${baseDomain}/`;
 }
 
 export function marketingUrl(host: string | null, baseDomain: string): string {

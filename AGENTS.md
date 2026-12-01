@@ -5,6 +5,7 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 # Project stack and libraries
 
 - Vinext, React, TypeScript, Vite, and Bun for the application and build tooling.
+- `htmlparser2` for Worker-safe parsing when producing negotiated Markdown responses.
 - Cloudflare Workers, D1, and R2 for hosting, database, and object storage; `cf` and Wrangler for Cloudflare tooling.
 - Better Auth and `@better-auth/passkey` for authentication and passkeys.
 - Nightmail's HTTP API for verification and account recovery emails.
@@ -26,6 +27,7 @@ Keep `AGENTS.md` up to date when changes affect the project stack, structure, co
 - `lib/` contains shared application logic. `lib/server/` groups server-side operations by feature, `lib/client/` holds browser helpers and hooks, and `lib/profile/` holds profile schemas, themes, and related utilities.
 - `db/` defines the Drizzle schema; `migrations/` contains database migrations and their metadata.
 - `public/` contains static assets, `scripts/` maintenance scripts, `types/` environment and Cloudflare type declarations, and `docs/` operational guides and configuration documents.
+- `tests/` contains focused Bun tests for HTTP behavior and machine-readable resource formats.
 - Root configuration files define the build, Cloudflare deployment, styling, and tooling; `worker.ts` is the Worker entry point.
 - `cloudflare.config.ts` declares Worker bindings, including D1, R2, assets, the payment workflow, runtime secrets and text values; the Vinext response-store helper supplies its cache bindings. Keep it aligned with the bindings the application uses.
 - `scripts/deploy.mjs` resolves or creates the D1 database, applies pending migrations, and builds and deploys with its ID.
@@ -35,7 +37,7 @@ Use descriptive filenames that reflect a module's responsibility instead of gene
 
 # Tests
 
-Never write tests.
+Use Bun's built-in test runner for focused behavior tests in `tests/`. Run them with `bun test`.
 
 # Git workflow
 
