@@ -1,4 +1,4 @@
-export { default } from "vinext/server/fetch-handler";
+import vinextWorker from "vinext/server/fetch-handler";
 export * from "vinext/server/fetch-handler";
 export { PaymentWorkflow } from "./lib/server/billing/workflow";
 
@@ -79,3 +79,5 @@ export async function queue(batch: MessageBatch<WorkersBuildEvent>, env: Cloudfl
     }
   }
 }
+
+export default { ...vinextWorker, queue };
