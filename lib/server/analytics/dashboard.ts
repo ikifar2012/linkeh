@@ -2,11 +2,17 @@ import { headers } from "next/headers";
 import { and, eq, gte, lt, lte, isNotNull, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { analyticsEvents, profileDocuments, shortLinks, shortLinkClicks } from "@/db/schema";
+import {
+  analyticsEvents,
+  profileDocuments,
+  profiles,
+  shortLinks,
+  shortLinkClicks,
+} from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/paid-access";
 import { auth } from "@/lib/server/auth";
-import { getSelectedProfile } from "@/lib/server/profile/selection";
+import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
 import {
   analyticsPeriod,
   customAnalyticsPeriod,
@@ -69,8 +75,28 @@ export async function loadAnalytics(
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   await requirePaidAccess(session.user.id);
-  const db = drizzle(env.DB);
   const profile = await getSelectedProfile(session.user.id);
+  return loadAnalyticsForProfile(profile, range, dates);
+}
+
+export async function loadAnalyticsForAgent(
+  userId: string,
+  profileId: string,
+  range: AnalyticsRange = 30,
+  dates?: { from: string; to: string },
+): Promise<AnalyticsSummary | null> {
+  if (!(await hasPaidAccess(userId))) return null;
+  const profile = await getOwnedProfile(userId, profileId);
+  if (!profile) return null;
+  return loadAnalyticsForProfile(profile, range, dates);
+}
+
+async function loadAnalyticsForProfile(
+  profile: typeof profiles.$inferSelect | null,
+  range: AnalyticsRange,
+  dates?: { from: string; to: string },
+): Promise<AnalyticsSummary> {
+  const db = drizzle(env.DB);
   const period = (dates && customAnalyticsPeriod(dates.from, dates.to)) || analyticsPeriod(range);
   if (!profile)
     return {

@@ -47,6 +47,81 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.createPage(userId, input.username),
   }),
   tool({
+    name: "list_custom_domains",
+    title: "List custom domains",
+    description:
+      "List a page's custom domains with their Linkeh connection status and DNS ownership verification status.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listCustomDomains(userId, input.page),
+  }),
+  tool({
+    name: "get_analytics",
+    title: "Get page analytics",
+    description:
+      "Read the dashboard analytics report for a page: views and clicks over time, previous-period comparison, top link and social clicks, referrers, and short-link redirects. Requires an eligible plan. Use range 7, 30, or 90, or provide both from and to dates within the last 90 days.",
+    method: "GET",
+    readOnly: true,
+    input: z
+      .object({
+        page,
+        range: z
+          .enum(["7", "30", "90"])
+          .optional()
+          .describe("Number of days: 7, 30, or 90. Defaults to 30."),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("Custom range start date in UTC (YYYY-MM-DD)."),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("Custom range end date in UTC (YYYY-MM-DD)."),
+      })
+      .refine(
+        (input) => Boolean(input.from) === Boolean(input.to),
+        "Provide both from and to dates.",
+      ),
+    run: (userId, input) => ops.getAnalytics(userId, input),
+  }),
+  tool({
+    name: "add_custom_domain",
+    title: "Add custom domain",
+    description:
+      "Add a custom domain to a page and return the DNS records and ownership TXT value needed to connect it. The user must configure those DNS records; adding the domain does not prove ownership or activate it. Requires an eligible plan.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      hostname: z
+        .string()
+        .trim()
+        .min(1)
+        .max(253)
+        .describe("Bare domain hostname, such as example.com."),
+    }),
+    run: (userId, input) => ops.addCustomDomain(userId, input),
+  }),
+  tool({
+    name: "refresh_custom_domain",
+    title: "Check custom domain status",
+    description:
+      "Recheck DNS ownership and provider connection status after the user configures the records returned by add_custom_domain.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      id: z
+        .string()
+        .uuid()
+        .describe("Domain id returned by list_custom_domains or add_custom_domain."),
+    }),
+    run: (userId, input) => ops.refreshCustomDomain(userId, input),
+  }),
+  tool({
     name: "list_pages",
     title: "List pages",
     description: "List the Linkeh pages owned by the authenticated account.",
@@ -89,6 +164,30 @@ export const agentTools: AgentTool[] = [
     readOnly: true,
     input: z.object({ page }),
     run: (userId, input) => ops.listLinks(userId, input.page),
+  }),
+  tool({
+    name: "list_tabs",
+    title: "List page tabs",
+    description:
+      "List a page's tabs (link groups), including their ids, names, and the number of links or headings in each tab.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listTabs(userId, input.page),
+  }),
+  tool({
+    name: "create_tab",
+    title: "Create page tab",
+    description:
+      "Create an empty tab (link group) on a page. You can then place links or headings in it by using the tab id in update_profile or the tab name as the group in add_link. Publishing also publishes any other pending draft changes.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      name: z.string().trim().min(1).max(40).describe("Name shown for the new tab."),
+      publish,
+    }),
+    run: (userId, input) => ops.createTab(userId, input),
   }),
   tool({
     name: "add_link",

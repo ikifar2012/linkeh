@@ -16,6 +16,12 @@ import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { listOwnedProfiles } from "@/lib/server/profile/selected";
 import { creatorAddress } from "@/lib/profile/address";
 import { validateUsername } from "@/lib/username";
+import {
+  addCustomDomain as addCustomDomainForUser,
+  refreshCustomDomain as refreshCustomDomainForUser,
+} from "@/lib/server/domains/actions";
+import { loadAnalyticsForAgent } from "@/lib/server/analytics/dashboard";
+import { customAnalyticsPeriod, type AnalyticsRange } from "@/lib/profile/analytics-period";
 
 const db = drizzle(env.DB);
 
@@ -60,6 +66,99 @@ export async function listPages(userId: string): Promise<AgentResult<unknown>> {
   };
 }
 
+export async function listCustomDomains(
+  userId: string,
+  pageName?: string,
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const rows = await db
+    .select()
+    .from(customDomains)
+    .where(eq(customDomains.profileId, resolved.page.id));
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      domains: rows.map((domain) => ({
+        id: domain.id,
+        hostname: domain.hostname,
+        status: domain.status,
+        verified: domain.verifiedAt !== null,
+        verificationTxt: `linkeh-verify=${domain.id}`,
+      })),
+    },
+  };
+}
+
+export async function getAnalytics(
+  userId: string,
+  input: { page?: string; range?: string; from?: string; to?: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  if (!(await hasPaidAccess(userId)))
+    return fail("Analytics require an active Linkeh subscription or trial.", 402);
+  if ((input.from && !input.to) || (!input.from && input.to))
+    return fail("Provide both `from` and `to` dates for a custom analytics range.");
+  const dates = input.from && input.to ? { from: input.from, to: input.to } : undefined;
+  if (dates && !customAnalyticsPeriod(dates.from, dates.to))
+    return fail("Choose valid dates within the last 90 days, with `from` on or before `to`.");
+  const range = Number(input.range ?? "30") as AnalyticsRange;
+  if (![7, 30, 90].includes(range)) return fail("`range` must be 7, 30, or 90 days.");
+  const summary = await loadAnalyticsForAgent(userId, resolved.page.id, range, dates);
+  if (!summary) return fail("Could not load analytics for this page.", 404);
+  return { ok: true, data: summary };
+}
+
+export async function addCustomDomain(
+  userId: string,
+  input: { page?: string; hostname: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await addCustomDomainForUser(input.hostname, resolved.page.id, userId);
+  if (!result.ok) return fail(result.error, /not available|plan/.test(result.error) ? 402 : 400);
+  const hostname = result.domain.hostname;
+  const dnsRecords: Array<{ type: string; name: string; value: string; ttl?: number }> = [
+    {
+      type: "TXT",
+      name: `_linkeh-verification.${hostname}`,
+      value: result.domain.verificationTxt,
+    },
+  ];
+  const cnameTarget = (env as unknown as CloudflareEnv).CLOUDFLARE_CNAME_TARGET?.trim().replace(
+    /\.$/,
+    "",
+  );
+  if (cnameTarget) dnsRecords.push({ type: "CNAME", name: hostname, value: cnameTarget });
+  for (const record of result.providerDetails.records) {
+    if (record.type === "CNAME" && record.purpose === "routing" && cnameTarget) continue;
+    if (
+      dnsRecords.some(
+        (existing) =>
+          existing.type === record.type &&
+          existing.name === record.name &&
+          existing.value === record.value,
+      )
+    )
+      continue;
+    dnsRecords.push(record);
+  }
+  return { ok: true, data: { ...result, dnsRecords } };
+}
+
+export async function refreshCustomDomain(
+  userId: string,
+  input: { page?: string; id: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await refreshCustomDomainForUser(input.id, resolved.page.id, userId);
+  if (!result.ok) return fail(result.error, /unavailable|plan/.test(result.error) ? 402 : 400);
+  return { ok: true, data: result };
+}
+
 export async function createPage(userId: string, username: string): Promise<AgentResult<unknown>> {
   if (await recoverySetupRequired(userId))
     return fail(
@@ -72,24 +171,20 @@ export async function createPage(userId: string, username: string): Promise<Agen
   const now = Date.now();
   try {
     await db.batch([
-      db
-        .insert(profiles)
-        .values({
-          id,
-          ownerId: userId,
-          username: validated.username,
-          createdAt: now,
-          updatedAt: now,
-        }),
-      db
-        .insert(profileDocuments)
-        .values({
-          profileId: id,
-          draftJson: JSON.stringify(defaultProfileDocument),
-          draftUsername: validated.username,
-          draftRevision: 1,
-          updatedAt: now,
-        }),
+      db.insert(profiles).values({
+        id,
+        ownerId: userId,
+        username: validated.username,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      db.insert(profileDocuments).values({
+        profileId: id,
+        draftJson: JSON.stringify(defaultProfileDocument),
+        draftUsername: validated.username,
+        draftRevision: 1,
+        updatedAt: now,
+      }),
     ]);
   } catch {
     return fail("That username may already be taken, or the page could not be created.", 409);
@@ -224,6 +319,46 @@ export async function listLinks(userId: string, pageName?: string): Promise<Agen
       ),
     },
   };
+}
+
+export async function listTabs(userId: string, pageName?: string): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const loaded = await loadDocument(resolved.page.id);
+  if (!loaded)
+    return fail("The page draft could not be read. Open the dashboard to repair it.", 409);
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      tabs: (loaded.document.linkGroups ?? []).map((group) => ({
+        id: group.id,
+        name: group.name,
+        blockCount: loaded.document.blocks.filter(
+          (block) =>
+            (block.type === "link" || block.type === "heading") && block.data.groupId === group.id,
+        ).length,
+      })),
+    },
+  };
+}
+
+export async function createTab(
+  userId: string,
+  input: { page?: string; name: string; publish?: boolean },
+): Promise<AgentResult<unknown>> {
+  const name = input.name.trim();
+  const id = `group-${crypto.randomUUID().slice(0, 8)}`;
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    const groups = (document.linkGroups ??= []);
+    if (groups.length >= 12) return "This page already has the maximum number of tabs.";
+    if (groups.some((group) => group.name.toLowerCase() === name.toLowerCase()))
+      return `A tab named "${name}" already exists on this page.`;
+    groups.push({ id, name });
+    const valid = safeMigrateProfileDocument(document);
+    return valid.success ? null : valid.error;
+  });
+  return result.ok ? { ok: true, data: { id, name, ...result.data } } : result;
 }
 
 const MAX_ATTEMPTS = 3;

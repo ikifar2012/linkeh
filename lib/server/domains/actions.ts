@@ -51,7 +51,8 @@ function normalizeCustomHostname(input: string): string | null {
   return hostname;
 }
 
-async function ownedProfile(profileId?: string) {
+async function ownedProfile(profileId?: string, userId?: string) {
+  if (userId) return profileId ? getOwnedProfile(userId, profileId) : getSelectedProfile(userId);
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
   return profileId
@@ -114,8 +115,8 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   };
 }
 
-export async function addCustomDomain(input: string, profileId: string) {
-  const profile = profileId ? await ownedProfile(profileId) : null;
+export async function addCustomDomain(input: string, profileId: string, userId?: string) {
+  const profile = profileId ? await ownedProfile(profileId, userId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
   if (await recoverySetupRequired(profile.ownerId))
@@ -250,8 +251,8 @@ export async function connectDomainDns(domainId: string, profileId: string) {
 }
 
 /** Re-check DNS and provider state on demand; a redirect is never proof of ownership. */
-export async function refreshCustomDomain(domainId: string, profileId: string) {
-  const profile = profileId ? await ownedProfile(profileId) : null;
+export async function refreshCustomDomain(domainId: string, profileId: string, userId?: string) {
+  const profile = profileId ? await ownedProfile(profileId, userId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
   if (await recoverySetupRequired(profile.ownerId))
     return { ok: false as const, error: "Verify your recovery email before making changes." };
