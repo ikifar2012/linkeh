@@ -570,7 +570,7 @@ export default function ProfileEditor({
   return (
     <Dialog>
       <main className="mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-        <header className="profile-editor-header sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <header className="profile-editor-header sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 md:top-0 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             {document.profile.avatar ? (
               <img
