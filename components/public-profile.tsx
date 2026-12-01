@@ -90,7 +90,11 @@ export function PublicProfile({
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
               {/* Keep the background behind translucent browser toolbars. */}
               <div
-                className={`overflow-hidden ${preview ? "absolute inset-0" : "sticky top-0 h-lvh"}`}
+                className={
+                  preview
+                    ? "absolute inset-0 overflow-hidden"
+                    : "sticky top-0 h-lvh overflow-x-clip"
+                }
               >
                 <img
                   src={document.profile.avatar}
@@ -101,13 +105,15 @@ export function PublicProfile({
                     filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
                   }}
                 />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-                  }}
-                />
-                <ProfileScrollFrost />
+                <div className="absolute inset-0 overflow-hidden">
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+                    }}
+                  />
+                  <ProfileScrollFrost />
+                </div>
               </div>
             </div>
           )}
