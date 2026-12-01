@@ -4,7 +4,7 @@ import type { ProfileBlock, ProfileDocument } from "@/lib/profile/schema";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
 import { TrackedLink } from "@/components/public-profile-analytics";
 import { MotionProfileItem } from "@/components/motion-profile-link";
-import { GlassLayer } from "@/components/liquid-glass/glass-layer";
+import { ProfileGlassSurface } from "@/components/profile-glass-surface";
 
 type SocialBlock = Extract<ProfileBlock, { type: "socials" }>;
 
@@ -60,24 +60,7 @@ export function ProfileSocialLinks({
                   "profile-social public-profile-social inline-flex size-11 items-center justify-center rounded-full";
                 const icon = (
                   <>
-                    <GlassLayer
-                      key={block.style.radius ?? "default"}
-                      tint={glass.tint}
-                      blur={glass.blur}
-                      swell={glass.swell}
-                      pull={false}
-                      optics={{
-                        tintColor: glass.tintColor,
-                        light: glass.light ?? 0.8,
-                        rim: glass.rim ?? 0.8,
-                        bevel: 0.15,
-                        inner: 0,
-                        reflection: glass.reflection ?? 0.5,
-                        refraction: glass.refraction,
-                        saturation: glass.saturation ?? 1,
-                        shadow: glass.shadow ?? 0.25,
-                      }}
-                    />
+                    <ProfileGlassSurface settings={glass} />
                     <SocialIcon platform={item.platform} label={item.label} />
                   </>
                 );

@@ -19,7 +19,7 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const node = ref.current;
-    const hero = node?.querySelector<HTMLElement>(".profile-hero");
+    const hero = node?.querySelector<HTMLElement>(".profile-identity");
     if (!node || !hero) return;
 
     let parent = node.parentElement;
