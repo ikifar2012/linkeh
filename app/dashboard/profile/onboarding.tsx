@@ -322,7 +322,7 @@ export default function Onboarding({
   return (
     <Dialog>
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="onboarding-header sticky top-0 z-20 -mx-4 mb-6 flex items-center justify-between gap-4 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+        <div className="onboarding-header sticky top-14 z-20 -mx-4 mb-6 flex items-center justify-between gap-4 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 md:top-0 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
           <span className="text-sm text-muted-foreground">Make your page</span>
           <div className="flex items-center gap-4">
             <DialogTrigger

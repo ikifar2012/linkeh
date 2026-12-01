@@ -37,11 +37,13 @@ function DashboardNavItem({
   href,
   Icon,
   active,
+  onNavigate,
 }: {
   label: string;
   href: string;
   Icon: AnimatedIcon;
   active: boolean;
+  onNavigate?: () => void;
 }) {
   const icon = useRef<IconHandle>(null);
   const canAnimate = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -49,6 +51,7 @@ function DashboardNavItem({
     <Button
       render={href.includes("#") ? <a href={href} /> : <Link href={href} />}
       nativeButton={false}
+      onClick={onNavigate}
       variant="ghost"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse" && canAnimate()) icon.current?.startAnimation();
@@ -70,7 +73,15 @@ function DashboardNavItem({
   );
 }
 
-export function DashboardNav({ admin = false }: { admin?: boolean }) {
+export function DashboardNav({
+  admin = false,
+  mobile = false,
+  onNavigate,
+}: {
+  admin?: boolean;
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
   const navItems = admin
     ? [...items, ["Subscribers", "/dashboard/admin", WalletIcon] as const]
     : items;
@@ -103,7 +114,11 @@ export function DashboardNav({ admin = false }: { admin?: boolean }) {
     <nav
       ref={navRef}
       aria-label="Dashboard"
-      className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
+      className={
+        mobile
+          ? "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 py-4"
+          : "flex gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
+      }
     >
       {navItems.map(([label, href, Icon]) => {
         const [path, fragment] = href.split("#");
@@ -122,7 +137,14 @@ export function DashboardNav({ admin = false }: { admin?: boolean }) {
             : !hashMatches);
 
         return (
-          <DashboardNavItem key={href} label={label} href={href} Icon={Icon} active={active} />
+          <DashboardNavItem
+            key={href}
+            label={label}
+            href={href}
+            Icon={Icon}
+            active={active}
+            onNavigate={onNavigate}
+          />
         );
       })}
     </nav>
