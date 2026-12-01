@@ -16,6 +16,10 @@ import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { listOwnedProfiles } from "@/lib/server/profile/selected";
 import { creatorAddress } from "@/lib/profile/address";
 import { validateUsername } from "@/lib/username";
+import {
+  addCustomDomain as addCustomDomainForUser,
+  refreshCustomDomain as refreshCustomDomainForUser,
+} from "@/lib/server/domains/actions";
 
 const db = drizzle(env.DB);
 
@@ -58,6 +62,79 @@ export async function listPages(userId: string): Promise<AgentResult<unknown>> {
       })),
     },
   };
+}
+
+export async function listCustomDomains(
+  userId: string,
+  pageName?: string,
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const rows = await db
+    .select()
+    .from(customDomains)
+    .where(eq(customDomains.profileId, resolved.page.id));
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      domains: rows.map((domain) => ({
+        id: domain.id,
+        hostname: domain.hostname,
+        status: domain.status,
+        verified: domain.verifiedAt !== null,
+        verificationTxt: `linkeh-verify=${domain.id}`,
+      })),
+    },
+  };
+}
+
+export async function addCustomDomain(
+  userId: string,
+  input: { page?: string; hostname: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await addCustomDomainForUser(input.hostname, resolved.page.id, userId);
+  if (!result.ok) return fail(result.error, /not available|plan/.test(result.error) ? 402 : 400);
+  const hostname = result.domain.hostname;
+  const dnsRecords: Array<{ type: string; name: string; value: string; ttl?: number }> = [
+    {
+      type: "TXT",
+      name: `_linkeh-verification.${hostname}`,
+      value: result.domain.verificationTxt,
+    },
+  ];
+  const cnameTarget = (env as unknown as CloudflareEnv).CLOUDFLARE_CNAME_TARGET?.trim().replace(
+    /\.$/,
+    "",
+  );
+  if (cnameTarget) dnsRecords.push({ type: "CNAME", name: hostname, value: cnameTarget });
+  for (const record of result.providerDetails.records) {
+    if (record.type === "CNAME" && record.purpose === "routing" && cnameTarget) continue;
+    if (
+      dnsRecords.some(
+        (existing) =>
+          existing.type === record.type &&
+          existing.name === record.name &&
+          existing.value === record.value,
+      )
+    )
+      continue;
+    dnsRecords.push(record);
+  }
+  return { ok: true, data: { ...result, dnsRecords } };
+}
+
+export async function refreshCustomDomain(
+  userId: string,
+  input: { page?: string; id: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await refreshCustomDomainForUser(input.id, resolved.page.id, userId);
+  if (!result.ok) return fail(result.error, /unavailable|plan/.test(result.error) ? 402 : 400);
+  return { ok: true, data: result };
 }
 
 export async function createPage(userId: string, username: string): Promise<AgentResult<unknown>> {

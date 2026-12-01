@@ -47,6 +47,50 @@ export const agentTools: AgentTool[] = [
     run: (userId, input) => ops.createPage(userId, input.username),
   }),
   tool({
+    name: "list_custom_domains",
+    title: "List custom domains",
+    description:
+      "List a page's custom domains with their Linkeh connection status and DNS ownership verification status.",
+    method: "GET",
+    readOnly: true,
+    input: z.object({ page }),
+    run: (userId, input) => ops.listCustomDomains(userId, input.page),
+  }),
+  tool({
+    name: "add_custom_domain",
+    title: "Add custom domain",
+    description:
+      "Add a custom domain to a page and return the DNS records and ownership TXT value needed to connect it. The user must configure those DNS records; adding the domain does not prove ownership or activate it. Requires an eligible plan.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      hostname: z
+        .string()
+        .trim()
+        .min(1)
+        .max(253)
+        .describe("Bare domain hostname, such as example.com."),
+    }),
+    run: (userId, input) => ops.addCustomDomain(userId, input),
+  }),
+  tool({
+    name: "refresh_custom_domain",
+    title: "Check custom domain status",
+    description:
+      "Recheck DNS ownership and provider connection status after the user configures the records returned by add_custom_domain.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      id: z
+        .string()
+        .uuid()
+        .describe("Domain id returned by list_custom_domains or add_custom_domain."),
+    }),
+    run: (userId, input) => ops.refreshCustomDomain(userId, input),
+  }),
+  tool({
     name: "list_pages",
     title: "List pages",
     description: "List the Linkeh pages owned by the authenticated account.",
