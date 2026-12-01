@@ -9,6 +9,7 @@ import { getSelectedProfile, listOwnedProfiles } from "@/lib/server/profile/sele
 import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery/requirement";
 import { selectPage } from "./pages/actions";
 import { DashboardNav } from "@/components/dashboard-nav";
+import { DashboardMobileSidebar } from "@/components/dashboard-mobile-sidebar";
 import { Button } from "@/components/ui/button";
 import { PageSwitcher } from "@/components/page-switcher";
 
@@ -36,7 +37,7 @@ export default async function DashboardLayout({
   ]);
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
-      <aside className="border-b border-line bg-surface/80 md:sticky md:top-0 md:flex md:h-dvh md:w-56 lg:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
+      <aside className="hidden border-b border-line bg-surface/80 md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-b-0 md:border-r lg:w-60">
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4 sm:px-6 md:block md:px-5 md:py-6">
           <Link
             href="/dashboard"
@@ -71,7 +72,27 @@ export default async function DashboardLayout({
         </div>
         <DashboardNav admin={isAdmin(session.user.id)} />
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-canvas/95 px-3 backdrop-blur md:hidden">
+          <DashboardMobileSidebar
+            admin={isAdmin(session.user.id)}
+            pages={pages}
+            selectedId={selected?.id ?? ""}
+            selectPage={selectPage}
+          />
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 rounded-sm text-lg font-semibold tracking-[-.06em] focus-visible:outline-offset-4"
+          >
+            <BrandMark />
+            <span>
+              linkeh<span className="text-accent">.</span>
+            </span>
+          </Link>
+          <span className="ml-auto text-xs font-medium text-muted-foreground">Studio</span>
+        </header>
+        {children}
+      </div>
     </div>
   );
 }
