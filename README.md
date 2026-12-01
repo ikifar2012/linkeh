@@ -151,18 +151,11 @@ To validate without provisioning, migrating, or uploading, run `bun run build` f
 
 ### Production deploy alerts with Hark
 
-The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It filters out builds from branches other than `main`, retries failed deliveries five times, and sends exhausted messages to `linkeh-build-events-dlq`.
+The deploy script ensures the Cloudflare queues `linkeh-build-events` and `linkeh-build-events-dlq` exist before deploying. The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It filters out builds from branches other than `main`, retries failed deliveries five times, and sends exhausted messages to `linkeh-build-events-dlq`.
 
-1. Create both queues in the Cloudflare account:
-
-   ```sh
-   node node_modules/wrangler/bin/wrangler.js queues create linkeh-build-events
-   node node_modules/wrangler/bin/wrangler.js queues create linkeh-build-events-dlq
-   ```
-
-2. Create a Hark webhook service and store its webhook URL as the `HARK_WEBHOOK_URL` runtime secret for the `linkeh` Worker. Treat the URL as a credential; do not commit it or put it in build variables.
-3. Deploy the Worker so it has the queue consumer binding.
-4. Subscribe the queue to the `workersBuilds.worker` source for `build.succeeded,build.failed,build.canceled`, with the Worker name set to `linkeh`. You can do this from the Queue's **Subscriptions** tab in the Cloudflare dashboard, or run:
+1. Create a Hark webhook service and store its webhook URL as the `HARK_WEBHOOK_URL` runtime secret for the `linkeh` Worker. Treat the URL as a credential; do not commit it or put it in build variables.
+2. Deploy the Worker so the script creates both queues and installs the consumer binding.
+3. Subscribe the queue to the `workersBuilds.worker` source for `build.succeeded,build.failed,build.canceled`, with the Worker name set to `linkeh`. You can do this from the Queue's **Subscriptions** tab in the Cloudflare dashboard, or run:
 
    ```sh
    node node_modules/wrangler/bin/wrangler.js queues subscription create linkeh-build-events \

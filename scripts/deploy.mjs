@@ -3,7 +3,9 @@ import process from "node:process";
 import console from "node:console";
 
 const cf = "node_modules/cf/bin/cf";
+const wrangler = "node_modules/wrangler/bin/wrangler.js";
 const databaseName = "linkeh";
+const queues = ["linkeh-build-events", "linkeh-build-events-dlq"];
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 if (process.argv.includes("--dry-run")) {
@@ -25,6 +27,23 @@ function run(command, args, options = {}) {
 
 function cfJson(args) {
   return JSON.parse(run(process.execPath, [cf, ...args], { capture: true }));
+}
+
+for (const queue of queues) {
+  console.log(`Ensuring Cloudflare Queue ${queue} exists...`);
+  const result = spawnSync(process.execPath, [wrangler, "queues", "create", queue], {
+    encoding: "utf8",
+    env: process.env,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+    if (!/already exists/i.test(output)) {
+      process.stderr.write(output);
+      process.exit(result.status ?? 1);
+    }
+    console.log(`Cloudflare Queue ${queue} already exists.`);
+  }
 }
 
 let databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
