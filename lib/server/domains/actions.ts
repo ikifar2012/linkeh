@@ -72,10 +72,10 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
       ReturnType<ReturnType<typeof domainClient>["get"]>
     >["certificate"]["status"];
   } | null = null;
-  const verifiedDomain = rows.find((row) => row.verifiedAt !== null);
-  if (verifiedDomain && options.includeProviderDetails) {
+  const domainWithProviderDetails = rows[0];
+  if (domainWithProviderDetails && options.includeProviderDetails) {
     try {
-      const domain = await domainClient().get(verifiedDomain.hostname, {
+      const domain = await domainClient().get(domainWithProviderDetails.hostname, {
         signal: AbortSignal.timeout(8000),
       });
       initialDetails = {
