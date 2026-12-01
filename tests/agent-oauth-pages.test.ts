@@ -69,6 +69,25 @@ describe("OAuth authorization pages", () => {
         "b",
       ]);
     }
+  });
+
+  test("preserves the signed authorization request when consent requires signing in again", async () => {
     session = null;
+    try {
+      await expect(
+        ConsentPage({
+          searchParams: Promise.resolve({
+            sig: "signed",
+            client_id: "client",
+            redirect_uri: "https://second.example/callback",
+            ba_param: ["a", "b"],
+          }),
+        }),
+      ).rejects.toThrow(
+        "redirect:/login?sig=signed&client_id=client&redirect_uri=https%3A%2F%2Fsecond.example%2Fcallback&ba_param=a&ba_param=b",
+      );
+    } finally {
+      session = { user: { id: "user" } };
+    }
   });
 });

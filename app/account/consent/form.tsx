@@ -34,9 +34,9 @@ export default function ConsentForm({
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-[-.04em]">Connect {clientName}?</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          This app was registered by its developer and wants to act on your Linkeh account. It will
-          return you to <strong className="text-ink">{host}</strong>. Only continue if you started
-          this connection.
+          This app wants to act on your Linkeh account. Linkeh has not verified its identity. It
+          will return you to <strong className="text-ink">{host}</strong>. Only continue if you
+          started this connection.
         </p>
         <ul className="mt-5 grid gap-2 border-t border-line pt-5 text-sm">
           {permissions.map((permission) => (

@@ -28,7 +28,7 @@ export default async function ConsentPage({
 
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
-  if (!session) redirect("/login");
+  if (!session) redirect(`/login?${query}`);
 
   const clientId = query.get("client_id") ?? "";
   const client = await auth.api
