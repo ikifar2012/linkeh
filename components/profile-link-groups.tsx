@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { SegmentedControl } from "glisse";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 
 const GroupContext = createContext("");
 
@@ -18,13 +18,14 @@ export function ProfileLinkGroups({
     <GroupContext.Provider value={current}>
       {groups.length > 0 && (
         <div className="profile-link-tabs-wrap mb-5 flex overflow-x-auto">
-          <SegmentedControl
+          <GlassTabs
             aria-label="Link groups"
             className="profile-link-tabs mx-auto"
+            highlightClassName="profile-link-tab-highlight"
             size="lg"
             value={`group:${current}`}
             onValueChange={(value) => setSelected(value.slice(6))}
-            items={[
+            options={[
               { value: "group:", label: "Main" },
               ...groups.map((group) => ({ value: `group:${group.id}`, label: group.name })),
             ]}

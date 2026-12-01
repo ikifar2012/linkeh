@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ProfileGlassSurface } from "@/components/profile-glass-surface";
+import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import { ProfileLinkGroups, ProfileGroupedLink } from "@/components/profile-link-groups";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import {
@@ -59,14 +59,11 @@ export function PublicProfile({
     <ProfileScrollProvider>
       <ProfileEntranceProvider>
         <Container
-          className={`public-profile profile-glass profile-glisse relative isolate ${preview ? "min-h-[500px]" : "min-h-lvh"}`}
+          className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-lvh"}`}
           data-preview={preview || undefined}
-          data-theme={light ? "light" : "dark"}
           style={
             {
               "--profile-bg": document.theme.background,
-              "--lg-foreground": document.theme.foreground,
-              "--lg-fill": document.theme.accent,
               "--profile-fg": document.theme.foreground,
               "--profile-accent": document.theme.accent,
               "--profile-highlight": light ? "#ffffff" : document.theme.foreground,
@@ -89,7 +86,6 @@ export function PublicProfile({
             />
           )}
           {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
-          <div aria-hidden="true" className="profile-ambient-light" />
           {document.profile.avatar && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
               {/* Keep the background behind translucent browser toolbars. */}
@@ -102,7 +98,6 @@ export function PublicProfile({
               >
                 <img
                   src={document.profile.avatar}
-                  data-glisse-backdrop=""
                   alt=""
                   className="absolute inset-0 size-full scale-110 object-cover"
                   style={{
@@ -157,7 +152,24 @@ export function PublicProfile({
                         };
                         const content = (
                           <>
-                            <ProfileGlassSurface settings={glass} />
+                            <GlassLayer
+                              key={block.style.radius ?? document.theme.buttonStyle}
+                              tint={glass.tint}
+                              blur={glass.blur}
+                              swell={glass.swell}
+                              pull={false}
+                              optics={{
+                                tintColor: glass.tintColor,
+                                light: glass.light ?? 0.8,
+                                rim: glass.rim ?? 0.8,
+                                bevel: 0.15,
+                                inner: 0,
+                                reflection: glass.reflection ?? 0.5,
+                                refraction: glass.refraction,
+                                saturation: glass.saturation ?? 1,
+                                shadow: glass.shadow ?? 0.25,
+                              }}
+                            />
                             <LinkIcon url={block.data.url} />
                             <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">
                               <span className="block text-[15px] font-semibold leading-5 tracking-[-.01em]">
