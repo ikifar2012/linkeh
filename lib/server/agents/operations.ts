@@ -4,7 +4,9 @@ import { env } from "cloudflare:workers";
 import { customDomains, profileDocuments, profiles, shortLinks } from "@/db/schema";
 import {
   defaultProfileDocument,
+  MAX_PROFILE_BYTES,
   migrateProfileDocument,
+  profileExceedsWriteLimit,
   safeMigrateProfileDocument,
   type ProfileDocument,
 } from "@/lib/profile/schema";
@@ -17,11 +19,20 @@ import { listOwnedProfiles } from "@/lib/server/profile/selected";
 import { creatorAddress } from "@/lib/profile/address";
 import { validateUsername } from "@/lib/username";
 import {
-  addCustomDomain as addCustomDomainForUser,
-  refreshCustomDomain as refreshCustomDomainForUser,
+  addCustomDomainForUser,
+  connectDomainDnsForUser,
+  refreshCustomDomainForUser,
+  removeCustomDomainForUser,
 } from "@/lib/server/domains/actions";
 import { loadAnalyticsForAgent } from "@/lib/server/analytics/dashboard";
 import { customAnalyticsPeriod, type AnalyticsRange } from "@/lib/profile/analytics-period";
+import { analyticsCsv } from "@/lib/profile/analytics-csv";
+import { createAnalyticsReport } from "@/lib/profile/analytics-report";
+import type { AnalyticsSummary } from "@/lib/server/analytics/dashboard";
+import { fetchLinktreeImport } from "@/lib/server/linktree-import";
+import { restorePublishedDraftForUser } from "@/lib/server/profile/editor";
+import { getAccess } from "@/lib/server/billing/paid-access";
+import { getBillingAccount } from "@/lib/server/billing/billing-accounts";
 
 const db = drizzle(env.DB);
 
@@ -91,6 +102,43 @@ export async function listCustomDomains(
   };
 }
 
+export async function removeCustomDomain(
+  userId: string,
+  input: { page?: string; id: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await removeCustomDomainForUser(userId, input.id, resolved.page.id);
+  if (!result.ok) return fail(result.error);
+  return { ok: true, data: { id: input.id, removed: true } };
+}
+
+export async function connectCustomDomain(
+  userId: string,
+  input: { page?: string; id: string },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await connectDomainDnsForUser(userId, input.id, resolved.page.id);
+  if (!result.ok) return fail(result.error);
+  return { ok: true, data: result };
+}
+
+export async function subscriptionStatus(userId: string): Promise<AgentResult<unknown>> {
+  const [access, account] = await Promise.all([getAccess(userId), getBillingAccount(userId)]);
+  return {
+    ok: true,
+    data: {
+      subscriptionStatus: account?.status ?? "none",
+      subscribed: access.subscribed,
+      trialExpiresAt: access.trialExpiresAt,
+      administratorAccess: access.admin,
+      paidFeaturesAvailable: access.allowed,
+      features: ["custom_domains", "short_links", "analytics"],
+    },
+  };
+}
+
 export async function getAnalytics(
   userId: string,
   input: { page?: string; range?: string; from?: string; to?: string },
@@ -111,13 +159,82 @@ export async function getAnalytics(
   return { ok: true, data: summary };
 }
 
+function base64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  return btoa(binary);
+}
+
+async function readReportFont(filename: string): Promise<Uint8Array> {
+  const bindings = env as unknown as {
+    APP_URL: string;
+    ASSETS: { fetch(request: Request): Promise<Response> };
+  };
+  const response = await bindings.ASSETS.fetch(
+    new Request(new URL(`/report-fonts/${filename}`, bindings.APP_URL)),
+  );
+  if (!response.ok) throw new Error(`Could not load report font ${filename}.`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function exportAnalytics(
+  userId: string,
+  input: {
+    page?: string;
+    range?: string;
+    from?: string;
+    to?: string;
+    format: "csv" | "pdf";
+  },
+): Promise<AgentResult<unknown>> {
+  const report = await getAnalytics(userId, input);
+  if (!report.ok) return report;
+  const summary = report.data as AnalyticsSummary;
+  const stem = `linkeh-${summary.username ?? "creator"}-${summary.range}d-report`;
+  if (input.format === "csv")
+    return {
+      ok: true,
+      data: {
+        filename: `${stem}.csv`,
+        contentType: "text/csv; charset=utf-8",
+        content: analyticsCsv(summary),
+      },
+    };
+  try {
+    const [regular, bold, fallbackRegular, fallbackBold] = await Promise.all([
+      readReportFont("Inter-Regular.ttf"),
+      readReportFont("Inter-SemiBold.ttf"),
+      readReportFont("DejaVuSans.ttf"),
+      readReportFont("DejaVuSans-Bold.ttf"),
+    ]);
+    const pdf = await createAnalyticsReport(summary, regular, bold, [
+      fallbackRegular,
+      fallbackBold,
+    ]);
+    return {
+      ok: true,
+      data: {
+        filename: `${stem}.pdf`,
+        contentType: "application/pdf",
+        contentBase64: base64(pdf.bytes),
+        warning: pdf.missingGlyphs
+          ? "Some characters were not available in the report fonts and appear as question marks."
+          : null,
+      },
+    };
+  } catch {
+    return fail("Could not generate the analytics PDF report.", 500);
+  }
+}
+
 export async function addCustomDomain(
   userId: string,
   input: { page?: string; hostname: string },
 ): Promise<AgentResult<unknown>> {
   const resolved = await resolvePage(userId, input.page);
   if (!resolved.ok) return resolved;
-  const result = await addCustomDomainForUser(input.hostname, resolved.page.id, userId);
+  const result = await addCustomDomainForUser(userId, input.hostname, resolved.page.id);
   if (!result.ok) return fail(result.error, /not available|plan/.test(result.error) ? 402 : 400);
   const hostname = result.domain.hostname;
   const dnsRecords: Array<{ type: string; name: string; value: string; ttl?: number }> = [
@@ -154,7 +271,7 @@ export async function refreshCustomDomain(
 ): Promise<AgentResult<unknown>> {
   const resolved = await resolvePage(userId, input.page);
   if (!resolved.ok) return resolved;
-  const result = await refreshCustomDomainForUser(input.id, resolved.page.id, userId);
+  const result = await refreshCustomDomainForUser(userId, input.id, resolved.page.id);
   if (!result.ok) return fail(result.error, /unavailable|plan/.test(result.error) ? 402 : 400);
   return { ok: true, data: result };
 }
@@ -218,6 +335,133 @@ export async function getProfile(userId: string, pageName?: string): Promise<Age
       document: loaded.document,
     },
   };
+}
+
+export async function getProfileRecoveryStatus(
+  userId: string,
+  pageName?: string,
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, pageName);
+  if (!resolved.ok) return resolved;
+  const [doc] = await db
+    .select()
+    .from(profileDocuments)
+    .where(eq(profileDocuments.profileId, resolved.page.id))
+    .limit(1);
+  if (!doc) return fail("Profile document is missing.", 404);
+  let draftRaw: unknown;
+  let publishedRaw: unknown;
+  try {
+    draftRaw = JSON.parse(doc.draftJson);
+  } catch {
+    draftRaw = null;
+  }
+  try {
+    publishedRaw = doc.publishedJson ? JSON.parse(doc.publishedJson) : null;
+  } catch {
+    publishedRaw = null;
+  }
+  const draft = safeMigrateProfileDocument(draftRaw);
+  const published = publishedRaw ? safeMigrateProfileDocument(publishedRaw) : null;
+  const canRestore =
+    !draft.success &&
+    published?.success === true &&
+    !profileExceedsWriteLimit(published.data) &&
+    new TextEncoder().encode(doc.publishedJson ?? "").byteLength <= MAX_PROFILE_BYTES;
+  return {
+    ok: true,
+    data: {
+      page: resolved.page.username,
+      revision: doc.draftRevision,
+      draftReadable: draft.success,
+      publishedVersionAvailable: published?.success === true,
+      canRestore,
+    },
+  };
+}
+
+export async function restorePublishedDraft(
+  userId: string,
+  input: { page?: string; expectedRevision: number },
+): Promise<AgentResult<unknown>> {
+  const resolved = await resolvePage(userId, input.page);
+  if (!resolved.ok) return resolved;
+  const result = await restorePublishedDraftForUser(
+    userId,
+    resolved.page.id,
+    input.expectedRevision,
+  );
+  if (!result.ok)
+    return fail(result.error, /changed in another session/.test(result.error) ? 409 : 400);
+  return { ok: true, data: { page: resolved.page.username, restored: true } };
+}
+
+export async function importLinktree(
+  userId: string,
+  input: { page?: string; url: string; includeProfile?: boolean; publish?: boolean },
+): Promise<AgentResult<unknown>> {
+  const imported = await fetchLinktreeImport(input.url);
+  if (!imported.ok) return fail(imported.error);
+  const existingUrls = (blocks: ProfileDocument["blocks"]) =>
+    new Set(
+      blocks.flatMap((block) =>
+        block.type === "link"
+          ? [block.data.url]
+          : block.type === "socials"
+            ? block.data.items.map((item) => item.url)
+            : block.type === "image" && block.data.href
+              ? [block.data.href]
+              : [],
+      ),
+    );
+  let added = 0;
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    const urls = existingUrls(document.blocks);
+    const additions = imported.data.blocks.flatMap((block): ProfileDocument["blocks"] => {
+      if (block.type === "link") {
+        if (urls.has(block.data.url)) return [];
+        urls.add(block.data.url);
+        return [block];
+      }
+      if (block.type === "socials") {
+        const items = block.data.items.filter((item) => {
+          if (urls.has(item.url)) return false;
+          urls.add(item.url);
+          return true;
+        });
+        return items.length ? [{ ...block, data: { items } }] : [];
+      }
+      if (block.type === "image" && block.data.href) {
+        if (urls.has(block.data.href)) return [];
+        urls.add(block.data.href);
+      }
+      return [block];
+    });
+    added = additions.length;
+    document.blocks.push(...additions);
+    if (input.includeProfile) {
+      document.profile = {
+        ...document.profile,
+        ...(imported.data.displayName ? { displayName: imported.data.displayName } : {}),
+        ...(imported.data.bio ? { bio: imported.data.bio } : {}),
+        ...(imported.data.avatar ? { avatar: imported.data.avatar } : {}),
+      };
+    }
+    const valid = safeMigrateProfileDocument(document);
+    return valid.success ? null : valid.error;
+  });
+  return result.ok
+    ? {
+        ok: true,
+        data: {
+          sourceUrl: imported.data.sourceUrl,
+          blocksAdded: added,
+          sourceItemsSkipped: imported.data.skipped,
+          profileDetailsImported: input.includeProfile ?? false,
+          ...result.data,
+        },
+      }
+    : result;
 }
 
 export async function updateProfile(

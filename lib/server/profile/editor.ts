@@ -111,12 +111,22 @@ export async function restorePublishedDraft(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sign in to restore your draft." };
+  return restorePublishedDraftForUser(user.id, profileId, expectedRevision);
+}
+
+export async function restorePublishedDraftForUser(
+  userId: string,
+  profileId: string,
+  expectedRevision: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (await recoverySetupRequired(userId))
+    return { ok: false, error: "Verify your recovery email before restoring a draft." };
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
   const [profile] = await db
     .select()
     .from(profiles)
-    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, user.id)))
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, userId)))
     .limit(1);
   if (!profile || profile.status !== "active")
     return { ok: false, error: "An active profile is required to restore a draft." };

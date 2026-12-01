@@ -51,8 +51,7 @@ function normalizeCustomHostname(input: string): string | null {
   return hostname;
 }
 
-async function ownedProfile(profileId?: string, userId?: string) {
-  if (userId) return profileId ? getOwnedProfile(userId, profileId) : getSelectedProfile(userId);
+async function ownedProfile(profileId?: string) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
   return profileId
@@ -115,10 +114,21 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   };
 }
 
-export async function addCustomDomain(input: string, profileId: string, userId?: string) {
-  const profile = profileId ? await ownedProfile(profileId, userId) : null;
+export async function addCustomDomain(input: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  return addCustomDomainForProfile(input, profile);
+}
+
+export async function addCustomDomainForUser(userId: string, input: string, profileId: string) {
+  const profile = await getOwnedProfile(userId, profileId);
+  if (!profile)
+    return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  return addCustomDomainForProfile(input, profile);
+}
+
+async function addCustomDomainForProfile(input: string, profile: typeof profiles.$inferSelect) {
   if (await recoverySetupRequired(profile.ownerId))
     return { ok: false as const, error: "Verify your recovery email before making changes." };
   if (!(await hasDomainAccess(profile.id)))
@@ -199,6 +209,24 @@ export async function removeCustomDomain(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  return removeCustomDomainForProfile(domainId, profile);
+}
+
+export async function removeCustomDomainForUser(
+  userId: string,
+  domainId: string,
+  profileId: string,
+) {
+  const profile = await getOwnedProfile(userId, profileId);
+  if (!profile)
+    return { ok: false as const, error: "Create a profile and sign in to manage domains." };
+  return removeCustomDomainForProfile(domainId, profile);
+}
+
+async function removeCustomDomainForProfile(
+  domainId: string,
+  profile: typeof profiles.$inferSelect,
+) {
   if (!/^[0-9a-f-]{36}$/i.test(domainId)) return { ok: false as const, error: "Invalid domain." };
   const [domain] = await db
     .select()
@@ -225,6 +253,17 @@ export async function connectDomainDns(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile || !(await hasDomainAccess(profile.id)))
     return { ok: false as const, error: "Custom domains are unavailable." };
+  return connectDomainDnsForProfile(domainId, profile);
+}
+
+export async function connectDomainDnsForUser(userId: string, domainId: string, profileId: string) {
+  const profile = await getOwnedProfile(userId, profileId);
+  if (!profile || !(await hasDomainAccess(profile.id)))
+    return { ok: false as const, error: "Custom domains are unavailable." };
+  return connectDomainDnsForProfile(domainId, profile);
+}
+
+async function connectDomainDnsForProfile(domainId: string, profile: typeof profiles.$inferSelect) {
   if (await recoverySetupRequired(profile.ownerId))
     return { ok: false as const, error: "Verify your recovery email before making changes." };
   const [row] = await db
@@ -251,9 +290,26 @@ export async function connectDomainDns(domainId: string, profileId: string) {
 }
 
 /** Re-check DNS and provider state on demand; a redirect is never proof of ownership. */
-export async function refreshCustomDomain(domainId: string, profileId: string, userId?: string) {
-  const profile = profileId ? await ownedProfile(profileId, userId) : null;
+export async function refreshCustomDomain(domainId: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  return refreshCustomDomainForProfile(domainId, profile);
+}
+
+export async function refreshCustomDomainForUser(
+  userId: string,
+  domainId: string,
+  profileId: string,
+) {
+  const profile = await getOwnedProfile(userId, profileId);
+  if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  return refreshCustomDomainForProfile(domainId, profile);
+}
+
+async function refreshCustomDomainForProfile(
+  domainId: string,
+  profile: typeof profiles.$inferSelect,
+) {
   if (await recoverySetupRequired(profile.ownerId))
     return { ok: false as const, error: "Verify your recovery email before making changes." };
   if (!(await hasDomainAccess(profile.id)))

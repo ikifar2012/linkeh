@@ -187,11 +187,11 @@ export function AgentTokens() {
         </p>
       </div>
       <p className="mt-4 max-w-xl text-xs leading-5 text-muted-foreground">
-        Agents can list, add and remove links, and create short links. Short links need a
-        subscription or trial and a connected custom domain. Links on a published page go live
-        immediately, along with any other unpublished edits you have. Each token has full access to
-        your pages and is limited to 60 requests a minute, so treat it like a password and revoke it
-        if it leaks.
+        Agents can manage profile content, tabs, short links, custom domains, and analytics, and
+        check subscription status. Short links, domains, and analytics require eligible paid access.
+        Changes to a published page can publish any other unpublished edits. Each token has full
+        access to your pages and is limited to 60 requests a minute, so treat it like a password and
+        revoke it if it leaks.
       </p>
       <form className="mt-4 flex max-w-md flex-wrap gap-3" onSubmit={create}>
         <label className="sr-only" htmlFor="agent-token-name">
