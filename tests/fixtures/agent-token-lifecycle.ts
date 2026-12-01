@@ -32,7 +32,7 @@ mock.module("@/lib/server/agents/tokens", () => ({
   },
 }));
 const { revokeAgentToken, revokeAgentConnection, loadConnections } =
-  await import("@/app/dashboard/settings/agent-actions");
+  await import("@/app/dashboard/agents/actions");
 
 test("returns the created ID with the one-time credential", async () => {
   expect(await createApiToken(new Headers(), "Agent")).toEqual({

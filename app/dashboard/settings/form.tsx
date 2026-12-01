@@ -13,7 +13,6 @@ import { listActiveSessions, removePasskey as removePasskeyAction } from "./acti
 import { RecoveryEmail } from "./recovery-email";
 import { DeleteAccount } from "./delete-account";
 import { AnalyticsPrivacy } from "./analytics-privacy";
-import { AgentTokens } from "./agent-tokens";
 import { NameForm } from "@/app/account/setup/name-form";
 
 type PasskeyRecord = { id: string; name?: string | null; createdAt?: Date | string | null };
@@ -448,7 +447,6 @@ export default function SettingsForm({
         <AnalyticsPrivacy />
         <DeleteAccount />
       </div>
-      <AgentTokens />
       <section className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         <div>
           <h2 className="font-medium">Sign out</h2>
