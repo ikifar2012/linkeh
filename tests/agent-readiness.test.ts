@@ -7,6 +7,7 @@ import {
   personStructuredData,
   publicProfileAbout,
 } from "@/lib/server/seo/structured-data";
+import { renderNotFoundDocument, renderTrustDocument } from "@/lib/server/seo/custom-domain-documents";
 
 describe("Markdown content negotiation", () => {
   test("prefers Markdown when explicitly requested, including equal quality", () => {
@@ -139,5 +140,24 @@ describe("structured data and profile copy", () => {
     expect(about.join(" ").length).toBeGreaterThan(500);
     expect(about.join(" ")).toContain("public profile");
     expect(about.join(" ")).toContain("publishes changes");
+  });
+});
+
+describe("custom-domain trust pages and missing-path guidance", () => {
+  test("serves useful server-rendered trust pages with canonical and structured metadata", () => {
+    for (const path of ["about", "contact", "privacy"] as const) {
+      const html = renderTrustDocument(path, { origin: "https://mstep.link" });
+      const text = htmlToMarkdown(html);
+      expect(html).toContain(`rel="canonical" href="https://mstep.link/${path}"`);
+      expect(html).toContain('"@type":"Organization"');
+      expect(text.length).toBeGreaterThan(500);
+      expect(text).toContain("# ");
+    }
+  });
+
+  test("points missing custom-domain paths to the sitemap and agent guide", () => {
+    const body = renderNotFoundDocument("https://mstep.link");
+    expect(body).toContain('href="https://mstep.link/sitemap.xml"');
+    expect(body).toContain('href="https://mstep.link/llms.txt"');
   });
 });
