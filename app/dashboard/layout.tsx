@@ -73,7 +73,7 @@ export default async function DashboardLayout({
         <DashboardNav admin={isAdmin(session.user.id)} />
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-canvas/95 px-3 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-line bg-canvas/95 px-3 backdrop-blur md:hidden">
           <DashboardMobileSidebar
             admin={isAdmin(session.user.id)}
             pages={pages}

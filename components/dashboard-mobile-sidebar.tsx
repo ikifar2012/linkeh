@@ -51,6 +51,7 @@ export function DashboardMobileSidebar({
           <div className="flex min-h-16 items-center justify-between border-b border-line px-5">
             <Link
               href="/dashboard"
+              onClick={() => setOpen(false)}
               className="inline-flex items-center gap-2 rounded-sm text-lg font-semibold tracking-[-.06em] focus-visible:outline-offset-4"
             >
               <BrandMark />
@@ -84,6 +85,7 @@ export function DashboardMobileSidebar({
               render={<Link href="/dashboard/pages/new" />}
               nativeButton={false}
               variant="secondary"
+              onClick={() => setOpen(false)}
               className="w-full justify-start px-3"
             >
               + Create another page
