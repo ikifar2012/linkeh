@@ -399,7 +399,13 @@ export async function runAgentTool(
 }
 
 export function toolJsonSchema(definition: AgentTool) {
-  const schema = z.toJSONSchema(definition.input.strict()) as Record<string, unknown>;
+  // MCP advertises the input accepted from the client. Some Zod inputs include
+  // transforms (for example, URL normalization) that have no JSON Schema form;
+  // Zod can still describe their input shape when asked for the input schema.
+  const schema = z.toJSONSchema(definition.input.strict(), {
+    io: "input",
+    unrepresentable: "any",
+  }) as Record<string, unknown>;
   delete schema.$schema;
   return schema;
 }
