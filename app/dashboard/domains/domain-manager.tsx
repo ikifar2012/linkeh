@@ -32,6 +32,34 @@ import {
 type Initial = Awaited<ReturnType<typeof import("./actions").listCustomDomains>>;
 type Domain = Extract<Initial, { ok: true }>["domains"][number];
 type Details = Extract<Awaited<ReturnType<typeof refreshCustomDomain>>, { ok: true }>["domain"];
+type DnsEntry = { type: string; name: string; value: string; ttl?: number };
+
+function domainDnsRecords(
+  domain: Domain,
+  cnameTarget: string | null,
+  providerRecords: Details["records"] = [],
+): DnsEntry[] {
+  const records: DnsEntry[] = [
+    {
+      type: "TXT",
+      name: `_linkeh-verification.${domain.hostname}`,
+      value: domain.verificationTxt,
+    },
+  ];
+  if (cnameTarget) records.push({ type: "CNAME", name: domain.hostname, value: cnameTarget });
+
+  const included = new Set(
+    records.map((record) => `${record.type}|${record.name}|${record.value}`),
+  );
+  for (const record of providerRecords) {
+    if (record.type === "CNAME" && record.purpose === "routing" && cnameTarget) continue;
+    const key = `${record.type}|${record.name}|${record.value}`;
+    if (included.has(key)) continue;
+    included.add(key);
+    records.push(record);
+  }
+  return records;
+}
 
 function RecordValue({ label, value }: { label: string; value: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
@@ -77,9 +105,9 @@ function RecordValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DnsRecord({ type, name, value }: { type: string; name: string; value: string }) {
+function DnsRecord({ type, name, value }: DnsEntry) {
   return (
-    <div className="mt-4 overflow-hidden rounded-xl border border-line bg-canvas px-4">
+    <div className="overflow-hidden rounded-xl border border-line bg-canvas px-4">
       <div className="flex items-center gap-2 border-b border-line py-3">
         <span className="rounded-md border border-line bg-surface-raised px-2 py-1 font-mono text-xs font-semibold text-ink">
           {type}
@@ -267,20 +295,7 @@ export default function DomainManager({
   }
   function downloadDnsRecords(domain: Domain) {
     if (!state.ok) return;
-    const records: { type: string; name: string; value: string; ttl?: number }[] = [
-      {
-        type: "TXT",
-        name: `_linkeh-verification.${domain.hostname}`,
-        value: domain.verificationTxt,
-      },
-    ];
-    if (domain.verified && state.cnameTarget) {
-      records.push({ type: "CNAME", name: domain.hostname, value: state.cnameTarget });
-      for (const record of details?.records ?? []) {
-        if (record.type === "CNAME" && record.purpose === "routing") continue;
-        records.push(record);
-      }
-    }
+    const records = domainDnsRecords(domain, state.cnameTarget, details?.records);
     const zoneFile = [
       `; Linkeh DNS records for ${domain.hostname}`,
       "; Partial zone file: contains only the records needed for this Linkeh connection.",
@@ -468,10 +483,7 @@ export default function DomainManager({
           )}
           {state.domains.map((domain) => {
             const connected = domain.status === "active" && domain.verified;
-            const remaining =
-              details?.records.filter(
-                (record) => !(record.type === "CNAME" && record.purpose === "routing"),
-              ) ?? [];
+            const dnsRecords = domainDnsRecords(domain, state.cnameTarget, details?.records);
             return (
               <article key={domain.id} className="mt-6 border-t border-line pt-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -509,6 +521,35 @@ export default function DomainManager({
                     </Button>
                   </div>
                 </div>
+                <section
+                  aria-label="DNS records"
+                  className="mt-5 rounded-xl border border-line bg-canvas p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h4 className="text-sm font-semibold">DNS records</h4>
+                    <span className="text-xs text-muted-foreground">
+                      {dnsRecords.length} {dnsRecords.length === 1 ? "record" : "records"}
+                    </span>
+                  </div>
+                  <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                    Add these records at the provider that manages your DNS. The TXT record verifies
+                    ownership; the CNAME points your domain to Linkeh.
+                  </p>
+                  <div className="mt-2 grid gap-3">
+                    {dnsRecords.map((record, index) => (
+                      <DnsRecord
+                        key={`${record.type}-${record.name}-${record.value}-${index}`}
+                        {...record}
+                      />
+                    ))}
+                  </div>
+                  {!domain.verified && (
+                    <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                      Any provider-specific certificate records will appear here after ownership is
+                      verified.
+                    </p>
+                  )}
+                </section>
                 {!connected && (
                   <div className="mt-6">
                     <p className="text-xs font-semibold text-muted-foreground">
@@ -523,7 +564,7 @@ export default function DomainManager({
                           <>
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                               First, we need to confirm the address belongs to you. If your DNS is
-                              managed by Cloudflare, we can help add the verification record.
+                              managed by Cloudflare, we can add the TXT verification record for you.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void connect(domain.id)}>
@@ -549,8 +590,8 @@ export default function DomainManager({
                         {method === "auto" && (
                           <>
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                              If you approved the change in Cloudflare, return here and check the
-                              record. Approval alone doesn’t verify ownership.
+                              If you approved the TXT record in Cloudflare, return here and check
+                              verification. Approval alone doesn’t verify ownership.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>
@@ -580,14 +621,8 @@ export default function DomainManager({
                               </p>
                             )}
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                              Add this TXT record at the provider that manages your DNS. It acts
-                              like a note that tells us the address belongs to you.
+                              Add the DNS records above at your provider, then check ownership.
                             </p>
-                            <DnsRecord
-                              type="TXT"
-                              name={`_linkeh-verification.${domain.hostname}`}
-                              value={domain.verificationTxt}
-                            />
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>
                                 {busy ? "Checking…" : "Check verification"}
@@ -615,35 +650,13 @@ export default function DomainManager({
                           Point your domain to Linkeh
                         </h4>
                         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                          Ownership verified. Add this CNAME record at your DNS provider; it tells
-                          visitors’ browsers where to find your page.
+                          Ownership verified. The full DNS record list is above. Check the
+                          connection after saving any remaining records.
                         </p>
-                        {state.cnameTarget ? (
-                          <DnsRecord
-                            type="CNAME"
-                            name={domain.hostname}
-                            value={state.cnameTarget}
-                          />
-                        ) : (
+                        {!state.cnameTarget && (
                           <p className="mt-3 text-sm text-muted-foreground">
                             The connection target is not configured yet. Please try again later.
                           </p>
-                        )}
-                        {remaining.length > 0 && (
-                          <div className="mt-5">
-                            <h5 className="text-sm font-medium">Additional records</h5>
-                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                              Add these records too, so your domain and certificate can be verified.
-                            </p>
-                            {remaining.map((record, index) => (
-                              <DnsRecord
-                                key={`${record.type}-${record.name}-${index}`}
-                                type={record.type}
-                                name={record.name}
-                                value={record.value}
-                              />
-                            ))}
-                          </div>
                         )}
                         <p className="mt-3 text-xs leading-5 text-muted-foreground">
                           DNS changes and the security certificate can take a little while to become
@@ -672,28 +685,6 @@ export default function DomainManager({
                     >
                       {busy ? "Checking…" : "Check connection"}
                     </Button>
-                    <Accordion className="mt-3 border-t border-line">
-                      <AccordionItem value="records" className="border-b-0">
-                        <AccordionTrigger>View DNS records</AccordionTrigger>
-                        <AccordionContent>
-                          {state.cnameTarget && (
-                            <DnsRecord
-                              type="CNAME"
-                              name={domain.hostname}
-                              value={state.cnameTarget}
-                            />
-                          )}
-                          {remaining.map((record, index) => (
-                            <DnsRecord
-                              key={`${record.type}-${record.name}-${index}`}
-                              type={record.type}
-                              name={record.name}
-                              value={record.value}
-                            />
-                          ))}
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
                   </div>
                 )}
                 {details?.issues.map((issue, index) => (
@@ -719,12 +710,9 @@ export default function DomainManager({
                       or zone settings.
                     </li>
                     <li>
-                      Add the TXT record shown in the verification step. Copy its name and value,
-                      save it, then return here and check verification.
-                    </li>
-                    <li>
-                      Once verified, add the CNAME record shown in the connection step. Add any
-                      additional records shown, then check the connection.
+                      Add every record shown in the DNS records section above. The TXT record
+                      verifies ownership, and the CNAME sends visitors to your Linkeh page. Return
+                      here and check verification, then check the connection after it is verified.
                     </li>
                   </ol>
                   <p>
