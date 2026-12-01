@@ -90,7 +90,7 @@ export function PublicProfile({
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
               {/* Keep the background behind translucent browser toolbars. */}
               <div
-                className={`overflow-hidden ${preview ? "absolute inset-0" : "sticky top-0 h-lvh"}`}
+                className={preview ? "absolute inset-0 overflow-hidden" : "sticky top-0 h-lvh"}
               >
                 <img
                   src={document.profile.avatar}
