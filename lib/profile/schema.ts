@@ -71,6 +71,7 @@ const linkBlock = z
         title: z.string().trim().min(1).max(120),
         url: safeUrl,
         description: z.string().max(240).optional(),
+        promoCode: z.string().trim().min(1).max(100).optional(),
         groupId: z.string().min(1).max(80).optional(),
       })
       .strict(),
