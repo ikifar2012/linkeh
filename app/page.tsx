@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { env } from "cloudflare:workers";
 import { auth } from "@/lib/server/auth";
@@ -17,6 +17,13 @@ import { PublicProfile } from "@/components/public-profile";
 import { getPublishedProfile, profileMetadata, marketingUrl } from "@/lib/server/profile/view";
 
 export const dynamic = "force-dynamic";
+
+export async function generateViewport(): Promise<Viewport> {
+  const host = (await headers()).get("host");
+  const baseDomain = (env as unknown as CloudflareEnv).BASE_DOMAIN;
+  const resolution = await resolveHostname(host, baseDomain);
+  return resolution.kind === "profile" ? { viewportFit: "cover" } : {};
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const host = (await headers()).get("host");
