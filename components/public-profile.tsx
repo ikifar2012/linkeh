@@ -53,11 +53,12 @@ export function PublicProfile({
     0,
   );
   const contentStart = socialCount ? 520 + socialCount * 100 : 540;
+  const hasGroups = (document.linkGroups ?? []).length > 0;
   const blocks = document.blocks
     .filter((block) => block.enabled && block.type !== "socials")
     .map((block, index) => ({
       block,
-      delay: contentStart + index * 100,
+      delay: contentStart + (hasGroups ? 100 : 0) + index * 100,
     }));
   const sameAs = socialBlocks.flatMap((block) => block.data.items.map((item) => item.url));
   const personData = profileUrl
@@ -156,7 +157,7 @@ export function PublicProfile({
                     theme={document.theme}
                   />
                 )}
-                <ProfileLinkGroups groups={document.linkGroups ?? []}>
+                <ProfileLinkGroups groups={document.linkGroups ?? []} delay={contentStart}>
                   <div className="space-y-3 text-center">
                     {blocks.map(({ block, delay }) => {
                       if (block.type === "link") {
@@ -397,7 +398,9 @@ export function PublicProfile({
                       About this page
                     </summary>
                     <div className="space-y-3 pb-5 text-left">
-                      {about.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                      {about.map((paragraph) => (
+                        <p key={paragraph}>{paragraph}</p>
+                      ))}
                     </div>
                   </details>
                 )}
