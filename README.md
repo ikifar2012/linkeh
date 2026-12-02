@@ -8,7 +8,8 @@ Built with Vinext, React, TypeScript, Tailwind CSS v4, shadcn/ui (Base UI), Driz
 
 - Passkey sign-in with email recovery
 - Multiple pages per account, each with its own draft, published content, domains and analytics
-- Custom domains through Cloudflare for SaaS, plus short links
+- A free subdomain such as `matheson.linkeh.ca`, or your own domain such as `mstep.link` through Cloudflare for SaaS
+- Short links
 - Analytics with CSV and PDF export
 - Stripe billing and an admin dashboard
 - An MCP server and REST API so AI agents can manage links
