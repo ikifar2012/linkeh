@@ -5,8 +5,6 @@ import { motion, useAnimation, useReducedMotion } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
-import { cn } from "@/lib/utils";
-
 export interface ArrowUpRightIconHandle {
   startAnimation: () => void;
   stopAnimation: () => void;
@@ -69,7 +67,7 @@ const ArrowUpRightIcon = forwardRef<
 
   return (
     <div
-      className={cn(className)}
+      className={className}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       {...props}
