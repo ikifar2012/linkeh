@@ -1,27 +1,37 @@
 # Linkeh
 
-Linkeh is a creator-first profile platform built with Vinext, React, TypeScript, Tailwind CSS v4, Cloudflare Workers, D1, R2, Drizzle, and Better Auth. The shadcn/ui component configuration explicitly selects Base UI primitives. Profile content is stored as a validated, versioned JSON document; draft and published snapshots are kept separately.
+A link-in-bio platform for creators, live at [linkeh.ca](https://linkeh.ca). Each profile is a validated, versioned JSON document with separate draft and published snapshots.
 
-One account can manage multiple pages. In the dashboard, choose **Create another page** and give it a unique username, then use the page selector to switch between pages. Each page has its own draft, published content, domains, and analytics.
+Built with Vinext, React, TypeScript, Tailwind CSS v4, shadcn/ui (Base UI), Drizzle and Better Auth, running on Cloudflare Workers with D1 and R2.
 
-There is no plan-based block count limit. Each profile document is limited to 900,000 UTF-8 bytes to keep the draft and published snapshots within D1's row size limit.
+## Features
 
-In the profile editor, creators can adjust the position and zoom of their hero image and upload a separately cropped browser icon. Without a custom icon, the profile image remains the favicon. Changes appear publicly after publishing.
+- Passkey sign-in with email recovery
+- Multiple pages per account, each with its own draft, published content, domains and analytics
+- A free subdomain such as `matheson.linkeh.ca`, or your own domain such as `mstep.link` through Cloudflare for SaaS
+- Short links
+- Analytics with CSV and PDF export
+- Stripe billing and an admin dashboard
+- An MCP server and REST API so AI agents can manage links
+
+There is no limit on the number of blocks. A profile document can be at most 900,000 UTF-8 bytes, which keeps the draft and published snapshots within D1's row size limit.
+
+To add another page, choose **Create another page** in the dashboard and give it a unique username. In the editor you can adjust the position and zoom of the hero image and upload a separate browser icon; without one, the profile image is the favicon. Changes go public when you publish.
 
 ## Profile JSON format
 
-The editor can export and import version 1 profile documents. Near **Import backup**, open **Create a profile with Claude Code or Codex** to copy a prompt with the schema and example for a coding agent. This example includes every supported block type:
+The editor exports and imports version 1 profile documents. Under **Import backup**, **Create a profile with Claude Code or Codex** copies a prompt with the schema and an example. This example uses every block type:
 
 ```json
 {
   "schemaVersion": 1,
   "profile": {
-    "displayName": "Alex Chen",
-    "bio": "Designer and photographer",
-    "avatar": "https://example.com/avatar.jpg",
+    "displayName": "Matheson Steplock",
+    "bio": "Tech, smart home and occasional comedy",
+    "avatar": "https://mathesonsteplock.ca/avatar.jpg",
     "avatarPosition": { "x": 50, "y": 20 },
     "avatarZoom": 1,
-    "favicon": "https://example.com/favicon.png"
+    "favicon": "https://mathesonsteplock.ca/favicon.png"
   },
   "theme": {
     "background": "#FFFFFF",
@@ -38,7 +48,7 @@ The editor can export and import version 1 profile documents. Near **Import back
       "style": {},
       "data": {
         "items": [
-          { "platform": "instagram", "url": "https://instagram.com/example", "label": "Photos" }
+          { "platform": "github", "url": "https://github.com/ikifar2012/", "label": "GitHub" }
         ]
       }
     },
@@ -47,7 +57,7 @@ The editor can export and import version 1 profile documents. Near **Import back
       "type": "heading",
       "enabled": true,
       "style": {},
-      "data": { "text": "My work", "level": 2 }
+      "data": { "text": "Find me online", "level": 2 }
     },
     {
       "id": "link_1",
@@ -55,9 +65,9 @@ The editor can export and import version 1 profile documents. Near **Import back
       "enabled": true,
       "style": { "radius": "large", "alignment": "center" },
       "data": {
-        "title": "Portfolio",
-        "url": "https://example.com",
-        "description": "Selected projects"
+        "title": "Website",
+        "url": "https://mathesonsteplock.ca",
+        "description": "Projects and videos"
       }
     },
     {
@@ -65,7 +75,7 @@ The editor can export and import version 1 profile documents. Near **Import back
       "type": "text",
       "enabled": true,
       "style": {},
-      "data": { "text": "Thanks for visiting." }
+      "data": { "text": "Home Assistant addict based in Toronto." }
     },
     {
       "id": "image_1",
@@ -73,36 +83,52 @@ The editor can export and import version 1 profile documents. Near **Import back
       "enabled": true,
       "style": {},
       "data": {
-        "src": "https://example.com/photo.jpg",
-        "alt": "A mountain landscape",
-        "caption": "Recent work",
-        "href": "https://example.com/photos"
+        "src": "https://mathesonsteplock.ca/photo.jpg",
+        "alt": "Matheson at a desk",
+        "caption": "Behind the scenes",
+        "href": "https://mathesonsteplock.ca/photos"
       }
     }
   ]
 }
 ```
 
-Block IDs must be unique. External image addresses must use HTTPS; uploaded Linkeh media paths are also supported. Links use HTTP or HTTPS and are upgraded to HTTPS. The optional `avatarPosition` coordinates range from 0 to 100, and `avatarZoom` ranges from 1 to 3. Omit `favicon` or set it to `null` to use the avatar. The authoritative validation rules are in [`lib/profile/schema.ts`](lib/profile/schema.ts).
+Block IDs must be unique. External images must use HTTPS, and uploaded Linkeh media paths also work. Links can use HTTP or HTTPS and are upgraded to HTTPS. `avatarPosition` coordinates run from 0 to 100 and `avatarZoom` from 1 to 3. Leave out `favicon`, or set it to `null`, to use the avatar. The validation rules live in [`lib/profile/schema.ts`](lib/profile/schema.ts).
 
-## Requirements
+## Getting started
+
+You need:
 
 - Bun 1.4 or newer
-- Node.js 22.23 or newer (or 24.22+) for Cloudflare's typed-config deployment CLI
-- A Cloudflare account for remote D1/R2 and deployment
-
-Install and run locally:
+- Node.js 22.23+ or 24.22+, for Cloudflare's typed-config CLI
+- A Cloudflare account for remote D1 and R2 and for deploying
 
 ```sh
 bun install
 bun run dev
 ```
 
-For local development, copy `.dev.vars.example` to `.dev.vars`, configure Better Auth, and run `bun run db:migrate:local`. D1 and R2 use local simulations; you do not need to create Cloudflare resources for local development. The local D1 binding uses a stable UUID shared with the Cloudflare CLI. Once published, a local profile is available at `http://<username>.localhost:5173/` (or `http://localhost:5173/<username>`). Authentication and the dashboard use `http://localhost:5173`; requests for those routes on a local creator subdomain or `127.0.0.1` redirect to that origin so passkeys and sessions work consistently.
+Copy `.dev.vars.example` to `.dev.vars` (never commit it), set `BETTER_AUTH_SECRET` to a long random value, then run `bun run db:migrate:local`. D1 and R2 run as local simulations, so you don't need any Cloudflare resources to develop.
 
-## Cloudflare setup
+Once published, a local profile is at `http://<username>.localhost:5173/` or `http://localhost:5173/<username>`. Auth and the dashboard live at `http://localhost:5173`; those routes redirect there from a creator subdomain or `127.0.0.1` so passkeys and sessions stay consistent.
 
-Create production D1 and R2 resources (or create them in the Cloudflare dashboard):
+### Scripts
+
+- `bun run dev`: local Vinext dev server
+- `bun run build`: production Worker bundle
+- `bun run typecheck`: strict TypeScript check
+- `bun run lint`: ESLint
+- `bun run format` / `bun run format:check`: format or check with Prettier
+- `bun run db:generate`: generate Drizzle SQL migrations
+- `bun run db:migrate:local` / `bun run db:migrate:remote`: apply migrations
+- `bun run deploy`: build and deploy the Worker and its response cache
+- `bun run deploy:prebuilt`: alias for `deploy`; it still rebuilds with the resolved D1 ID
+
+Vinext's Cloudflare integration is in beta, so check Cloudflare's compatibility notes before relying on it in production.
+
+## Deploying to Cloudflare
+
+Create the production resources, either with the CLI or in the dashboard:
 
 ```sh
 node node_modules/cf/bin/cf d1 create --name linkeh
@@ -110,52 +136,53 @@ node node_modules/cf/bin/cf r2 buckets create --name linkeh-media
 node node_modules/cf/bin/cf r2 buckets create --name linkeh-cache-bodies
 ```
 
-The production response cache uses Workers Response Store in self-contained mode on the Linkeh Worker. It adds one cache R2 bucket and a SQLite Durable Object binding without a second Worker deployment. Creator hostname requests are resolved on each request and render only the current published profile; saving a draft never changes the public page. Local Vite and the Cloudflare CLI share `.wrangler/state` and the same stable D1 UUID, so migrations apply to the database used by the app.
+The response cache uses Workers Response Store in self-contained mode: one extra R2 bucket and a SQLite Durable Object binding on the Linkeh Worker, with no second Worker. Creator hostnames are resolved on every request and only ever render the published profile, so saving a draft never changes the public page. Local Vite and the Cloudflare CLI share `.wrangler/state` and the same D1 UUID, so migrations apply to the database the app uses.
 
-Authentication and the creator dashboard are canonical on `app.linkeh.ca`. Requests to the marketing apex for login, signup, or dashboard paths redirect there so Better Auth sessions stay on the app host. Keep `APP_URL=https://app.linkeh.ca` in production; do not share auth cookies with creator subdomains.
+Auth and the dashboard live on `app.linkeh.ca`. Login, signup and dashboard paths on the apex redirect there so sessions stay on the app host. Keep `APP_URL=https://app.linkeh.ca` in production and don't share auth cookies with creator subdomains.
 
-The dashboard uses an OLED dark palette.
+Passkey-only accounts get an internal, non-deliverable email address because Better Auth requires one. Passkeys need a supported browser and a secure origin (localhost counts). Better Auth rate limits are stored in D1 and identify clients by Cloudflare's `CF-Connecting-IP` header.
 
-Copy `.dev.vars.example` to `.dev.vars`, then set local secrets there (do not commit `.dev.vars`):
+### First deployment
 
-```dotenv
-BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+`bun run deploy` finds the D1 database named `linkeh` (or creates it), applies pending migrations, then builds and deploys using its ID. Set `CLOUDFLARE_D1_DATABASE_ID` to target a specific existing database. The deploy credentials need D1 read, create and migration permissions as well as Worker deploy permissions.
+
+`cloudflare.config.ts` uses local bindings in development and Linkeh's production domains for routing and passkeys. Set `MEDIA_BASE_URL` to `https://media.linkeh.ca` once that host exists.
+
+For the first deploy, create an ignored `.prod.secrets` with the Worker secrets from `.dev.vars.example` and a long random `BETTER_AUTH_SECRET`. Add `ADMIN_USER_IDS` and the Stripe price IDs if you use those features. They aren't passwords, but keeping them as secrets stops them being reset on each deploy. Set the remaining non-secret values as build variables, log in with `node node_modules/cf/bin/cf auth login`, then:
+
+```sh
+bun run deploy --secrets-file .prod.secrets
 ```
 
-Users create an account with a WebAuthn passkey. Passkey-only accounts use an internal, non-deliverable address because Better Auth requires an email field. Passkeys require a supported browser and a secure origin (localhost is allowed for local development). Better Auth rate limits are persisted in D1 and identify clients through Cloudflare's `CF-Connecting-IP` header.
-
-`bun run deploy` finds the D1 database named `linkeh` (or creates it), applies pending migrations, then builds and deploys with its ID. Set `CLOUDFLARE_D1_DATABASE_ID` to select a particular existing database instead. The Cloudflare credentials used for deployment need D1 read, create, and migration permissions as well as Worker deployment permissions. `cloudflare.config.ts` selects local bindings in development and uses Linkeh’s production domains for hostname routing and passkeys. `MEDIA_BASE_URL` can be set to `https://media.linkeh.ca` after configuring that host.
-
-To apply D1 migrations separately:
+To run migrations on their own:
 
 ```sh
 node node_modules/cf/bin/cf auth login
 CLOUDFLARE_D1_DATABASE_ID=your-database-uuid bun run db:migrate:remote
 ```
 
-For the first deployment, create an ignored `.prod.secrets` containing the Worker secret entries from `.dev.vars.example`, and set a long random `BETTER_AUTH_SECRET`. Include `ADMIN_USER_IDS` and the Stripe Price IDs as Worker secrets if you use those features; although they are not passwords, this keeps them as runtime values across deployments. Set the remaining non-secret values as build variables. Authenticate with `node node_modules/cf/bin/cf auth login`, then build and deploy:
+To check a build without provisioning, migrating or uploading anything, run `bun run build` and then `node node_modules/cf/bin/cf deploy --prebuilt --mode production --dry-run`. The `cf` config loader needs the Node invocation; Bun stays the package manager and script runner. CI runs this check on every pull request.
 
-```sh
-bun run deploy --secrets-file .prod.secrets
-```
+Set up DNS and Worker routes in Cloudflare for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca` and `*.linkeh.ca`. The Worker has `workersDev: false`, so it serves nothing until those routes exist. Creator subdomains need wildcard DNS and a Worker route.
 
-To validate without provisioning, migrating, or uploading, run `bun run build` followed by `node node_modules/cf/bin/cf deploy --prebuilt --mode production --dry-run`. The Node invocation is required by the `cf` TypeScript configuration loader; Bun remains the package manager and script runner. Configure DNS and Worker routes for `linkeh.ca`, `www.linkeh.ca`, `app.linkeh.ca`, `media.linkeh.ca`, and `*.linkeh.ca` in Cloudflare. The Worker has `workersDev: false`, so it needs those routes before serving traffic. Creator subdomains require wildcard DNS and a Worker route. Custom domains use Cloudflare for SaaS; see the setup below.
+Check migration compatibility with the deployed Worker, and plan for rollback, before shipping schema changes.
 
 ### GitHub auto-deploy with Workers Builds
 
-1. Create or deploy the `linkeh` Worker and the D1 and R2 resources above, and set `BETTER_AUTH_SECRET` as a **runtime secret** under the Worker's Settings > Variables and Secrets. Keep the same Better Auth secret for future deployments; rotating it signs users out and can invalidate existing credentials or links. The first deployment can instead supply `.prod.secrets` as shown above.
-2. In the Worker dashboard, open **Settings > Builds > Connect**, connect the GitHub repository, select the production branch, and use the repository root.
-3. Add `ADMIN_USER_IDS`, `STRIPE_MONTHLY_PRICE_ID`, and `STRIPE_YEARLY_PRICE_ID` as Worker secrets under **Settings > Variables and Secrets** when those features are configured. If they were previously plaintext variables, change them to secrets before deploying this version. Under build variables, set `SKIP_DEPENDENCY_INSTALL=1` and optionally `CLOUDFLARE_D1_DATABASE_ID` for an existing database. Optionally set `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are distinct from runtime secrets. `package.json` pins Bun; use Node.js 22.23+ or 24.22+ in the build image.
-4. Set the **build command** to `bun install --frozen-lockfile` and the **deploy command** to `bun run deploy`. The deploy script applies migrations before building and deploying against the resolved database.
-5. Disable branch previews in Workers Builds. Preview deployments are rejected by the config until separate preview D1, R2, auth origins, and secrets are set up; never point preview traffic at production data. Verify DNS and routes separately, then push to the production branch to trigger a deployment.
+1. Deploy the `linkeh` Worker and create the D1 and R2 resources above. Set `BETTER_AUTH_SECRET` as a **runtime secret** under Settings > Variables and Secrets, and keep it the same on later deploys: rotating it signs users out and can invalidate existing credentials and links.
+2. Under **Settings > Builds > Connect**, connect the GitHub repository, pick the production branch and use the repository root.
+3. Add `ADMIN_USER_IDS`, `STRIPE_MONTHLY_PRICE_ID` and `STRIPE_YEARLY_PRICE_ID` as Worker secrets when you use those features. If they were plaintext variables, convert them to secrets first. Under build variables, set `SKIP_DEPENDENCY_INSTALL=1`, plus `CLOUDFLARE_D1_DATABASE_ID` for an existing database and `MEDIA_BASE_URL=https://media.linkeh.ca` once its route exists. Build variables are separate from runtime secrets. Use Node.js 22.23+ or 24.22+ in the build image; `package.json` pins Bun.
+4. Set the build command to `bun install --frozen-lockfile` and the deploy command to `bun run deploy`. The deploy script applies migrations before building and deploying.
+5. Turn off branch previews. The config rejects preview deployments until previews have their own D1, R2, auth origins and secrets, and preview traffic must never touch production data.
+6. Check DNS and routes, then push to the production branch.
 
-### Production deploy alerts with Hark
+### Deploy alerts with Hark
 
-The deploy script ensures the Cloudflare queues `linkeh-build-events` and `linkeh-build-events-dlq` exist before deploying. The Worker consumes Cloudflare Workers Builds events from `linkeh-build-events` and sends successful, failed, or canceled production build notifications to a Hark webhook. It also queues a signup alert after a new account verifies its first recovery email. Signup alerts include the account name and a link to its admin record, but not the recovery email address. Failed deliveries retry five times, then go to `linkeh-build-events-dlq`.
+The deploy script creates the queues `linkeh-build-events` and `linkeh-build-events-dlq` if they're missing. The Worker consumes Workers Builds events from `linkeh-build-events` and sends successful, failed and canceled production builds to a Hark webhook. It also queues a signup alert after a new account verifies its first recovery email. Signup alerts include the account name and a link to its admin record, but not the recovery email. Failed deliveries retry five times, then land in `linkeh-build-events-dlq`.
 
-1. Create a Hark webhook service and store its webhook URL as the `HARK_WEBHOOK_URL` runtime secret for the `linkeh` Worker. Treat the URL as a credential; do not commit it or put it in build variables.
-2. Deploy the Worker so the script creates both queues and installs the consumer binding.
-3. Subscribe the queue to the `workersBuilds.worker` source for `build.succeeded,build.failed,build.canceled`, with the Worker name set to `linkeh`. You can do this from the Queue's **Subscriptions** tab in the Cloudflare dashboard, or run:
+1. Create a Hark webhook service and store its URL as the `HARK_WEBHOOK_URL` runtime secret on the `linkeh` Worker. The URL is a credential, so keep it out of the repo and build variables.
+2. Deploy, so the script creates both queues and the consumer binding.
+3. Subscribe the queue to the `workersBuilds.worker` source for `build.succeeded,build.failed,build.canceled` with the Worker name `linkeh`. Use the queue's **Subscriptions** tab, or:
 
    ```sh
    node node_modules/wrangler/bin/wrangler.js queues subscription create linkeh-build-events \
@@ -165,80 +192,80 @@ The deploy script ensures the Cloudflare queues `linkeh-build-events` and `linke
      --name linkeh-production-builds
    ```
 
-Events have an idempotency key based on the build ID and outcome, so queue retries do not create duplicate Hark notifications. Cloudflare's event payload includes the commit hash, message, author, and branch when available.
+Events carry an idempotency key built from the build ID and outcome, so retries don't send duplicate notifications. The payload includes the commit hash, message, author and branch when available.
 
-Review migration compatibility with the currently deployed Worker and any rollback before deploying schema changes. `bun run dev` uses local bindings.
+## Features in detail
 
-## Optional integrations
+### Media and analytics
 
-- Passkeys require the `passkey` table migration (`bun run db:migrate:local` or `bun run db:migrate:remote`). Set `APP_URL` to the app origin; Better Auth uses this origin as the WebAuthn relying-party origin and ID.
-- R2 image uploads require the `MEDIA` binding. Set `MEDIA_BASE_URL` to a public `https://media.linkeh.ca` origin to serve assets there; otherwise assets use the app's `/api/media/` route. Uploads are signature-checked, capped at 5 MB, and limited to six uploads per account per five-minute window. The request body is size-capped before multipart parsing. Server-side resizing/recompression is not implemented.
-- Analytics keep a rolling 90-day event window. Creators can select preset or custom UTC dates within that window, compare equal-length periods when retained data allows, export CSV, and generate a PDF report for brands. The public endpoint records at most 300 profile events per minute; it does not save visitor IP addresses or fingerprints. Referral reports store the referring hostname only, never its path or query string. Browsers may omit referrers, which are grouped as direct, private, or unavailable. New social clicks can be broken down by link using an identifier derived from the creator’s destination, not the visitor; older events remain grouped. Apply the analytics migration before deploying this version. Short-link redirect counts are separate and may include link previews. PDF reports use self-hosted fonts and warn if any characters cannot be displayed.
-
-## Scripts
-
-- `bun run dev` — local Vinext dev server
-- `bun run build` — production Worker bundle
-- `bun run typecheck` — strict TypeScript check
-- `bun run lint` — ESLint
-- `bun run format` / `bun run format:check` — format or verify formatting with Prettier
-- `bun run db:generate` — generate Drizzle SQL migrations
-- `bun run db:migrate:local` / `bun run db:migrate:remote` — apply migrations
-- `bun run deploy` — build and deploy the Vinext Worker and its self-contained response cache
-- `bun run deploy:prebuilt` — alias for the migration-aware deploy command; it rebuilds with the resolved D1 ID
-
-`bun.lock` is the package lockfile. Vinext's Cloudflare integration is beta; review Cloudflare's compatibility guidance before production use.
+- **Passkeys** need the `passkey` table migration (`bun run db:migrate:local` or `db:migrate:remote`). Set `APP_URL` to the app origin, which Better Auth uses as the WebAuthn relying-party origin and ID.
+- **Image uploads** need the `MEDIA` R2 binding. Set `MEDIA_BASE_URL` to `https://media.linkeh.ca` to serve assets from that host; otherwise they come from the app's `/api/media/` route. Uploads are checked by file signature, capped at 5 MB and limited to six per account every five minutes, and the request body is size-capped before multipart parsing. There is no server-side resizing or recompression.
+- **Analytics** keep a rolling 90-day window. Creators can pick preset or custom UTC date ranges, compare equal-length periods when the data allows, export CSV and generate a PDF report for brands. The public endpoint records at most 300 profile events per minute and doesn't store visitor IPs or fingerprints. Referral reports keep only the referring hostname, never the path or query. Browsers that omit the referrer are grouped as direct, private or unavailable. New social clicks can be broken down per link using an identifier derived from the creator's destination, not the visitor; older events stay grouped. Short-link redirect counts are separate and may include link previews. PDF reports use self-hosted fonts and warn about characters that can't be displayed. Apply the analytics migration before deploying.
 
 ### Custom domains
 
-For the complete submission and launch checklist, see [the custom-domain launch guide](docs/custom-domain-launch-guide.md).
+See the [custom-domain launch guide](docs/custom-domain-launch-guide.md) for the full submission and launch checklist.
 
-Configure Cloudflare for SaaS on the Linkeh zone, including a working fallback origin and a route that sends custom-hostname traffic to this Worker. Set the build variable `CLOUDFLARE_CNAME_TARGET` (the SaaS routing hostname), and set the Worker secrets `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` to a zone-scoped token with Custom Hostnames and SSL permissions. DNS at the customer remains under their control. Cloudflare for SaaS in this SDK supports subdomains; use a subdomain such as `links.example.com`, rather than assuming apex routing works.
+Set up Cloudflare for SaaS on the Linkeh zone, with a working fallback origin and a route that sends custom-hostname traffic to this Worker. Set the build variable `CLOUDFLARE_CNAME_TARGET` to the SaaS routing hostname, and the Worker secrets `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` (a zone-scoped token with Custom Hostnames and SSL permissions). DNS stays under the customer's control. Both apex domains and subdomains work.
 
-When a creator adds a domain, Linkeh provisions a pending Cloudflare hostname immediately and shows all DNS records together, including the Linkeh ownership TXT, Cloudflare ownership and certificate validation records, and routing CNAME. The same complete record set is included in the downloadable zone file before verification. Linkeh verifies its TXT challenge before activating the hostname; it only serves the custom hostname after Cloudflare reports both the hostname and certificate active. `hasDomainAccess` in `lib/server/domains.ts` is the central entitlement boundary for future billing; removal remains available if access is revoked.
+When a creator adds a domain, Linkeh creates a pending Cloudflare hostname straight away and lists every DNS record together: the Linkeh ownership TXT, Cloudflare's ownership and certificate validation records, and the routing CNAME. The same records are in the downloadable zone file before verification. Linkeh checks its TXT challenge first, and only serves the hostname once Cloudflare reports both the hostname and its certificate as active. `hasDomainAccess` in `lib/server/domains.ts` is the single entitlement check for billing, and creators can always remove a domain even after losing access.
 
-Optional Domain Connect currently automates the ownership TXT step for eligible Cloudflare DNS zones; routing and certificate records still need manual setup. To enable it, submit `docs/linkeh.ca.customdomain.json` to the Domain Connect templates repository and have Cloudflare onboard it, generate an RSA signing key, publish its public key under `domainconnect.linkeh.ca` according to the Domain Connect specification, set build variable `DOMAIN_CONNECT_KEY_HOST` (for example `_dcpubkeyv1`), and set Worker secret `DOMAIN_CONNECT_PRIVATE_KEY` to the PEM private key. The template check must succeed before users can be redirected. Follow the [Domain SDK Domain Connect guide](https://www.domain-sdk.dev/blog/domain-connect) for key publication and Cloudflare onboarding. Without that setup the manual path works normally. Root domains are not supported by this automatic flow.
+Domain Connect is optional and currently automates only the ownership TXT step on eligible Cloudflare DNS zones. Routing and certificate records are still manual, and root domains aren't supported. To enable it:
+
+1. Submit `docs/linkeh.ca.customdomain.json` to the Domain Connect templates repository and have Cloudflare onboard it.
+2. Generate an RSA signing key and publish the public key under `domainconnect.linkeh.ca`, following the [Domain SDK guide](https://www.domain-sdk.dev/blog/domain-connect).
+3. Set the build variable `DOMAIN_CONNECT_KEY_HOST` (for example `_dcpubkeyv1`) and the Worker secret `DOMAIN_CONNECT_PRIVATE_KEY` to the PEM private key.
+
+The template check must pass before users are redirected. Without any of this, the manual flow works as normal.
 
 ### Passkey recovery email
 
-Passkeys remain the sign-in method. Creators must verify a recovery email during account setup; existing creators are prompted when email delivery is configured. If they lose their passkeys, an email link permits a single replacement passkey registration; the link itself does not create a session. Recovery links and verification codes expire after 15 minutes. Verification codes are limited to five attempts and recovery requests are rate-limited. Linkeh stores keyed hashes of recovery secrets, not the secrets themselves.
+Passkeys are the sign-in method, but creators must verify a recovery email when they set up their account, and existing creators are prompted once email delivery is configured. If someone loses their passkeys, an emailed link lets them register one replacement passkey. The link doesn't create a session. Links and codes expire after 15 minutes, codes allow five attempts, and recovery requests are rate-limited. Linkeh stores keyed hashes of recovery secrets, never the secrets.
 
-For Nightmail, verify the sending domain in your Nightmail workspace, create a send-only API key, and set `NIGHTMAIL_API_KEY` as a runtime secret. Set `NIGHTMAIL_FROM` to a verified sender address as a production build variable (or in local development configuration). Apply D1 migrations before enabling the feature. Without both settings, existing creators can still sign in and manage their accounts, but account creation is unavailable until recovery email is configured. Nightmail accepting a request means the message is queued, not that it has been delivered.
+For Nightmail, verify the sending domain in your workspace, create a send-only API key and set it as the `NIGHTMAIL_API_KEY` runtime secret. Set `NIGHTMAIL_FROM` to a verified sender as a production build variable (or in local config). Apply the D1 migrations first. Without both settings, existing creators can still sign in and manage their accounts, but new accounts can't be created. A successful Nightmail response means the message was queued, not delivered.
 
 ### Privacy and account deletion
 
-The privacy notice uses Matheson Steplock and privacy@mathesonsteplock.ca by default. The production build variables `PRIVACY_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL` can override them. Review [the production privacy notes](docs/privacy-production.md) and the notice against the deployed service before launch.
+The privacy notice names Matheson Steplock and privacy@mathesonsteplock.ca by default; override them with the build variables `PRIVACY_OPERATOR_NAME` and `PRIVACY_CONTACT_EMAIL`. Check the [production privacy notes](docs/privacy-production.md) and the notice against the live service before launch.
 
-Account settings provide a JSON data export, per-page analytics controls, and passkey-confirmed account deletion. The export references uploaded images rather than packaging image files and summarizes profile analytics by day. Users must disconnect their custom domains before deleting the account. Deletion removes owned R2 images and then cascades the account’s D1 records; it pauses new image uploads while cleanup is in progress and can be retried if cleanup fails. Published images previously cached by browsers or third parties and data retained in provider logs or backups are outside the immediate deletion operation.
+Settings offer a JSON data export, per-page analytics controls and passkey-confirmed account deletion. The export references uploaded images rather than including the files, and summarizes analytics by day. Users must disconnect their custom domains before deleting. Deletion removes the account's R2 images and then cascades through its D1 records. New uploads pause during cleanup, and it can be retried if it fails. Images already cached by browsers or third parties, and data in provider logs or backups, are outside the deletion.
 
 ### Stripe billing
 
-Billing uses two Stripe recurring Prices for short links, custom domains, and analytics across an account's pages. Create active CAD recurring Prices for CA$3.50 monthly and CA$30 yearly, and set `STRIPE_MONTHLY_PRICE_ID` and `STRIPE_YEARLY_PRICE_ID` to their IDs as Worker secrets, and configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as Worker secrets (or in `.dev.vars` locally). Create a Stripe webhook endpoint at `https://app.linkeh.ca/api/stripe/webhook` subscribed to `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. Enable Stripe's customer portal and cancellation settings. Apply the D1 migrations before enabling billing. Test with Stripe test credentials and a forwarded webhook before using live credentials.
+Two recurring Stripe prices cover short links, custom domains and analytics across all of an account's pages. Create active CAD prices of CA$3.50 monthly and CA$30 yearly, and set their IDs as the Worker secrets `STRIPE_MONTHLY_PRICE_ID` and `STRIPE_YEARLY_PRICE_ID`. Also set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as Worker secrets (or in `.dev.vars` locally).
 
-Signed Stripe webhook deliveries enqueue a Cloudflare Workflow before the endpoint acknowledges them. The workflow records Checkout outcomes and retries subscription reconciliation; configure monitoring for failed `linkeh-payment` Workflow instances and reconcile or replay failures before relying on billing in production. Duplicate webhook deliveries can start multiple instances, so the steps remain idempotent and reconcile current Stripe state. Checkout itself continues to use the database reservation and Stripe idempotency keys.
+Create a webhook endpoint at `https://app.linkeh.ca/api/stripe/webhook` subscribed to:
 
-Access is granted for an active or trialing subscription containing either configured Price, an active administrator-granted trial, or a configured administrator account. Checkout returns do not grant access; Stripe must deliver a signed webhook. Custom domains and short links stop resolving when access ends and work again if access is restored; their settings are retained. Domains can still be removed and links paused without paid access. Analytics collection and privacy controls remain independent of subscription access. Existing users are not automatically grandfathered; arrange migration or a rollout policy before applying this paywall to production. Cancel subscriptions and close open Checkout sessions before account deletion.
+- `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`
+- `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`
 
-Billing uses the verified recovery email, not the internal passkey placeholder. A durable checkout order reserves one checkout per account; interrupted requests retry with the same Stripe idempotency key. Customers may resume or close an open checkout before selecting another interval. Stripe customers are reused for the same account and, after account deletion, when the same email is verified again and the previous account no longer exists. Stripe retains the customer record under its own retention practices. Duplicate or ambiguous customer matches and unrecoverable checkout attempts fail closed and require operator reconciliation in Stripe; do not delete the order or create another checkout until the original Stripe session is resolved.
+Turn on Stripe's customer portal and cancellation settings, and apply the D1 migrations before enabling billing. Test with Stripe test credentials and a forwarded webhook before going live.
+
+A signed webhook delivery enqueues a Cloudflare Workflow before the endpoint responds. The workflow records Checkout outcomes and retries subscription reconciliation. Monitor failed `linkeh-payment` Workflow instances, and reconcile or replay failures before depending on billing in production. Duplicate deliveries can start several instances, so the steps are idempotent and reconcile against current Stripe state. Checkout uses a database reservation and Stripe idempotency keys.
+
+Access is granted by an active or trialing subscription on either configured price, an active administrator-granted trial, or a configured administrator account. Returning from Checkout grants nothing; Stripe has to deliver a signed webhook. When access ends, custom domains and short links stop resolving and start working again if it's restored, with their settings kept. Domains can still be removed and links paused without paid access. Analytics collection and privacy controls don't depend on a subscription. Existing users aren't grandfathered automatically, so plan a migration or rollout before enabling the paywall in production. Cancel subscriptions and close open Checkout sessions before deleting an account.
+
+Billing uses the verified recovery email, not the internal passkey placeholder. A durable checkout order reserves one checkout per account, and interrupted requests retry with the same Stripe idempotency key. Customers can resume or close an open checkout before choosing another interval. Stripe customers are reused for the same account, and for the same verified email after the previous account has been deleted. Stripe keeps customer records under its own retention policy. Duplicate or ambiguous customer matches and unrecoverable checkout attempts fail closed and need manual reconciliation in Stripe. Don't delete the order or start another checkout until the original Stripe session is resolved.
 
 ### Subscriber administration and free trials
 
-Set `ADMIN_USER_IDS` in `.dev.vars` for local development, or as a Worker secret for production, to a comma-separated list of trusted Linkeh account IDs. The ID appears in the account's JSON export. Only those accounts can open `/dashboard/admin` or perform its actions. Keep the list restricted. Cloudflare publishes a new Worker version when a runtime secret changes; no application rebuild is needed. Administrators can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial, and revoke a trial. Trials do not create Stripe subscriptions, collect a card, or convert to paid plans; access ends automatically. Grants and revocations are recorded in D1 and deleted when the recipient account is deleted. Configure and verify Stripe separately for payment support.
+Set `ADMIN_USER_IDS` to a comma-separated list of trusted account IDs, in `.dev.vars` locally or as a Worker secret in production. An account's ID appears in its JSON export. Only those accounts can open `/dashboard/admin`, so keep the list short. Changing a runtime secret publishes a new Worker version without a rebuild.
+
+Admins can search accounts, refresh subscription status, open linked Stripe customers, grant a 14-day free trial and revoke it. Trials don't create Stripe subscriptions or collect a card, don't convert to paid plans, and end on their own. Grants and revocations are logged in D1 and deleted with the recipient's account. Set up and verify Stripe separately for payment support.
 
 ## AI agent access
 
-Create a token in **Settings → AI agents**, then let any agent add links and short links for you.
+Create a token under **Settings → AI agents**, then let an agent add links and short links for you.
 
 - **MCP:** connect a client to `https://<app-origin>/api/mcp` (Streamable HTTP) with `Authorization: Bearer lnk_…`.
-- **Chat apps (Claude, ChatGPT):** add the MCP URL as a custom connector. The server is an OAuth 2.1 provider (`@better-auth/mcp`) with dynamic client registration, PKCE, and a consent page at `/account/consent`; discovery lives at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server/api/auth`. ChatGPT limits custom MCP connectors to some plans. **Meta Muse** builds connectors in chat from the MCP URL and accepts a `lnk_` token as a bearer credential.
-- OAuth connections established before consent-bound tokens were introduced must reconnect.
-- **REST:** `POST /api/agent/<tool>` with a JSON body (`GET` for read-only tools); the spec is at `/api/agent/openapi.json`.
+- **Chat apps (Claude, ChatGPT):** add the MCP URL as a custom connector. The server is an OAuth 2.1 provider (`@better-auth/mcp`) with dynamic client registration, PKCE and a consent page at `/account/consent`. Discovery is at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server/api/auth`. ChatGPT limits custom MCP connectors to some plans. **Meta Muse** builds connectors in chat from the MCP URL and accepts a `lnk_` token as a bearer credential. OAuth connections made before consent-bound tokens existed need to reconnect.
+- **REST:** `POST /api/agent/<tool>` with a JSON body (`GET` for read-only tools). The spec is at `/api/agent/openapi.json`.
 - **Tools:** `list_pages`, `list_links`, `add_link`, `remove_link`, `list_short_links`, `create_short_link`.
 
 ```sh
 curl -X POST https://<app-origin>/api/agent/add_link \
   -H "Authorization: Bearer $LINKEH_TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"My site","url":"https://example.com"}'
+  -d '{"title":"Website","url":"https://mathesonsteplock.ca"}'
 ```
 
-Links on already-published pages publish immediately; if publishing fails or its outcome is uncertain after saving, the result includes the mutation ID and `publicationError`, and the saved mutation should not be retried. Short links need a subscription or trial and an active custom domain.
+Links on a published page go live immediately. If publishing fails, or its outcome is uncertain after the save, the result includes the mutation ID and `publicationError`; don't retry a saved mutation. Short links need a subscription or trial and an active custom domain.
