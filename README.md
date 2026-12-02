@@ -25,12 +25,12 @@ The editor exports and imports version 1 profile documents. Under **Import backu
 {
   "schemaVersion": 1,
   "profile": {
-    "displayName": "Alex Chen",
-    "bio": "Designer and photographer",
-    "avatar": "https://example.com/avatar.jpg",
+    "displayName": "Matheson Steplock",
+    "bio": "Tech, smart home and occasional comedy",
+    "avatar": "https://mathesonsteplock.ca/avatar.jpg",
     "avatarPosition": { "x": 50, "y": 20 },
     "avatarZoom": 1,
-    "favicon": "https://example.com/favicon.png"
+    "favicon": "https://mathesonsteplock.ca/favicon.png"
   },
   "theme": {
     "background": "#FFFFFF",
@@ -47,7 +47,7 @@ The editor exports and imports version 1 profile documents. Under **Import backu
       "style": {},
       "data": {
         "items": [
-          { "platform": "instagram", "url": "https://instagram.com/example", "label": "Photos" }
+          { "platform": "github", "url": "https://github.com/ikifar2012/", "label": "GitHub" }
         ]
       }
     },
@@ -56,7 +56,7 @@ The editor exports and imports version 1 profile documents. Under **Import backu
       "type": "heading",
       "enabled": true,
       "style": {},
-      "data": { "text": "My work", "level": 2 }
+      "data": { "text": "Find me online", "level": 2 }
     },
     {
       "id": "link_1",
@@ -64,9 +64,9 @@ The editor exports and imports version 1 profile documents. Under **Import backu
       "enabled": true,
       "style": { "radius": "large", "alignment": "center" },
       "data": {
-        "title": "Portfolio",
-        "url": "https://example.com",
-        "description": "Selected projects"
+        "title": "Website",
+        "url": "https://mathesonsteplock.ca",
+        "description": "Projects and videos"
       }
     },
     {
@@ -74,7 +74,7 @@ The editor exports and imports version 1 profile documents. Under **Import backu
       "type": "text",
       "enabled": true,
       "style": {},
-      "data": { "text": "Thanks for visiting." }
+      "data": { "text": "Home Assistant addict based in Toronto." }
     },
     {
       "id": "image_1",
@@ -82,10 +82,10 @@ The editor exports and imports version 1 profile documents. Under **Import backu
       "enabled": true,
       "style": {},
       "data": {
-        "src": "https://example.com/photo.jpg",
-        "alt": "A mountain landscape",
-        "caption": "Recent work",
-        "href": "https://example.com/photos"
+        "src": "https://mathesonsteplock.ca/photo.jpg",
+        "alt": "Matheson at a desk",
+        "caption": "Behind the scenes",
+        "href": "https://mathesonsteplock.ca/photos"
       }
     }
   ]
@@ -205,7 +205,7 @@ Events carry an idempotency key built from the build ID and outcome, so retries 
 
 See the [custom-domain launch guide](docs/custom-domain-launch-guide.md) for the full submission and launch checklist.
 
-Set up Cloudflare for SaaS on the Linkeh zone, with a working fallback origin and a route that sends custom-hostname traffic to this Worker. Set the build variable `CLOUDFLARE_CNAME_TARGET` to the SaaS routing hostname, and the Worker secrets `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` (a zone-scoped token with Custom Hostnames and SSL permissions). DNS stays under the customer's control. Cloudflare for SaaS here supports subdomains such as `links.example.com`; apex domains don't work.
+Set up Cloudflare for SaaS on the Linkeh zone, with a working fallback origin and a route that sends custom-hostname traffic to this Worker. Set the build variable `CLOUDFLARE_CNAME_TARGET` to the SaaS routing hostname, and the Worker secrets `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` (a zone-scoped token with Custom Hostnames and SSL permissions). DNS stays under the customer's control. Cloudflare for SaaS here supports subdomains such as `links.mathesonsteplock.ca`; apex domains don't work.
 
 When a creator adds a domain, Linkeh creates a pending Cloudflare hostname straight away and lists every DNS record together: the Linkeh ownership TXT, Cloudflare's ownership and certificate validation records, and the routing CNAME. The same records are in the downloadable zone file before verification. Linkeh checks its TXT challenge first, and only serves the hostname once Cloudflare reports both the hostname and its certificate as active. `hasDomainAccess` in `lib/server/domains.ts` is the single entitlement check for billing, and creators can always remove a domain even after losing access.
 
@@ -264,7 +264,7 @@ Create a token under **Settings → AI agents**, then let an agent add links and
 ```sh
 curl -X POST https://<app-origin>/api/agent/add_link \
   -H "Authorization: Bearer $LINKEH_TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"My site","url":"https://example.com"}'
+  -d '{"title":"Website","url":"https://mathesonsteplock.ca"}'
 ```
 
 Links on a published page go live immediately. If publishing fails, or its outcome is uncertain after the save, the result includes the mutation ID and `publicationError`; don't retry a saved mutation. Short links need a subscription or trial and an active custom domain.
