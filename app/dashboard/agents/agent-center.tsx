@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Bot from "lucide-react/icons/bot";
-import Copy from "lucide-react/icons/copy";
-import Check from "lucide-react/icons/check";
+import { CheckIcon } from "@/components/ui/check";
+import { CopyIcon } from "@/components/ui/copy";
+import { BotMessageSquareIcon } from "@/components/ui/bot-message-square";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,9 +47,9 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         disabled={!value}
       >
         {state === "copied" ? (
-          <Check size={16} aria-hidden="true" />
+          <CheckIcon size={16} className="shrink-0" aria-hidden="true" />
         ) : (
-          <Copy size={16} aria-hidden="true" />
+          <CopyIcon size={16} className="shrink-0" aria-hidden="true" />
         )}
         {label}
       </AgentButton>
@@ -168,7 +168,7 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
     >
       <div className="flex items-center gap-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">
-          <Bot size={19} aria-hidden="true" />
+          <BotMessageSquareIcon size={19} aria-hidden="true" />
         </span>
         <h2 id="agent-tokens-heading" className="font-medium">
           Connect agents and manage access

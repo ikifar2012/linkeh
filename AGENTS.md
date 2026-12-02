@@ -12,8 +12,8 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 - React Email for recovery email templates, rendered as HTML alongside plain text.
 - Drizzle ORM and Drizzle Kit for database access and migrations.
 - shadcn/ui with Base UI primitives, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
-- Liquid Glass UI components for glass effects; Motion for animation.
-- dnd-kit for drag and drop, Number Flow for animated numbers, and Lucide for icons.
+- Liquid Glass UI components for glass effects, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
+- dnd-kit for drag and drop and Number Flow for animated numbers.
 - Domain SDK (`@opencoredev/domain-sdk`) for custom domains and Cloudflare for SaaS.
 - Stripe SDK (`stripe`) for billing and webhooks.
 - Zod for validation, and pdf-lib with fontkit for PDF generation.
@@ -35,6 +35,12 @@ Keep `AGENTS.md` up to date when changes affect the project stack, structure, co
 - Recovery email templates use React Email and Tailwind. `scripts/render-recovery-emails.ts` pre-renders them during the build; commit the generated templates when changing their source.
 
 Use descriptive filenames that reflect a module's responsibility instead of generic `index.ts` files. Keep framework-required filenames such as `page.tsx` and `route.ts` where needed.
+
+## Icons
+
+- Always use animated Lucide icons for app UI. Source icon components from the Lucide Animated registry at `lucide-animated.com`; do not add static `lucide-react` icons.
+- Install registry icons with Bun, for example: `bunx shadcn@latest add "https://lucide-animated.com/r/bot-message-square.json"`. Do not use `pnpm dlx` in this project.
+- Reuse installed animated icon components where they fit. Keep motion responsive to interaction and respect reduced-motion preferences.
 
 # Tests
 
