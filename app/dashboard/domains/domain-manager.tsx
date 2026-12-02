@@ -8,6 +8,7 @@ import ArrowRight from "lucide-react/icons/arrow-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Check from "lucide-react/icons/check";
 import Copy from "lucide-react/icons/copy";
+import Download from "lucide-react/icons/download";
 import Globe2 from "lucide-react/icons/earth";
 import Link2 from "lucide-react/icons/link-2";
 import ShieldCheck from "lucide-react/icons/shield-check";
@@ -40,6 +41,48 @@ type DnsEntry = {
   purpose?: "routing" | "ownership" | "certificate" | "other";
   status?: "pending" | "valid" | "invalid" | "unknown";
 };
+const setupSteps = [
+  {
+    id: "ownership",
+    title: "Verify ownership",
+    description: "Proves you control this domain.",
+    purposes: ["ownership", "other"],
+  },
+  {
+    id: "certificate",
+    title: "Issue the certificate",
+    description:
+      "Lets Cloudflare issue HTTPS for your domain. Cloudflare creates these records after step 1, so they can take a minute to appear.",
+    purposes: ["certificate"],
+  },
+  {
+    id: "routing",
+    title: "Route traffic",
+    description: "Sends visitors to your Linkeh page.",
+    purposes: ["routing"],
+  },
+] as const;
+
+function zoneFileText(hostname: string, label: string, records: DnsEntry[]) {
+  return [
+    `; Linkeh DNS setup for ${hostname}: ${label}`,
+    "; Only the records for this step are included. Unrelated records in your DNS zone are not.",
+    `$ORIGIN ${hostname}.`,
+    "$TTL 300",
+    ...records.map((record) => {
+      const name = record.name.endsWith(".") ? record.name : `${record.name}.`;
+      const value =
+        record.type === "TXT"
+          ? `"${record.value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+          : record.type === "CNAME" && !record.value.endsWith(".")
+            ? `${record.value}.`
+            : record.value;
+      return `${name} ${record.ttl ?? 300} IN ${record.type} ${value}`;
+    }),
+    "",
+  ].join("\n");
+}
+
 const recordKey = (record: DnsEntry) => `${record.type}|${record.name}|${record.value}`;
 
 function domainDnsRecords(
@@ -210,7 +253,7 @@ export default function DomainManager({
   );
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
-  const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedStep, setCopiedStep] = useState<string | null>(null);
   const [seenKeys, setSeenKeys] = useState<Set<string> | null>(null);
   const [newKeys, setNewKeys] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -374,18 +417,36 @@ export default function DomainManager({
       setSeenKeys(new Set([...seenKeys, ...fresh]));
     }
   }, [details, seenKeys]);
-  async function copyAllRecords(domain: Domain) {
-    if (!state.ok) return;
-    const text = domainDnsRecords(domain, state.cnameTarget, details?.records)
+  async function copyStep(stepId: string, records: DnsEntry[]) {
+    const text = records
       .map((record) => `${record.type}\t${record.name}\t${record.value}`)
       .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedAll(true);
-      window.setTimeout(() => setCopiedAll(false), 2000);
+      setCopiedStep(stepId);
+      window.setTimeout(
+        () => setCopiedStep((current) => (current === stepId ? null : current)),
+        2000,
+      );
     } catch {
       setMessage("Couldn’t copy. Select the records and copy them manually.");
     }
+  }
+  function downloadStep(
+    domain: Domain,
+    step: (typeof setupSteps)[number],
+    index: number,
+    records: DnsEntry[],
+  ) {
+    const label = `Step ${index + 1}, ${step.title}`;
+    const url = URL.createObjectURL(
+      new Blob([zoneFileText(domain.hostname, label, records)], { type: "text/dns;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${domain.hostname}-step-${index + 1}-${step.id}.zone`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
   if (!setup) {
     const domain = state.ok ? state.domains[0] : undefined;
@@ -517,7 +578,6 @@ export default function DomainManager({
                   <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </aside>
-              <p className="mb-3 text-xs font-semibold text-muted-foreground">Step 1 of 3</p>
               <label htmlFor="custom-domain" className="text-sm font-medium">
                 Domain address
               </label>
@@ -577,18 +637,6 @@ export default function DomainManager({
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
-                      variant="secondary"
-                      disabled={!details}
-                      onClick={() => void copyAllRecords(domain)}
-                    >
-                      {copiedAll ? (
-                        <Check size={15} aria-hidden="true" />
-                      ) : (
-                        <Copy size={15} aria-hidden="true" />
-                      )}
-                      {copiedAll ? "Copied" : "Copy all records"}
-                    </Button>
-                    <Button
                       variant="destructive-ghost"
                       disabled={busy}
                       onClick={() => setRemoveId(domain.id)}
@@ -612,9 +660,9 @@ export default function DomainManager({
                   {details ? (
                     <>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                        Add the records below at your DNS provider. Cloudflare issues some of them
-                        in stages, so more may appear here. We check automatically while this page
-                        is open.
+                        Work through the steps at your DNS provider. Each step has its own copy
+                        button and zone file. Cloudflare issues some records in stages, so more may
+                        appear here. We check automatically while this page is open.
                       </p>
                       {newKeys.size > 0 && (
                         <div
@@ -630,28 +678,69 @@ export default function DomainManager({
                           </Button>
                         </div>
                       )}
-                      <div className="mt-3 grid gap-3">
-                        {dnsRecords.map((record, index) => (
-                          <DnsRecord
-                            key={`${record.type}-${record.name}-${record.value}-${index}`}
-                            {...record}
-                            isNew={newKeys.has(recordKey(record))}
-                          />
-                        ))}
-                        {!connected && !dnsRecords.some((r) => r.purpose === "certificate") && (
-                          <div
-                            role="status"
-                            className="rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-6 text-muted-foreground"
-                          >
-                            <p className="font-medium text-ink">Certificate records coming</p>
-                            <p>
-                              Cloudflare issues the certificate validation records in a second step.
-                              Add the records above first. Any new records appear here
-                              automatically, so keep this page open.
-                            </p>
-                          </div>
-                        )}
-                      </div>
+                      <ol className="mt-4 grid gap-6">
+                        {setupSteps.map((step, index) => {
+                          const records = dnsRecords.filter((record) =>
+                            (step.purposes as readonly string[]).includes(
+                              record.purpose ?? "other",
+                            ),
+                          );
+                          return (
+                            <li key={step.id} aria-label={`Step ${index + 1}: ${step.title}`}>
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <h5 className="text-sm font-semibold">
+                                    Step {index + 1}: {step.title}
+                                  </h5>
+                                  <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+                                    {step.description}
+                                  </p>
+                                </div>
+                                {records.length > 0 && (
+                                  <div className="flex shrink-0 flex-wrap gap-2">
+                                    <Button
+                                      variant="secondary"
+                                      onClick={() => void copyStep(step.id, records)}
+                                    >
+                                      {copiedStep === step.id ? (
+                                        <Check size={15} aria-hidden="true" />
+                                      ) : (
+                                        <Copy size={15} aria-hidden="true" />
+                                      )}
+                                      {copiedStep === step.id ? "Copied" : "Copy"}
+                                    </Button>
+                                    <Button
+                                      variant="secondary"
+                                      onClick={() => downloadStep(domain, step, index, records)}
+                                    >
+                                      <Download size={15} aria-hidden="true" />
+                                      Zone file
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-3 grid gap-3">
+                                {records.map((record, recordIndex) => (
+                                  <DnsRecord
+                                    key={`${record.type}-${record.name}-${record.value}-${recordIndex}`}
+                                    {...record}
+                                    isNew={newKeys.has(recordKey(record))}
+                                  />
+                                ))}
+                                {records.length === 0 && (
+                                  <div
+                                    role="status"
+                                    className="rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-6 text-muted-foreground"
+                                  >
+                                    Cloudflare hasn’t issued these records yet. They’ll appear here
+                                    automatically, so keep this page open.
+                                  </div>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
                     </>
                   ) : (
                     <div role="alert" className="mt-3 rounded-lg border border-danger/30 p-3">
@@ -673,9 +762,6 @@ export default function DomainManager({
                 </section>
                 {!connected && (
                   <div className="mt-6">
-                    <p className="text-xs font-semibold text-muted-foreground">
-                      {domain.verified ? "Step 3 of 3" : "Step 2 of 3"}
-                    </p>
                     {!domain.verified ? (
                       <section aria-label="Verify ownership" className="mt-2">
                         <h4 className="text-lg font-semibold tracking-tight">
