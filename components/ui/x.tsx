@@ -5,6 +5,8 @@ import { motion, useAnimation } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
+import { cn } from "@/lib/utils";
+
 export interface XIconHandle {
   startAnimation: () => void;
   stopAnimation: () => void;
@@ -62,7 +64,7 @@ const XIcon = forwardRef<XIconHandle, XIconProps>(
     );
     return (
       <div
-        className={className}
+        className={cn(className)}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         {...props}
