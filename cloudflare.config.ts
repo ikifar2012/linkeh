@@ -61,7 +61,9 @@ export default defineConfig(({ mode, isPreview }) => {
         BASE_DOMAIN: bindings.text(production ? "linkeh.ca" : "localhost"),
         MEDIA_BASE_URL: bindings.text(process.env.MEDIA_BASE_URL ?? ""),
         BETTER_AUTH_SECRET: bindings.secret(),
-        // Optional runtime secret: configure after creating an administrator account.
+        // Optional runtime secret in production: configure after creating an administrator account.
+        // Local dev must declare it so cf exposes the value from .dev.vars.
+        ...(production ? {} : { ADMIN_USER_IDS: bindings.secret() }),
         PAYMENT_WORKFLOW: bindings.workflow({
           name: "linkeh-payment",
           worker: "linkeh",
