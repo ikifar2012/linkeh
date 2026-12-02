@@ -43,6 +43,20 @@ const fail = (error: string, status = 400): { ok: false; error: string; status: 
   status,
 });
 
+async function pageAddress(profileId: string, username: string) {
+  const subdomainUrl = creatorAddress(username, env.BASE_DOMAIN, env.APP_URL);
+  const [domain] = await db
+    .select({ hostname: customDomains.hostname })
+    .from(customDomains)
+    .where(and(eq(customDomains.profileId, profileId), eq(customDomains.status, "active")))
+    .limit(1);
+  return {
+    url: domain ? `https://${domain.hostname}` : subdomainUrl,
+    customDomain: domain?.hostname ?? null,
+    subdomainUrl,
+  };
+}
+
 async function resolvePage(userId: string, username?: string) {
   if (await recoverySetupRequired(userId))
     return fail(
@@ -68,11 +82,13 @@ export async function listPages(userId: string): Promise<AgentResult<unknown>> {
   return {
     ok: true,
     data: {
-      pages: pages.map((page) => ({
-        username: page.username,
-        status: page.status,
-        url: creatorAddress(page.username, env.BASE_DOMAIN, env.APP_URL),
-      })),
+      pages: await Promise.all(
+        pages.map(async (page) => ({
+          username: page.username,
+          status: page.status,
+          ...(await pageAddress(page.id, page.username)),
+        })),
+      ),
     },
   };
 }
@@ -327,6 +343,7 @@ export async function getProfile(userId: string, pageName?: string): Promise<Age
     data: {
       username: loaded.doc.draftUsername ?? resolved.page.username,
       publishedUsername: loaded.doc.publishedJson ? resolved.page.username : null,
+      ...(await pageAddress(resolved.page.id, resolved.page.username)),
       revision: loaded.doc.draftRevision,
       published: loaded.doc.publishedJson !== null,
       hasUnpublishedChanges:
@@ -487,10 +504,12 @@ export async function updateProfile(
       ok: true,
       data: {
         username: input.username ?? loaded.doc.draftUsername ?? resolved.page.username,
+        ...(await pageAddress(resolved.page.id, resolved.page.username)),
         published: false,
         revision: saved.revision,
       },
     };
+  const address = await pageAddress(resolved.page.id, resolved.page.username);
   try {
     const result = await publishProfileForUser(userId, resolved.page.id, saved.revision);
     if (!result.ok)
@@ -502,6 +521,7 @@ export async function updateProfile(
       ok: true,
       data: {
         username: input.username ?? loaded.doc.draftUsername ?? resolved.page.username,
+        ...address,
         published: true,
         revision: saved.revision,
       },
