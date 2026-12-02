@@ -89,7 +89,10 @@ export function MotionProfileItem({ delay, children }: { delay: number; children
     );
     const showOnFocus = () => animation.complete();
     element.addEventListener("focusin", showOnFocus);
-    void animation.then(() => animation.cancel());
+    void animation.then(() => {
+      element.removeEventListener("focusin", showOnFocus);
+      animation.cancel();
+    });
     return () => {
       element.removeEventListener("focusin", showOnFocus);
       animation.cancel();
