@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import ArrowUpRight from "lucide-react/icons/arrow-up-right";
-import Check from "lucide-react/icons/check";
-import Copy from "lucide-react/icons/copy";
-import X from "lucide-react/icons/x";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ArrowUpRightIcon } from "@/components/ui/arrow-up-right";
+import { CheckIcon } from "@/components/ui/check";
+import { CopyIcon } from "@/components/ui/copy";
+import { XIcon } from "@/components/ui/x";
+import { trackProfileLinkClick } from "@/components/public-profile-analytics";
 import {
   Dialog,
   DialogClose,
@@ -18,18 +19,22 @@ export function PromoCodeLink({
   href,
   title,
   code,
+  username,
+  blockId,
+  trackClicks,
   children,
   style,
   className,
-  onContinue,
 }: {
   href: string;
   title: string;
   code: string;
+  username: string;
+  blockId: string;
+  trackClicks: boolean;
   children: React.ReactNode;
   style?: React.CSSProperties;
   className?: string;
-  onContinue?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -91,7 +96,7 @@ export function PromoCodeLink({
               render={<Button variant="ghost" className="size-11 p-0" />}
               aria-label="Close promo code dialog"
             >
-              <X size={18} />
+              <XIcon size={18} aria-hidden="true" />
             </DialogClose>
           </div>
 
@@ -111,7 +116,7 @@ export function PromoCodeLink({
               onClick={copyCode}
               className="w-full"
             >
-              {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {copied ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
               {copied ? "Copied" : "Copy code"}
             </Button>
             {copyError && (
@@ -136,12 +141,12 @@ export function PromoCodeLink({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => {
-                  onContinue?.();
+                  if (trackClicks) trackProfileLinkClick(username, blockId);
                   setOpen(false);
                 }}
                 className={buttonVariants("primary", "w-full")}
               >
-                Continue to link <ArrowUpRight size={16} aria-hidden="true" />
+                Continue to link <ArrowUpRightIcon size={16} aria-hidden="true" />
               </a>
             ) : (
               <Button type="button" disabled className="w-full">
