@@ -41,32 +41,11 @@ type DnsEntry = {
   purpose?: "routing" | "ownership" | "certificate" | "other";
   status?: "pending" | "valid" | "invalid" | "unknown";
 };
-const setupSteps = [
-  {
-    id: "ownership",
-    title: "Verify ownership",
-    description: "Proves you control this domain.",
-    purposes: ["ownership", "other"],
-  },
-  {
-    id: "routing",
-    title: "Point your domain to Linkeh",
-    description:
-      "Sends visitors to your page. Cloudflare then issues the HTTPS certificate automatically, usually within a few minutes.",
-    purposes: ["routing"],
-  },
-  {
-    id: "certificate",
-    title: "Validate the certificate",
-    description: "Lets Cloudflare issue HTTPS for domains set up with DNS validation.",
-    purposes: ["certificate"],
-  },
-] as const;
 
-function zoneFileText(hostname: string, label: string, records: DnsEntry[]) {
+function zoneFileText(hostname: string, records: DnsEntry[]) {
   return [
-    `; Linkeh DNS setup for ${hostname}: ${label}`,
-    "; Only the records for this step are included. Unrelated records in your DNS zone are not.",
+    `; Linkeh DNS setup for ${hostname}`,
+    "; Unrelated records in your DNS zone are not included.",
     `$ORIGIN ${hostname}.`,
     "$TTL 300",
     ...records.map((record) => {
@@ -247,7 +226,7 @@ export default function DomainManager({
   );
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
-  const [copiedStep, setCopiedStep] = useState<string | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
   useEffect(() => {
     try {
       const domain =
@@ -399,34 +378,25 @@ export default function DomainManager({
     }, 10_000);
     return () => window.clearInterval(timer);
   }, [pendingId, details]);
-  async function copyStep(stepId: string, records: DnsEntry[]) {
+  async function copyRecords(records: DnsEntry[]) {
     const text = records
       .map((record) => `${record.type}\t${record.name}\t${record.value}`)
       .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedStep(stepId);
-      window.setTimeout(
-        () => setCopiedStep((current) => (current === stepId ? null : current)),
-        2000,
-      );
+      setCopiedAll(true);
+      window.setTimeout(() => setCopiedAll(false), 2000);
     } catch {
       setMessage("Couldn’t copy. Select the records and copy them manually.");
     }
   }
-  function downloadStep(
-    domain: Domain,
-    step: (typeof setupSteps)[number],
-    index: number,
-    records: DnsEntry[],
-  ) {
-    const label = `Step ${index + 1}, ${step.title}`;
+  function downloadRecords(domain: Domain, records: DnsEntry[]) {
     const url = URL.createObjectURL(
-      new Blob([zoneFileText(domain.hostname, label, records)], { type: "text/dns;charset=utf-8" }),
+      new Blob([zoneFileText(domain.hostname, records)], { type: "text/dns;charset=utf-8" }),
     );
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${domain.hostname}-step-${index + 1}-${step.id}.zone`;
+    anchor.download = `${domain.hostname}-linkeh.zone`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -642,63 +612,34 @@ export default function DomainManager({
                   {details ? (
                     <>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                        Add these records at your DNS provider. Each step has its own copy button
-                        and zone file. We check automatically while this page is open.
+                        Add these records at your DNS provider, then we’ll connect your domain. We
+                        check automatically while this page is open.
                       </p>
-                      <ol className="mt-4 grid gap-6">
-                        {setupSteps.map((step, index) => {
-                          const records = dnsRecords.filter((record) =>
-                            (step.purposes as readonly string[]).includes(
-                              record.purpose ?? "other",
-                            ),
-                          );
-                          if (records.length === 0) return null;
-                          return (
-                            <li key={step.id} aria-label={`Step ${index + 1}: ${step.title}`}>
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h5 className="text-sm font-semibold">
-                                    Step {index + 1}: {step.title}
-                                  </h5>
-                                  <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-                                    {step.description}
-                                  </p>
-                                </div>
-                                {records.length > 0 && (
-                                  <div className="flex shrink-0 flex-wrap gap-2">
-                                    <Button
-                                      variant="secondary"
-                                      onClick={() => void copyStep(step.id, records)}
-                                    >
-                                      {copiedStep === step.id ? (
-                                        <Check size={15} aria-hidden="true" />
-                                      ) : (
-                                        <Copy size={15} aria-hidden="true" />
-                                      )}
-                                      {copiedStep === step.id ? "Copied" : "Copy"}
-                                    </Button>
-                                    <Button
-                                      variant="secondary"
-                                      onClick={() => downloadStep(domain, step, index, records)}
-                                    >
-                                      <Download size={15} aria-hidden="true" />
-                                      Zone file
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                              <div className="mt-3 grid gap-3">
-                                {records.map((record, recordIndex) => (
-                                  <DnsRecord
-                                    key={`${record.type}-${record.name}-${record.value}-${recordIndex}`}
-                                    {...record}
-                                  />
-                                ))}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ol>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button variant="secondary" onClick={() => void copyRecords(dnsRecords)}>
+                          {copiedAll ? (
+                            <Check size={15} aria-hidden="true" />
+                          ) : (
+                            <Copy size={15} aria-hidden="true" />
+                          )}
+                          {copiedAll ? "Copied" : "Copy all"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => downloadRecords(domain, dnsRecords)}
+                        >
+                          <Download size={15} aria-hidden="true" />
+                          Zone file
+                        </Button>
+                      </div>
+                      <div className="mt-3 grid gap-3">
+                        {dnsRecords.map((record, index) => (
+                          <DnsRecord
+                            key={`${record.type}-${record.name}-${record.value}-${index}`}
+                            {...record}
+                          />
+                        ))}
+                      </div>
                     </>
                   ) : (
                     <div role="alert" className="mt-3 rounded-lg border border-danger/30 p-3">
