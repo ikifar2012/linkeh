@@ -296,6 +296,39 @@ export async function refreshCustomDomain(domainId: string, profileId: string) {
   return refreshCustomDomainForProfile(domainId, profile);
 }
 
+/** Background check while setup is open: picks up records Cloudflare issues in stages without failing on missing DNS. */
+export async function pollCustomDomain(domainId: string, profileId: string) {
+  const profile = profileId ? await ownedProfile(profileId) : null;
+  if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
+  if (!(await hasDomainAccess(profile.id)))
+    return { ok: false as const, error: "Custom domains are not available on your plan." };
+  const [row] = await db
+    .select()
+    .from(customDomains)
+    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .limit(1);
+  if (!row) return { ok: false as const, error: "Domain not found." };
+  try {
+    if (row.verifiedAt || (await ownershipRecordExists(row.hostname, row.id))) {
+      const refreshed = await refreshCustomDomainForProfile(domainId, profile);
+      return refreshed.ok ? { ...refreshed, verified: true as const } : refreshed;
+    }
+    const domain = await domainClient().get(row.hostname, { signal: AbortSignal.timeout(8000) });
+    return {
+      ok: true as const,
+      verified: false as const,
+      domain: {
+        status: domain.status,
+        records: domain.records,
+        issues: domain.issues,
+        certificate: domain.certificate.status,
+      },
+    };
+  } catch {
+    return { ok: false as const, error: "We couldn’t check your domain right now." };
+  }
+}
+
 export async function refreshCustomDomainForUser(
   userId: string,
   domainId: string,

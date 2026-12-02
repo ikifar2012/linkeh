@@ -1,14 +1,13 @@
 "use client";
 
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import Link from "next/link";
 import ArrowDown from "lucide-react/icons/arrow-down";
 import ArrowRight from "lucide-react/icons/arrow-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Check from "lucide-react/icons/check";
 import Copy from "lucide-react/icons/copy";
-import Download from "lucide-react/icons/download";
 import Globe2 from "lucide-react/icons/earth";
 import Link2 from "lucide-react/icons/link-2";
 import ShieldCheck from "lucide-react/icons/shield-check";
@@ -25,6 +24,7 @@ import {
 import {
   addCustomDomain,
   connectDomainDns,
+  pollCustomDomain,
   refreshCustomDomain,
   removeCustomDomain,
 } from "./actions";
@@ -32,7 +32,15 @@ import {
 type Initial = Awaited<ReturnType<typeof import("./actions").listCustomDomains>>;
 type Domain = Extract<Initial, { ok: true }>["domains"][number];
 type Details = Extract<Awaited<ReturnType<typeof refreshCustomDomain>>, { ok: true }>["domain"];
-type DnsEntry = { type: string; name: string; value: string; ttl?: number };
+type DnsEntry = {
+  type: string;
+  name: string;
+  value: string;
+  ttl?: number;
+  purpose?: "routing" | "ownership" | "certificate" | "other";
+  status?: "pending" | "valid" | "invalid" | "unknown";
+};
+const recordKey = (record: DnsEntry) => `${record.type}|${record.name}|${record.value}`;
 
 function domainDnsRecords(
   domain: Domain,
@@ -44,9 +52,18 @@ function domainDnsRecords(
       type: "TXT",
       name: `_linkeh-verification.${domain.hostname}`,
       value: domain.verificationTxt,
+      purpose: "ownership",
+      status: domain.verified ? "valid" : "pending",
     },
   ];
-  if (cnameTarget) records.push({ type: "CNAME", name: domain.hostname, value: cnameTarget });
+  if (cnameTarget)
+    records.push({
+      type: "CNAME",
+      name: domain.hostname,
+      value: cnameTarget,
+      purpose: "routing",
+      status: domain.status === "active" ? "valid" : "pending",
+    });
 
   const included = new Set(
     records.map((record) => `${record.type}|${record.name}|${record.value}`),
@@ -105,7 +122,7 @@ function RecordValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DnsRecord({ type, name, value }: DnsEntry) {
+function DnsRecord({ type, name, value, status, isNew }: DnsEntry & { isNew?: boolean }) {
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-canvas px-4">
       <div className="flex items-center gap-2 border-b border-line py-3">
@@ -113,6 +130,16 @@ function DnsRecord({ type, name, value }: DnsEntry) {
           {type}
         </span>
         <span className="text-xs text-muted-foreground">DNS record</span>
+        {isNew && (
+          <span className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-accent-contrast">
+            New
+          </span>
+        )}
+        {status === "valid" && (
+          <span className="ml-auto flex items-center gap-1 text-xs text-success">
+            <Check size={13} aria-hidden="true" /> Detected
+          </span>
+        )}
       </div>
       <div className="divide-y divide-line">
         <RecordValue label="Name" value={name} />
@@ -183,6 +210,9 @@ export default function DomainManager({
   );
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
+  const [seenKeys, setSeenKeys] = useState<Set<string> | null>(null);
+  const [newKeys, setNewKeys] = useState<Set<string>>(new Set());
   useEffect(() => {
     try {
       const domain =
@@ -294,34 +324,68 @@ export default function DomainManager({
       setBusy(false);
     }
   }
-  function downloadDnsRecords(domain: Domain) {
-    if (!state.ok || !details) return;
-    const records = domainDnsRecords(domain, state.cnameTarget, details?.records);
-    const zoneFile = [
-      `; Complete Linkeh DNS setup for ${domain.hostname}`,
-      "; Includes all records required to verify, route, and issue a certificate for this hostname.",
-      "; Unrelated records already in your DNS zone are not included.",
-      `$ORIGIN ${domain.hostname}.`,
-      "$TTL 300",
-      ...records.map((record) => {
-        const name = record.name.endsWith(".") ? record.name : `${record.name}.`;
-        const ttl = record.ttl ?? 300;
-        const value =
-          record.type === "TXT"
-            ? `"${record.value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
-            : record.type === "CNAME" && !record.value.endsWith(".")
-              ? `${record.value}.`
-              : record.value;
-        return `${name} ${ttl} IN ${record.type} ${value}`;
-      }),
-      "",
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([zoneFile], { type: "text/dns;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${domain.hostname}-linkeh.zone`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const pendingId = state.ok
+    ? state.domains.find((d) => !(d.status === "active" && d.verified))?.id
+    : undefined;
+  const profileId = state.ok ? state.profileId : "";
+  const poll = useEffectEvent(async (id: string) => {
+    try {
+      const result = await pollCustomDomain(id, profileId);
+      if (!result.ok) return;
+      setDetails(result.domain);
+      if (result.verified)
+        setState((current) =>
+          current.ok
+            ? {
+                ...current,
+                domains: current.domains.map((d) =>
+                  d.id === id
+                    ? {
+                        ...d,
+                        verified: true,
+                        status: result.domain.status === "active" ? "active" : "pending",
+                      }
+                    : d,
+                ),
+              }
+            : current,
+        );
+    } catch {
+      // The next tick or a manual check will retry.
+    }
+  });
+  useEffect(() => {
+    if (!pendingId || !details) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - started > 20 * 60_000) return window.clearInterval(timer);
+      void poll(pendingId);
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [pendingId, details]);
+  useEffect(() => {
+    const keys = new Set((details?.records ?? []).map(recordKey));
+    if (!details) return;
+    if (seenKeys === null) return setSeenKeys(keys);
+    const fresh = [...keys].filter((key) => !seenKeys.has(key));
+    if (fresh.length) {
+      setNewKeys((current) => new Set([...current, ...fresh]));
+      setSeenKeys(new Set([...seenKeys, ...fresh]));
+    }
+  }, [details, seenKeys]);
+  async function copyAllRecords(domain: Domain) {
+    if (!state.ok) return;
+    const text = domainDnsRecords(domain, state.cnameTarget, details?.records)
+      .map((record) => `${record.type}\t${record.name}\t${record.value}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedAll(true);
+      window.setTimeout(() => setCopiedAll(false), 2000);
+    } catch {
+      setMessage("Couldn’t copy. Select the records and copy them manually.");
+    }
   }
   if (!setup) {
     const domain = state.ok ? state.domains[0] : undefined;
@@ -458,7 +522,8 @@ export default function DomainManager({
                 Domain address
               </label>
               <p className="mt-1 text-sm text-muted-foreground">
-                Enter the address you want visitors to use, such as links.yourname.com.
+                Enter the address you want visitors to use, such as yourname.com or
+                links.yourname.com.
               </p>
               <form
                 className="mt-3 flex flex-col gap-2 sm:flex-row"
@@ -514,10 +579,14 @@ export default function DomainManager({
                     <Button
                       variant="secondary"
                       disabled={!details}
-                      onClick={() => downloadDnsRecords(domain)}
+                      onClick={() => void copyAllRecords(domain)}
                     >
-                      <Download size={15} aria-hidden="true" />
-                      Download zone file
+                      {copiedAll ? (
+                        <Check size={15} aria-hidden="true" />
+                      ) : (
+                        <Copy size={15} aria-hidden="true" />
+                      )}
+                      {copiedAll ? "Copied" : "Copy all records"}
                     </Button>
                     <Button
                       variant="destructive-ghost"
@@ -543,16 +612,45 @@ export default function DomainManager({
                   {details ? (
                     <>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                        Add all records together in one pass, or import the zone file. This includes
-                        ownership, certificate validation, and routing records.
+                        Add the records below at your DNS provider. Cloudflare issues some of them
+                        in stages, so more may appear here. We check automatically while this page
+                        is open.
                       </p>
-                      <div className="mt-2 grid gap-3">
+                      {newKeys.size > 0 && (
+                        <div
+                          role="status"
+                          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-raised p-3 text-sm text-ink"
+                        >
+                          <span>
+                            Cloudflare issued {newKeys.size === 1 ? "a new record" : "new records"}.
+                            Add {newKeys.size === 1 ? "it" : "them"} at your DNS provider too.
+                          </span>
+                          <Button variant="ghost" onClick={() => setNewKeys(new Set())}>
+                            Dismiss
+                          </Button>
+                        </div>
+                      )}
+                      <div className="mt-3 grid gap-3">
                         {dnsRecords.map((record, index) => (
                           <DnsRecord
                             key={`${record.type}-${record.name}-${record.value}-${index}`}
                             {...record}
+                            isNew={newKeys.has(recordKey(record))}
                           />
                         ))}
+                        {!connected && !dnsRecords.some((r) => r.purpose === "certificate") && (
+                          <div
+                            role="status"
+                            className="rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-6 text-muted-foreground"
+                          >
+                            <p className="font-medium text-ink">Certificate records coming</p>
+                            <p>
+                              Cloudflare issues the certificate validation records in a second step.
+                              Add the records above first. Any new records appear here
+                              automatically, so keep this page open.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </>
                   ) : (
@@ -588,7 +686,7 @@ export default function DomainManager({
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                               First, we need to confirm the address belongs to you. If your DNS is
                               managed by Cloudflare, we can add the Linkeh ownership TXT record for
-                              you. Add the other records from the list or zone file as well.
+                              you. Add the other records from the list as well.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void connect(domain.id)}>
@@ -615,7 +713,7 @@ export default function DomainManager({
                           <>
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                               Cloudflare added the Linkeh ownership TXT record. Add the remaining
-                              certificate and routing records from the list or zone file, then check
+                              certificate and routing records from the list, then check
                               verification. Approval alone doesn’t verify ownership.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
@@ -646,8 +744,8 @@ export default function DomainManager({
                               </p>
                             )}
                             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                              Add all records from the list or import the zone file in one pass,
-                              then check ownership.
+                              Add all the records from the list. We’ll check automatically, or you
+                              can check now.
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void refresh(domain.id)}>
@@ -733,7 +831,7 @@ export default function DomainManager({
                   <ol className="list-decimal space-y-2 pl-5">
                     <li>
                       Sign in to the service that manages your domain’s DNS and open its DNS records
-                      or zone settings.
+                      settings.
                     </li>
                     <li>
                       Add every record shown in the DNS records section above. The TXT record
