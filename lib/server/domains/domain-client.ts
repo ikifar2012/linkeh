@@ -11,7 +11,8 @@ export function domainClient() {
       apiToken: config.CLOUDFLARE_API_TOKEN,
       zoneId: config.CLOUDFLARE_ZONE_ID,
       cnameTarget: config.CLOUDFLARE_CNAME_TARGET,
-      ssl: { method: "txt" },
+      // HTTP validation needs only the routing CNAME; Cloudflare validates the certificate once it resolves.
+      ssl: { method: "http" },
     }),
   });
 }

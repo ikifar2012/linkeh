@@ -49,17 +49,17 @@ const setupSteps = [
     purposes: ["ownership", "other"],
   },
   {
-    id: "certificate",
-    title: "Issue the certificate",
+    id: "routing",
+    title: "Point your domain to Linkeh",
     description:
-      "Lets Cloudflare issue HTTPS for your domain. Cloudflare creates these records after step 1, so they can take a minute to appear.",
-    purposes: ["certificate"],
+      "Sends visitors to your page. Cloudflare then issues the HTTPS certificate automatically, usually within a few minutes.",
+    purposes: ["routing"],
   },
   {
-    id: "routing",
-    title: "Route traffic",
-    description: "Sends visitors to your Linkeh page.",
-    purposes: ["routing"],
+    id: "certificate",
+    title: "Validate the certificate",
+    description: "Lets Cloudflare issue HTTPS for domains set up with DNS validation.",
+    purposes: ["certificate"],
   },
 ] as const;
 
@@ -82,8 +82,6 @@ function zoneFileText(hostname: string, label: string, records: DnsEntry[]) {
     "",
   ].join("\n");
 }
-
-const recordKey = (record: DnsEntry) => `${record.type}|${record.name}|${record.value}`;
 
 function domainDnsRecords(
   domain: Domain,
@@ -112,6 +110,7 @@ function domainDnsRecords(
     records.map((record) => `${record.type}|${record.name}|${record.value}`),
   );
   for (const record of providerRecords) {
+    if (record.purpose === "ownership") continue;
     if (record.type === "CNAME" && record.purpose === "routing" && cnameTarget) continue;
     const key = `${record.type}|${record.name}|${record.value}`;
     if (included.has(key)) continue;
@@ -165,7 +164,7 @@ function RecordValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DnsRecord({ type, name, value, status, isNew }: DnsEntry & { isNew?: boolean }) {
+function DnsRecord({ type, name, value, status }: DnsEntry) {
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-canvas px-4">
       <div className="flex items-center gap-2 border-b border-line py-3">
@@ -173,11 +172,6 @@ function DnsRecord({ type, name, value, status, isNew }: DnsEntry & { isNew?: bo
           {type}
         </span>
         <span className="text-xs text-muted-foreground">DNS record</span>
-        {isNew && (
-          <span className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-accent-contrast">
-            New
-          </span>
-        )}
         {status === "valid" && (
           <span className="ml-auto flex items-center gap-1 text-xs text-success">
             <Check size={13} aria-hidden="true" /> Detected
@@ -254,8 +248,6 @@ export default function DomainManager({
   const [autoNotice, setAutoNotice] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [copiedStep, setCopiedStep] = useState<string | null>(null);
-  const [seenKeys, setSeenKeys] = useState<Set<string> | null>(null);
-  const [newKeys, setNewKeys] = useState<Set<string>>(new Set());
   useEffect(() => {
     try {
       const domain =
@@ -407,16 +399,6 @@ export default function DomainManager({
     }, 10_000);
     return () => window.clearInterval(timer);
   }, [pendingId, details]);
-  useEffect(() => {
-    const keys = new Set((details?.records ?? []).map(recordKey));
-    if (!details) return;
-    if (seenKeys === null) return setSeenKeys(keys);
-    const fresh = [...keys].filter((key) => !seenKeys.has(key));
-    if (fresh.length) {
-      setNewKeys((current) => new Set([...current, ...fresh]));
-      setSeenKeys(new Set([...seenKeys, ...fresh]));
-    }
-  }, [details, seenKeys]);
   async function copyStep(stepId: string, records: DnsEntry[]) {
     const text = records
       .map((record) => `${record.type}\t${record.name}\t${record.value}`)
@@ -660,24 +642,9 @@ export default function DomainManager({
                   {details ? (
                     <>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                        Work through the steps at your DNS provider. Each step has its own copy
-                        button and zone file. Cloudflare issues some records in stages, so more may
-                        appear here. We check automatically while this page is open.
+                        Add these records at your DNS provider. Each step has its own copy button
+                        and zone file. We check automatically while this page is open.
                       </p>
-                      {newKeys.size > 0 && (
-                        <div
-                          role="status"
-                          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-raised p-3 text-sm text-ink"
-                        >
-                          <span>
-                            Cloudflare issued {newKeys.size === 1 ? "a new record" : "new records"}.
-                            Add {newKeys.size === 1 ? "it" : "them"} at your DNS provider too.
-                          </span>
-                          <Button variant="ghost" onClick={() => setNewKeys(new Set())}>
-                            Dismiss
-                          </Button>
-                        </div>
-                      )}
                       <ol className="mt-4 grid gap-6">
                         {setupSteps.map((step, index) => {
                           const records = dnsRecords.filter((record) =>
@@ -685,6 +652,7 @@ export default function DomainManager({
                               record.purpose ?? "other",
                             ),
                           );
+                          if (records.length === 0) return null;
                           return (
                             <li key={step.id} aria-label={`Step ${index + 1}: ${step.title}`}>
                               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -724,18 +692,8 @@ export default function DomainManager({
                                   <DnsRecord
                                     key={`${record.type}-${record.name}-${record.value}-${recordIndex}`}
                                     {...record}
-                                    isNew={newKeys.has(recordKey(record))}
                                   />
                                 ))}
-                                {records.length === 0 && (
-                                  <div
-                                    role="status"
-                                    className="rounded-xl border border-dashed border-line px-4 py-3 text-sm leading-6 text-muted-foreground"
-                                  >
-                                    Cloudflare hasn’t issued these records yet. They’ll appear here
-                                    automatically, so keep this page open.
-                                  </div>
-                                )}
                               </div>
                             </li>
                           );
