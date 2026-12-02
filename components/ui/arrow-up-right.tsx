@@ -1,7 +1,7 @@
 "use client";
 
 import type { Variants } from "motion/react";
-import { motion, useAnimation } from "motion/react";
+import { motion, useAnimation, useReducedMotion } from "motion/react";
 import type { HTMLAttributes } from "react";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 
@@ -40,30 +40,31 @@ const ArrowUpRightIcon = forwardRef<
   ArrowUpRightIconProps
 >(({ onMouseEnter, onMouseLeave, className, size = 28, ...props }, ref) => {
   const controls = useAnimation();
+  const reduceMotion = useReducedMotion();
   const isControlledRef = useRef(false);
 
   useImperativeHandle(ref, () => {
     isControlledRef.current = true;
     return {
-      startAnimation: () => controls.start("animate"),
+      startAnimation: () => (reduceMotion ? undefined : controls.start("animate")),
       stopAnimation: () => controls.start("normal"),
     };
-  });
+  }, [controls, reduceMotion]);
 
   const handleMouseEnter = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!isControlledRef.current) controls.start("animate");
+      if (!isControlledRef.current && !reduceMotion) controls.start("animate");
       onMouseEnter?.(e);
     },
-    [controls, onMouseEnter]
+    [controls, onMouseEnter, reduceMotion]
   );
 
   const handleMouseLeave = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!isControlledRef.current) controls.start("normal");
+      if (!isControlledRef.current && !reduceMotion) controls.start("normal");
       onMouseLeave?.(e);
     },
-    [controls, onMouseLeave]
+    [controls, onMouseLeave, reduceMotion]
   );
 
   return (
