@@ -22,6 +22,10 @@ export async function refreshCustomDomain(...args: Parameters<typeof service.ref
   return service.refreshCustomDomain(...args);
 }
 
+export async function pollCustomDomain(...args: Parameters<typeof service.pollCustomDomain>) {
+  return service.pollCustomDomain(...args);
+}
+
 export async function saveLinkehAddress(...args: Parameters<typeof service.saveLinkehAddress>) {
   return service.saveLinkehAddress(...args);
 }
