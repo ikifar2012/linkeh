@@ -28,7 +28,7 @@ Keep `AGENTS.md` up to date when changes affect the project stack, structure, co
 - `db/` defines the Drizzle schema; `migrations/` contains database migrations and their metadata.
 - `public/` contains static assets, `scripts/` maintenance scripts, `types/` environment and Cloudflare type declarations, and `docs/` operational guides and configuration documents.
 - Agent access: users create `lnk_` bearer tokens in Settings, backed by the Better Auth API key plugin (`apikey` table, 60 requests per minute per key). `lib/server/agents/tools.ts` is the single tool registry behind the MCP server (`app/api/mcp`), the REST endpoints (`app/api/agent/[tool]`), and the OpenAPI document; add new agent capabilities there and mention them in `app/llms.txt/route.ts`. The MCP route also accepts OAuth access tokens for chat apps (Claude, ChatGPT): `@better-auth/mcp` is the OAuth provider (DCR, `/account/consent`, `/.well-known/*` routes, `oauth*` and `jwks` tables), `withAgent` in `lib/server/agents/http.ts` accepts either credential, and the resource URL must stay `${APP_URL}/api/mcp`.
-- `tests/` contains focused Bun tests for HTTP behavior and machine-readable resource formats.
+- `tests/` contains legacy Bun tests that are no longer maintained or run.
 - Root configuration files define the build, Cloudflare deployment, styling, and tooling; `worker.ts` is the Worker entry point.
 - `cloudflare.config.ts` declares Worker bindings, including D1, R2, assets, the payment workflow, runtime secrets and text values; the Vinext response-store helper supplies its cache bindings. Keep it aligned with the bindings the application uses.
 - `scripts/deploy.mjs` resolves or creates the D1 database, applies pending migrations, and builds and deploys with its ID.
@@ -44,7 +44,7 @@ Use descriptive filenames that reflect a module's responsibility instead of gene
 
 # Tests
 
-Use Bun's built-in test runner for focused behavior tests in `tests/`. Run them with `bun test`.
+Do not write, update, or run tests in this project, including `bun test`. Validate changes with `bun run typecheck` and `bun run build` instead.
 
 # Git workflow
 
