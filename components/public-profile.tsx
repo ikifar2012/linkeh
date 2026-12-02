@@ -23,11 +23,7 @@ import {
   ProfileEntranceProvider,
 } from "@/components/motion-profile-link";
 import type { PublishedProfile } from "@/lib/server/profile/view";
-import {
-  TrackedLink,
-  ViewTracker,
-  trackProfileLinkClick,
-} from "@/components/public-profile-analytics";
+import { TrackedLink, ViewTracker } from "@/components/public-profile-analytics";
 import { personStructuredData, publicProfileAbout } from "@/lib/server/seo/structured-data";
 
 export function PublicProfile({
@@ -230,13 +226,11 @@ export function PublicProfile({
                                   href={block.data.url}
                                   title={block.data.title}
                                   code={block.data.promoCode}
+                                  username={profile.username}
+                                  blockId={block.id}
+                                  trackClicks={profile.analyticsEnabled}
                                   className="profile-link"
                                   style={style}
-                                  onContinue={
-                                    profile.analyticsEnabled
-                                      ? () => trackProfileLinkClick(profile.username, block.id)
-                                      : undefined
-                                  }
                                 >
                                   {content}
                                 </PromoCodeLink>

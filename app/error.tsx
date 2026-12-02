@@ -1,8 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
-export default function ErrorPage({ reset }: { reset: () => void }) {
+export default function ErrorPage({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => {
+    console.error("Route error boundary caught an error", error);
+  }, [error]);
+
   return (
     <main className="auth-screen flex min-h-[100svh] flex-col items-center justify-center px-6 py-16 text-center text-ink">
       <span className="text-2xl font-semibold tracking-[-.06em]">linkeh.</span>
