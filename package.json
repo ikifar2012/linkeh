@@ -53,7 +53,7 @@
     "@types/react-dom": "latest",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
-    "cf": "^1.0.0-rc.9",
+    "cf": "^1.0.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",
