@@ -84,8 +84,8 @@ export default async function Home() {
           </div>
         </header>
         <HomeHero>
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
-            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mx-0">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20">
+            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mr-0">
               <h1 className="home-enter home-enter-heading text-[clamp(2.75rem,12vw,5.5rem)] font-semibold leading-[1.02] tracking-[-.065em]">
                 A little link.
                 <br />A lot of you.
@@ -100,7 +100,7 @@ export default async function Home() {
             </div>
             <aside
               aria-label="Example Linkeh profile"
-              className="home-enter mx-auto w-full max-w-[26rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl"
+              className="home-enter mx-auto w-full max-w-[26rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl lg:order-first"
             >
               <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black text-center">
                 <a
