@@ -22,7 +22,7 @@ export function ProfileLinkGroups({
     <GroupContext.Provider value={{ selected: current, switched }}>
       {groups.length > 0 && (
         <MotionProfileItem delay={delay}>
-          <div className="profile-link-tabs-wrap mb-5 flex overflow-x-auto overflow-y-hidden">
+          <div className="profile-link-tabs-wrap flex overflow-x-auto overflow-y-hidden">
             <GlassTabs
               aria-label="Link groups"
               className="profile-link-tabs mx-auto"

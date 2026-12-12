@@ -487,6 +487,10 @@ body {
   font-weight: 600;
 }
 .profile-link-tabs-wrap {
+  /* Reserve the glass lens canvas outside the bar without moving adjacent links. */
+  padding: 20px 20px 60px;
+  margin: -20px -20px -40px;
+  pointer-events: none;
   scrollbar-width: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -505,7 +509,7 @@ body {
   display: none;
 }
 .profile-glass .profile-link-tabs {
-  overflow: clip;
+  pointer-events: auto;
   max-width: none;
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--profile-fg) 12%, transparent);
