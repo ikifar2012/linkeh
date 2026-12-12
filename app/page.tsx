@@ -1,3 +1,4 @@
+import { GithubIcon } from "@/components/ui/github";
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -67,82 +68,58 @@ export default async function Home() {
     <HomeSessionProvider appUrl={(env as unknown as CloudflareEnv).APP_URL}>
       <main className="relative bg-canvas text-ink">
         <header className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 sm:pt-6">
-          <div className="home-nav mx-auto flex w-full max-w-5xl items-center justify-between rounded-full border border-white/15 px-5 py-2.5 sm:px-6">
+          <div className="home-nav mx-auto flex w-full max-w-6xl items-center justify-between rounded-full border border-white/15 gap-2 px-3 py-2.5 sm:px-6">
             <HomeBrand />
-            <nav aria-label="Main navigation" className="flex items-center gap-5">
+            <nav aria-label="Main navigation" className="flex items-center shrink-0 gap-3 sm:gap-6">
+              <a
+                href="https://github.com/ikifar2012/linkeh"
+                aria-label="Linkeh on GitHub"
+                title="Linkeh on GitHub"
+                className="rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <GithubIcon />
+              </a>
               <HomeNavAction />
             </nav>
           </div>
         </header>
         <HomeHero>
-          <p className="home-enter relative mb-7 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium tracking-wide text-ink">
-            YOUR SPACE ON THE INTERNET <span className="ml-1 text-white/60">✳</span>
-          </p>
-          <h1 className="home-enter home-enter-heading relative text-5xl font-semibold leading-[1.06] tracking-[-.045em] sm:text-7xl">
-            A little link.
-            <br />A lot of you.
-          </h1>
-          <p className="home-enter home-enter-copy relative mt-6 max-w-md text-base leading-7 text-muted-foreground sm:text-lg">
-            Bring your links, content, and custom domain together on one page that feels like you.
-          </p>
-          <div className="home-enter home-enter-action relative w-full max-w-lg">
-            <HomeHeroAction />
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20">
+            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mr-0">
+              <h1 className="home-enter home-enter-heading text-[clamp(2.75rem,12vw,5.5rem)] font-semibold leading-[1.02] tracking-[-.065em]">
+                A little link.
+                <br />A lot of you.
+              </h1>
+              <p className="home-enter home-enter-copy mx-auto mt-6 max-w-md text-lg leading-7 text-white/70">
+                Put your links, photos, and writing on one page. Pick your colors and fonts, connect
+                your own domain, and see what people click.
+              </p>
+              <div className="home-enter home-enter-action">
+                <HomeHeroAction />
+              </div>
+            </div>
+            <aside
+              aria-label="Example Linkeh profile"
+              className="home-enter mx-auto w-full max-w-[26rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl lg:order-first"
+            >
+              <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black text-center">
+                <a
+                  href="https://mstep.link/"
+                  className="block border-b border-white/10 bg-white/5 py-4 text-sm font-medium hover:bg-white/10"
+                >
+                  mstep.link <span aria-hidden="true">↗</span>
+                </a>
+                <iframe
+                  src="https://mstep.link/?preview=home"
+                  title="Live preview of mstep.link"
+                  loading="lazy"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                  className="block h-[clamp(32rem,72svh,46rem)] w-full border-0"
+                />
+              </div>
+            </aside>
           </div>
         </HomeHero>
-        <section
-          className="border-t border-white/10 px-6 py-20 sm:py-28"
-          aria-labelledby="home-example-heading"
-        >
-          <div className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2 md:gap-20">
-            <div>
-              <h2
-                id="home-example-heading"
-                className="max-w-md text-3xl font-semibold leading-tight tracking-[-.04em] sm:text-4xl"
-              >
-                One address for everything you want to share.
-              </h2>
-              <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground">
-                Give people a simple way to find your work, follow along, and discover what matters
-                to you.
-              </p>
-              <ul className="mt-8 space-y-4 text-sm text-ink">
-                <li className="border-t border-line pt-4">
-                  Arrange links, images, and text your way
-                </li>
-                <li className="border-t border-line pt-4">
-                  Make it yours with colors, fonts, and a custom domain
-                </li>
-                <li className="border-t border-line pt-4">
-                  See how people find and visit your links
-                </li>
-              </ul>
-            </div>
-            <div
-              className="mx-auto w-full max-w-sm rounded-[2rem] border border-white/15 bg-surface p-6 shadow-2xl sm:p-8"
-              aria-label="Example profile"
-            >
-              <div className="mx-auto grid size-16 place-items-center rounded-full bg-[#c8d9ef] text-xl font-semibold text-[#18304d]">
-                M
-              </div>
-              <p className="mt-4 text-center text-lg font-semibold">Maya Chen</p>
-              <p className="mt-1 text-center text-sm text-muted-foreground">
-                Designer, maker, curious human.
-              </p>
-              <div className="mt-7 space-y-2.5 text-center text-sm font-medium" aria-hidden="true">
-                <div className="rounded-xl bg-[#dce9fa] px-4 py-3 text-[#18304d]">
-                  Explore my work
-                </div>
-                <div className="rounded-xl border border-white/15 px-4 py-3">
-                  Notes from the studio
-                </div>
-                <div className="rounded-xl border border-white/15 px-4 py-3">Say hello</div>
-              </div>
-              <p className="mt-6 text-center text-xs text-muted-foreground">
-                An example page on Linkeh
-              </p>
-            </div>
-          </div>
-        </section>
         <footer className="border-t border-white/10 bg-canvas px-6 py-8">
           <div className="mx-auto flex max-w-6xl flex-col gap-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -151,7 +128,7 @@ export default async function Home() {
               </a>
               <span className="ml-3">A little space for everything you are.</span>
             </div>
-            <nav aria-label="Footer navigation" className="flex gap-6">
+            <nav aria-label="Footer navigation" className="flex flex-wrap gap-6">
               {privacyDetails() && (
                 <a href="/privacy" className="hover:text-ink">
                   Privacy

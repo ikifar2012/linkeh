@@ -117,7 +117,7 @@ export function HomeNavAction() {
   return (
     <a
       href={signedIn ? dashboardUrl : "/login"}
-      className="home-nav-button rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black"
+      className="home-nav-button rounded-full bg-white px-3 sm:px-5 py-2.5 text-sm font-medium text-black"
     >
       {signedIn ? "Dashboard" : "Log in"}
     </a>
@@ -145,9 +145,6 @@ export function HomeHeroAction() {
       <>
         <HomeAddress />
         <p className="mt-4 text-xs text-muted-foreground">Free to start · No code needed</p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Your own domain, too. Setup is assisted.
-        </p>
       </>
     );
   return (

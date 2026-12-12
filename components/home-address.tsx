@@ -71,7 +71,7 @@ export function HomeAddress() {
         />
         <Button
           type="submit"
-          className="home-address-button rounded-full bg-accent px-6 py-3.5 text-sm font-semibold text-accent-contrast"
+          className="home-address-button min-h-12! w-full rounded-2xl! px-6! whitespace-nowrap font-semibold! sm:w-auto sm:rounded-full!"
         >
           Get started{" "}
           <span aria-hidden="true" className="home-address-arrow">
