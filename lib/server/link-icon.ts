@@ -5,15 +5,34 @@ export const ICON_CACHE_CONTROL =
 const missingIcon = () =>
   new Response(null, { status: 404, headers: { "cache-control": "public, max-age=300" } });
 
-/** A fixed upstream avoids fetching arbitrary user-supplied URLs on the server. */
+/** Only contact fixed providers and never forward a link’s path or query. */
 export async function fetchLinkIcon(input: string): Promise<Response> {
   const host = publicFaviconHost(input);
   if (!host) return new Response(null, { status: 400 });
+  const primary = await fetchIconImage(
+    `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`,
+  );
+  if (primary) return primary;
+
+  // The HTTPS origin matters for sites that only advertise an SVG icon over TLS.
+  const fallback = new URL("https://t0.gstatic.com/faviconV2");
+  fallback.search = new URLSearchParams({
+    client: "SOCIAL",
+    type: "FAVICON",
+    fallback_opts: "TYPE,SIZE,URL",
+    url: `https://${host}`,
+    size: "64",
+  }).toString();
+  return (await fetchIconImage(fallback.href)) ?? missingIcon();
+}
+
+async function fetchIconImage(url: string): Promise<Response | null> {
   try {
-    const response = await fetch(
-      `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`,
-      { redirect: "manual", signal: AbortSignal.timeout(4000), headers: { Accept: "image/*" } },
-    );
+    const response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(4000),
+      headers: { Accept: "image/*" },
+    });
     const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
     if (
       !response.ok ||
@@ -22,7 +41,7 @@ export async function fetchLinkIcon(input: string): Promise<Response> {
       !/^image\/(?:png|jpeg|webp|x-icon|vnd\.microsoft\.icon|gif|avif)$/.test(type)
     ) {
       await response.body?.cancel();
-      return missingIcon();
+      return null;
     }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -34,14 +53,14 @@ export async function fetchLinkIcon(input: string): Promise<Response> {
         size += value.byteLength;
         if (size > 128 * 1024) {
           await reader.cancel();
-          return missingIcon();
+          return null;
         }
         chunks.push(value);
       }
     } finally {
       reader.releaseLock();
     }
-    if (!size) return missingIcon();
+    if (!size) return null;
     const image = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) {
@@ -57,6 +76,6 @@ export async function fetchLinkIcon(input: string): Promise<Response> {
       },
     });
   } catch {
-    return missingIcon();
+    return null;
   }
 }

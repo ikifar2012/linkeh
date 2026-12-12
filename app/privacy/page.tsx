@@ -78,7 +78,8 @@ export default function PrivacyPage() {
             dates and the administrator who granted or revoked them. A customer record may be reused
             if you return and verify the same email after deleting your account. When you import a
             Linktree page, we retrieve the page you request. Linkeh may request a website’s favicon
-            through DuckDuckGo; that request contains the website’s hostname. When a Google Font is
+            through DuckDuckGo and, if unavailable, Google. Linkeh sends the website’s hostname
+            without the link’s path or query parameters. When a Google Font is
             first used, Linkeh retrieves and caches its files from Google; visitors load those files
             from Linkeh. Providers process information to deliver these services and may handle it
             outside your jurisdiction.
