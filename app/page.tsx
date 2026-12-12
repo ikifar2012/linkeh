@@ -1,3 +1,4 @@
+import { GithubIcon } from "@/components/ui/github";
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -72,9 +73,11 @@ export default async function Home() {
             <nav aria-label="Main navigation" className="flex items-center shrink-0 gap-3 sm:gap-6">
               <a
                 href="https://github.com/ikifar2012/linkeh"
-                className="text-sm font-medium text-white/75 hover:text-white"
+                aria-label="Linkeh on GitHub"
+                title="Linkeh on GitHub"
+                className="rounded-full text-white/80 hover:bg-white/10 hover:text-white"
               >
-                GitHub
+                <GithubIcon />
               </a>
               <HomeNavAction />
             </nav>
