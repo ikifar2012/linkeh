@@ -1,4 +1,4 @@
-import { publicFaviconHost } from "@/lib/profile/link-icons";
+import { linkIconPath, publicFaviconHost } from "@/lib/profile/link-icons";
 import { fetchLinkIcon } from "@/lib/server/link-icon";
 
 export const runtime = "edge";
@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const host = publicFaviconHost(url.searchParams.get("host") ?? "");
   if (!host) return new Response(null, { status: 400 });
-  const cacheKey = new Request(new URL(`/api/link-icon?host=${encodeURIComponent(host)}`, url));
+  const cacheKey = new Request(new URL(linkIconPath(host), url));
   const cache =
     typeof caches === "undefined"
       ? undefined
