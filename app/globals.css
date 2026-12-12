@@ -141,6 +141,9 @@ body {
     #000 100%
   );
 }
+.home-example {
+  background: radial-gradient(ellipse 85% 60% at 50% 0%, #31517c, #0d192b 58%, transparent);
+}
 .auth-screen {
   background: radial-gradient(ellipse 70% 50% at 50% 110%, #0a1a32, #03070e 55%, #000 100%);
 }
@@ -168,7 +171,7 @@ body {
   pointer-events: none;
   background:
     radial-gradient(
-      ellipse 42% 55% at 50% 100%,
+      ellipse 35% 68% at 64% 62%,
       rgba(78, 145, 219, 0.28),
       rgba(34, 92, 171, 0.12) 50%,
       transparent 100%

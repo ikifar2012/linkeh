@@ -21,7 +21,7 @@ export function HomeHero({ children }: { children: ReactNode }) {
     <section
       onPointerMove={moveGlow}
       onPointerLeave={resetGlow}
-      className="home-hero relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-6 pb-20 pt-32 text-center sm:pb-24 sm:pt-36"
+      className="home-hero relative isolate flex min-h-svh items-center overflow-hidden px-5 pb-16 pt-32 sm:px-10 sm:pt-36"
     >
       <div ref={glow} aria-hidden="true" className="home-hero-glow" />
       {children}
