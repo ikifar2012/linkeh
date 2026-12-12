@@ -25,3 +25,8 @@ export function publicFaviconHost(input: string): string | undefined {
   const parsed = publicFaviconHostSchema.safeParse(input);
   return parsed.success ? parsed.data : undefined;
 }
+
+/** Keep browser and edge cache keys in sync after adding the fallback provider. */
+export function linkIconPath(host: string): string {
+  return `/api/link-icon?host=${encodeURIComponent(host)}&v=2`;
+}

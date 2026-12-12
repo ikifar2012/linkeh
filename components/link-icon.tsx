@@ -3,7 +3,12 @@
 import { useCallback, useState } from "react";
 import Globe from "lucide-react/icons/globe";
 import { SocialIcon } from "@/components/social-icon";
-import { linkHostname, publicFaviconHost, socialPlatformForLink } from "@/lib/profile/link-icons";
+import {
+  linkHostname,
+  linkIconPath,
+  publicFaviconHost,
+  socialPlatformForLink,
+} from "@/lib/profile/link-icons";
 
 export function LinkIcon({
   url,
@@ -44,7 +49,7 @@ export function LinkIcon({
           {host && failedHost !== host && (
             <img
               ref={attachImage}
-              src={`/api/link-icon?host=${encodeURIComponent(host)}`}
+              src={linkIconPath(host)}
               alt=""
               width={36}
               height={36}
