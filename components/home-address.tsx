@@ -18,16 +18,16 @@ export function HomeAddress() {
     }
   }
   return (
-    <div className="home-address mt-8 w-full max-w-lg">
+    <div className="home-address mt-12 w-full max-w-lg">
       <div
-        className="flex min-w-0 flex-wrap items-baseline justify-center lg:justify-start break-all text-3xl font-medium tracking-[-.065em]"
+        className="flex min-w-0 flex-wrap items-baseline justify-center break-all text-[clamp(1.8rem,6vw,4.5rem)] font-medium tracking-[-.065em]"
         aria-label="Your Linkeh address"
       >
         {name ? (
           <span className="text-ink">{name.toLowerCase()}</span>
         ) : (
           <span className="name-cycle" aria-hidden="true">
-            <span>mstep</span>
+            <span>maya</span>
             <span>alex</span>
             <span>jules</span>
             <span>you</span>
@@ -40,7 +40,7 @@ export function HomeAddress() {
         method="get"
         noValidate
         onSubmit={validateAddress}
-        className="home-address-form mt-4 flex w-full flex-col gap-2 rounded-3xl border border-line bg-surface p-2 sm:flex-row sm:rounded-full"
+        className="home-address-form mt-9 flex w-full flex-col gap-2 rounded-3xl border border-line bg-surface p-2 sm:flex-row sm:rounded-full"
       >
         <label className="sr-only" htmlFor="username">
           Choose your username

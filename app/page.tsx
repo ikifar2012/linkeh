@@ -82,12 +82,12 @@ export default async function Home() {
         </header>
         <HomeHero>
           <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
-            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mx-0 lg:text-left">
+            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mx-0">
               <h1 className="home-enter home-enter-heading text-[clamp(2.75rem,12vw,5.5rem)] font-semibold leading-[1.02] tracking-[-.065em]">
                 A little link.
                 <br />A lot of you.
               </h1>
-              <p className="home-enter home-enter-copy mx-auto mt-6 max-w-md text-lg leading-7 text-white/70 lg:mx-0">
+              <p className="home-enter home-enter-copy mx-auto mt-6 max-w-md text-lg leading-7 text-white/70">
                 Put your links, photos, and writing on one page. Pick your colors and fonts, connect
                 your own domain, and see what people click.
               </p>
@@ -97,7 +97,7 @@ export default async function Home() {
             </div>
             <aside
               aria-label="Example Linkeh profile"
-              className="home-enter mx-auto w-full max-w-[24rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl"
+              className="home-enter mx-auto w-full max-w-[26rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl"
             >
               <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black text-center">
                 <a
@@ -106,36 +106,13 @@ export default async function Home() {
                 >
                   mstep.link <span aria-hidden="true">↗</span>
                 </a>
-                <div className="home-example px-5 py-10 sm:px-8">
-                  <img
-                    src="/mstep.jpg"
-                    alt=""
-                    width="104"
-                    height="104"
-                    className="mx-auto rounded-full ring-4 ring-white/15"
-                  />
-                  <h2 className="mt-5 text-2xl font-semibold tracking-tight">Matheson Steplock</h2>
-                  <p className="mt-2 text-sm leading-6 text-white/75">
-                    Tech • Smart Home • Occasional Comedy
-                    <br />
-                    Toronto
-                  </p>
-                  <div className="mt-8 grid gap-3">
-                    {[
-                      ["Website", "https://mathesonsteplock.ca"],
-                      ["GitHub", "https://github.com/ikifar2012/"],
-                      ["Ko-fi", "https://ko-fi.com/mathesonsteplock"],
-                    ].map(([label, href]) => (
-                      <a
-                        key={href}
-                        href={href}
-                        className="rounded-full border border-white/20 bg-white/10 py-3.5 text-sm font-medium hover:bg-white/20"
-                      >
-                        {label}
-                      </a>
-                    ))}
-                  </div>
-                </div>
+                <iframe
+                  src="https://mstep.link/?preview=home"
+                  title="Live preview of mstep.link"
+                  loading="lazy"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                  className="block h-[clamp(32rem,72svh,46rem)] w-full border-0"
+                />
               </div>
             </aside>
           </div>

@@ -3,6 +3,13 @@
 import { useEffect, useRef } from "react";
 import { socialTargetKey } from "@/lib/profile/social-analytics";
 
+function isHomePreview() {
+  return (
+    window.self !== window.top &&
+    new URLSearchParams(window.location.search).get("preview") === "home"
+  );
+}
+
 function getReferrerOrigin(): string | undefined {
   try {
     const referrer = new URL(document.referrer);
@@ -15,6 +22,7 @@ function getReferrerOrigin(): string | undefined {
 }
 
 export function trackProfileLinkClick(username: string, blockId: string, socialKey?: string) {
+  if (isHomePreview()) return;
   void fetch("/api/analytics/events", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -26,7 +34,7 @@ export function trackProfileLinkClick(username: string, blockId: string, socialK
 export function ViewTracker({ username }: { username: string }) {
   const trackedUsername = useRef<string | null>(null);
   useEffect(() => {
-    if (trackedUsername.current === username) return;
+    if (trackedUsername.current === username || isHomePreview()) return;
     trackedUsername.current = username;
     void fetch("/api/analytics/events", {
       method: "POST",
