@@ -12,11 +12,7 @@ import { LinkIcon } from "@/components/link-icon";
 import { PromoCodeLink } from "@/components/promo-code-link";
 import { ProfileHero } from "@/components/profile-hero";
 import { ProfileSocialLinks } from "@/components/profile-social-links";
-import {
-  ProfileScrollBar,
-  ProfileScrollFrost,
-  ProfileScrollProvider,
-} from "@/components/profile-scroll";
+import { ProfileScrollBar, ProfileScrollProvider } from "@/components/profile-scroll";
 import {
   MotionProfileItem,
   ProfileEntranceOverlay,
@@ -117,9 +113,7 @@ export function PublicProfile({
               {/* Keep the background behind translucent browser toolbars. */}
               <div
                 className={
-                  preview
-                    ? "absolute inset-0 overflow-hidden"
-                    : "sticky top-0 h-lvh overflow-x-clip"
+                  preview ? "absolute inset-0 overflow-hidden" : "sticky top-0 h-lvh overflow-clip"
                 }
               >
                 <img
@@ -131,15 +125,12 @@ export function PublicProfile({
                     filter: `blur(${ambient?.blur ?? 160}px) saturate(1.5)`,
                   }}
                 />
-                <div className="absolute inset-0 overflow-hidden">
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-                    }}
-                  />
-                  <ProfileScrollFrost />
-                </div>
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+                  }}
+                />
               </div>
             </div>
           )}
