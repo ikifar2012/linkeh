@@ -505,6 +505,7 @@ body {
   display: none;
 }
 .profile-glass .profile-link-tabs {
+  overflow: clip;
   max-width: none;
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--profile-fg) 12%, transparent);
@@ -514,6 +515,18 @@ body {
   min-height: 44px;
   color: color-mix(in srgb, var(--profile-fg) 68%, transparent);
   font-weight: 500;
+}
+@container profile (max-width: 350px) {
+  .profile-glass .profile-link-tabs [data-slot="segmented-control-item"] {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+}
+@container profile (max-width: 300px) {
+  .profile-glass .profile-link-tabs [data-slot="segmented-control-item"] {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
 }
 .profile-glass .profile-link-tabs [data-slot="segmented-control-item"][data-checked] {
   color: var(--profile-fg);
