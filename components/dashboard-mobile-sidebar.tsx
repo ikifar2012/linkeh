@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import MenuIcon from "lucide-react/icons/menu";
-import XIcon from "lucide-react/icons/x";
-import { useState } from "react";
+import { MenuIcon, type MenuIconHandle } from "@/components/ui/menu";
+import { XIcon } from "@/components/ui/x";
+import { useState, useEffect, useRef } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { PageSwitcher } from "@/components/page-switcher";
@@ -32,6 +32,19 @@ export function DashboardMobileSidebar({
 }) {
   const [open, setOpen] = useState(false);
 
+  const menu = useRef<MenuIconHandle>(null);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+  useEffect(() => {
+    setOpen(false);
+  }, [selectedId]);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
@@ -40,14 +53,21 @@ export function DashboardMobileSidebar({
             type="button"
             variant="ghost"
             aria-label="Open dashboard sidebar"
-            className="size-11 px-0"
+            className="size-11 !px-0"
+            onPointerDown={() => {
+              if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+                menu.current?.startAnimation();
+            }}
+            onPointerUp={() => menu.current?.stopAnimation()}
+            onPointerCancel={() => menu.current?.stopAnimation()}
+            onPointerLeave={() => menu.current?.stopAnimation()}
           >
-            <MenuIcon size={20} aria-hidden="true" />
+            <MenuIcon ref={menu} size={20} aria-hidden="true" />
           </Button>
         }
       />
-      <DialogContent className="!fixed !inset-y-0 !left-0 !top-0 !bottom-0 !h-dvh !max-h-none !w-[min(19rem,calc(100vw-2.5rem))] !max-w-none !translate-x-0 !translate-y-0 !overflow-hidden !rounded-none !border-y-0 !border-l-0 !border-r !border-line !p-0 !shadow-2xl">
-        <div className="flex h-full flex-col bg-surface text-ink">
+      <DialogContent variant="sidebar">
+        <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
           <div className="flex min-h-16 items-center justify-between border-b border-line px-5">
             <Link
               href="/dashboard"
@@ -65,7 +85,7 @@ export function DashboardMobileSidebar({
                   type="button"
                   variant="ghost"
                   aria-label="Close dashboard sidebar"
-                  className="size-10 px-0"
+                  className="size-11 !px-0"
                 >
                   <XIcon size={19} aria-hidden="true" />
                 </Button>
@@ -77,25 +97,22 @@ export function DashboardMobileSidebar({
             </DialogDescription>
           </div>
 
-          <div className="space-y-3 border-b border-line px-4 py-4">
+          <div className="space-y-1 border-b border-line p-3">
             {pages.length > 0 && (
               <PageSwitcher pages={pages} selectedId={selectedId} action={selectPage} />
             )}
             <Button
               render={<Link href="/dashboard/pages/new" />}
               nativeButton={false}
-              variant="secondary"
+              variant="ghost"
               onClick={() => setOpen(false)}
-              className="w-full justify-start px-3"
+              className="w-full !justify-start !px-3"
             >
               + Create another page
             </Button>
           </div>
 
-          <DashboardNav admin={admin} mobile onNavigate={() => setOpen(false)} />
-          <div className="border-t border-line px-5 py-4 text-xs text-muted-foreground">
-            Creator studio
-          </div>
+          <DashboardNav admin={admin} onNavigate={() => setOpen(false)} />
         </div>
       </DialogContent>
     </Dialog>

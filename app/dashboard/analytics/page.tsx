@@ -99,14 +99,14 @@ export default async function AnalyticsPage({
         <div className="flex flex-wrap items-center gap-3">
           <nav
             aria-label="Analytics date range"
-            className="flex gap-1 rounded-lg border border-line bg-surface p-1"
+            className="studio-filters flex max-w-full flex-wrap gap-1 rounded-xl border border-line bg-surface-raised p-1"
           >
             {ANALYTICS_RANGES.map((range) => (
               <Link
                 key={range}
                 href={`/dashboard/analytics?range=${range}`}
                 aria-current={!custom && summary.range === range ? "page" : undefined}
-                className={`rounded-md px-3 py-2 text-sm ${!custom && summary.range === range ? "bg-surface-raised font-semibold text-ink" : "text-muted-foreground hover:text-ink"}`}
+                className="studio-tab inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium"
               >
                 {range} days
               </Link>

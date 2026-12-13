@@ -43,7 +43,7 @@ const XIcon = forwardRef<XIconHandle, XIconProps>(
 
     const handleMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseEnter?.(e);
         } else {
           controls.start("animate");
@@ -54,7 +54,7 @@ const XIcon = forwardRef<XIconHandle, XIconProps>(
 
     const handleMouseLeave = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseLeave?.(e);
         } else {
           controls.start("normal");

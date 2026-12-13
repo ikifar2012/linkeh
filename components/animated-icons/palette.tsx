@@ -95,7 +95,7 @@ const PaletteIcon = forwardRef<PaletteIconHandle, PaletteIconProps>(
 
     const handleMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseEnter?.(e);
         } else {
           startAnimation();
@@ -106,7 +106,7 @@ const PaletteIcon = forwardRef<PaletteIconHandle, PaletteIconProps>(
 
     const handleMouseLeave = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseLeave?.(e);
         } else {
           stopAnimation();

@@ -39,8 +39,8 @@ export default async function DashboardLayout({
   ]);
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
-      <aside className="hidden border-b border-line bg-surface/80 md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-b-0 md:border-r lg:w-60">
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4 sm:px-6 md:block md:px-5 md:py-6">
+      <aside className="hidden border-b border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-b-0 md:border-r lg:w-60">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4 sm:px-6 md:block md:px-5 md:py-4">
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-2 rounded-sm text-xl font-semibold tracking-[-.06em] focus-visible:outline-offset-4"
@@ -54,7 +54,7 @@ export default async function DashboardLayout({
             Creator studio
           </span>
         </div>
-        <div className="border-b border-line px-4 py-3">
+        <div className="border-b border-line p-3">
           {pages.length > 0 && (
             <PageSwitcher
               key={selected?.id}
@@ -67,7 +67,7 @@ export default async function DashboardLayout({
             render={<Link href="/dashboard/pages/new" />}
             nativeButton={false}
             variant="ghost"
-            className="mt-2 w-full justify-start px-2"
+            className="mt-1 w-full !justify-start !px-3"
           >
             + Create another page
           </Button>

@@ -168,14 +168,14 @@ export default async function AdminPage({
         </div>
         <nav
           aria-label="Filter accounts"
-          className="mt-5 flex flex-wrap gap-2 border-b border-line pb-4"
+          className="studio-filters mt-5 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-line bg-surface-raised p-1"
         >
           {filters.map(([value, label]) => (
             <Link
               key={value}
               href={url(value)}
               aria-current={filter === value ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-sm font-medium ${filter === value ? "bg-surface-raised text-ink" : "text-muted-foreground hover:bg-surface hover:text-ink"}`}
+              className="studio-tab inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium"
             >
               {label}
             </Link>
