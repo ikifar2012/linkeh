@@ -34,6 +34,10 @@ const items = [
   ["Account settings", "/dashboard/settings", SettingsIcon],
 ] as const;
 
+export function dashboardDestinations(admin: boolean) {
+  return admin ? [...items, ["Subscribers", "/dashboard/admin", WalletIcon] as const] : items;
+}
+
 function DashboardNavItem({
   label,
   href,
@@ -85,9 +89,7 @@ export function DashboardNav({
   admin?: boolean;
   onNavigate?: () => void;
 }) {
-  const navItems = admin
-    ? [...items, ["Subscribers", "/dashboard/admin", WalletIcon] as const]
-    : items;
+  const navItems = dashboardDestinations(admin);
   const pathname = usePathname();
   const [hash, setHash] = useState("");
   const navRef = useRef<HTMLElement>(null);
