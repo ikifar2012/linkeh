@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { BrandMark } from "@/components/brand-mark";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useUnsavedChangesWarning } from "../use-unsaved-changes-warning";
 import {
   Dialog,
@@ -46,7 +47,17 @@ export default function Onboarding({
   suggestedUsername: string;
   baseDomain: string;
 }) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [keyboard, setKeyboard] = useState(false);
+  const keyboardInput = useRef(false);
+  const moved = useRef(false);
+  function advance(next: 1 | 2 | 3) {
+    moved.current = true;
+    setKeyboard(keyboardInput.current);
+    setStep(next);
+  }
+  const stage = useRef<HTMLElement>(null);
+
   const [username, setUsername] = useState(suggestedUsername);
   const [document, setDocument] = useState<ProfileDocument>(() => ({
     ...initial.document,
@@ -88,6 +99,10 @@ export default function Onboarding({
       setError(address.error);
       return;
     }
+    if (step === 1) {
+      advance(2);
+      return;
+    }
     setBusy("continue");
     try {
       const result = await saveProfile({ profileId, username, document, revision });
@@ -96,7 +111,7 @@ export default function Onboarding({
         setProfileId(result.profileId);
         setRevision(result.revision);
         setSavedSnapshot(JSON.stringify({ username, document, linkTitle: "", linkUrl: "" }));
-        setStep(2);
+        advance(3);
       }
     } catch {
       setError("Couldn’t save your page. Please try again.");
@@ -208,6 +223,11 @@ export default function Onboarding({
       if (!saved.ok) throw new Error(saved.error);
       setRevision(saved.revision);
       setDocument(nextDocument);
+      setLinkTitle("");
+      setLinkUrl("");
+      setSavedSnapshot(
+        JSON.stringify({ username, document: nextDocument, linkTitle: "", linkUrl: "" }),
+      );
       if (!publish) {
         leavingAfterSave.current = true;
         window.location.assign("/dashboard/profile");
@@ -224,14 +244,25 @@ export default function Onboarding({
     }
   }
 
+  useEffect(() => {
+    if (!moved.current && !publishedUrl) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    stage.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [step, publishedUrl]);
   if (publishedUrl)
     return (
-      <main className="onboarding-complete mx-auto flex min-h-[80svh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
+      <main
+        ref={stage}
+        className={`page-first-run onboarding-complete ${keyboard ? "" : "setup-enter"} mx-auto flex min-h-[80svh] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center`}
+      >
         <div className="onboarding-success-icon grid size-16 place-items-center rounded-full border border-accent/25 bg-accent/10 text-accent">
           <Check size={28} aria-hidden="true" />
         </div>
         <p className="mt-8 text-sm text-muted-foreground">Your page is live</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-6xl">
+        <h1
+          tabIndex={-1}
+          className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-6xl outline-none"
+        >
           Look what you made.
         </h1>
         <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
@@ -269,8 +300,8 @@ export default function Onboarding({
         <div className="mt-4 max-w-md rounded-xl border border-line bg-surface px-5 py-4 text-left">
           <p className="text-sm font-medium">Keep your page yours</p>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Add a backup passkey so you have another way to sign in. Linkeh doesn’t offer account
-            recovery yet.
+            Add a second passkey for another way to sign in. Your verified email is also available
+            for recovery.
           </p>
           <Link
             href="/dashboard/settings#passkeys"
@@ -321,11 +352,24 @@ export default function Onboarding({
 
   return (
     <Dialog>
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="onboarding-header sticky top-14 z-20 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-2 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 md:top-0 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
-          <span className="text-sm text-muted-foreground">
-            {step === 1 ? "Profile details" : "First link"}
-          </span>
+      <main
+        ref={stage}
+        onKeyDown={() => {
+          keyboardInput.current = true;
+        }}
+        onPointerDown={() => {
+          keyboardInput.current = false;
+        }}
+        className="page-first-run mx-auto min-h-svh w-full max-w-6xl px-5 pb-10 sm:px-8"
+      >
+        <div className="onboarding-header mb-5 flex items-center justify-between gap-2 py-4 sm:mb-10 sm:py-6">
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center gap-2 text-xl font-semibold tracking-tight"
+          >
+            <BrandMark />
+            linkeh.
+          </Link>
           <div className="flex items-center gap-4">
             <DialogTrigger
               render={<Button variant="secondary" />}
@@ -333,11 +377,22 @@ export default function Onboarding({
             >
               <Eye size={16} aria-hidden="true" /> Preview
             </DialogTrigger>
-            <span className="text-sm tabular-nums text-muted-foreground">Step {step} of 2</span>
+            <span className="text-sm tabular-nums text-muted-foreground">{step} / 3</span>
           </div>
         </div>
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-10">
           <section className="min-w-0 max-w-xl">
+            <div aria-label="Page setup" className="mb-6 flex gap-2">
+              {["Address", "Style", "First link"].map((label, index) => (
+                <span
+                  key={label}
+                  aria-current={step === index + 1 ? "step" : undefined}
+                  className={`flex-1 border-t-2 pt-2 text-xs font-medium ${step >= index + 1 ? "border-accent text-accent" : "border-line text-muted-foreground"}`}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
             <p role="status" className="sr-only">
               {busy === "upload"
                 ? "Uploading your photo."
@@ -347,155 +402,201 @@ export default function Onboarding({
                     ? "Saving your draft."
                     : ""}
             </p>
-            {step === 1 ? (
-              <form onSubmit={(event) => void continueToLink(event)} aria-busy={busy !== null}>
+            {step !== 3 ? (
+              <form
+                key={step}
+                className={keyboard ? "" : "setup-enter"}
+                onSubmit={(event) => void continueToLink(event)}
+                aria-busy={busy !== null}
+              >
                 <fieldset disabled={busy !== null} className="min-w-0 border-0 p-0">
-                  <p className="text-sm text-muted-foreground">Step 1 of 2</p>
-                  <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
-                    Set up your page
-                  </h1>
-                  <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
-                    Choose a name and address. You can change both later.
-                  </p>
-                  <details className="design-option">
-                    <summary>Import an existing page</summary>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      Start from a Linktree, or create a page file with an AI agent. You can also
-                      start from scratch below.
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <LinktreeImportDialog
-                        existing={document.blocks}
-                        disabled={busy !== null}
-                        onImport={importLinktree}
-                      />
-                      <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised">
-                        {busy === "import" ? "Checking file…" : "Import page file"}
-                        <input
-                          type="file"
-                          accept="application/json,.json"
-                          className="sr-only"
-                          disabled={busy !== null}
-                          onChange={(event) => {
-                            const input = event.currentTarget;
-                            void importJson(input.files?.[0]).finally(() => {
-                              input.value = "";
-                            });
-                          }}
-                        />
-                      </label>
-                    </div>
-                    <ProfileJsonHelp importLabel="Import page file" />
-                  </details>
-                  <div className="mt-9 space-y-4">
-                    <label className="grid gap-2 text-sm font-medium" suppressHydrationWarning>
-                      Your name
-                      <Input
-                        required
-                        maxLength={80}
-                        autoComplete="name"
-                        placeholder="What should we call you?"
-                        value={document.profile.displayName}
-                        onChange={(event) =>
-                          setDocument((current) => ({
-                            ...current,
-                            profile: { ...current.profile, displayName: event.target.value },
-                          }))
-                        }
-                      />
-                    </label>
-                    <div className="grid gap-2 text-sm font-medium">
-                      <label htmlFor="onboarding-username">Your Linkeh address</label>
-                      <p className="text-xs font-normal leading-5 text-muted-foreground">
-                        You can connect a domain you own later from your dashboard.
+                  {step === 1 ? (
+                    <>
+                      <h1
+                        tabIndex={-1}
+                        className="outline-none mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-5xl"
+                      >
+                        Make it yours.
+                      </h1>
+                      <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
+                        Choose the name people will see and the address you’ll share.
                       </p>
-                      <div className="onboarding-address flex items-center rounded-xl border border-line bg-surface pr-4 focus-within:border-ink">
-                        <Input
-                          id="onboarding-username"
-                          className="min-w-0 flex-1 !border-0 !bg-transparent px-4 py-3 text-base outline-none focus:!shadow-none"
-                          required
-                          minLength={3}
-                          maxLength={30}
-                          autoCapitalize="none"
-                          autoComplete="off"
-                          spellCheck={false}
-                          value={username}
-                          onChange={(event) =>
-                            setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
-                          }
-                          placeholder="yourname"
-                        />
-                        <span className="text-sm text-muted-foreground">.linkeh.ca</span>
+                      <details className="design-option">
+                        <summary>Import an existing page</summary>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                          Start from a Linktree, or create a page file with an AI agent. You can
+                          also start from scratch below.
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <LinktreeImportDialog
+                            existing={document.blocks}
+                            disabled={busy !== null}
+                            onImport={importLinktree}
+                          />
+                          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised">
+                            {busy === "import" ? "Checking file…" : "Import page file"}
+                            <input
+                              type="file"
+                              accept="application/json,.json"
+                              className="sr-only"
+                              disabled={busy !== null}
+                              onChange={(event) => {
+                                const input = event.currentTarget;
+                                void importJson(input.files?.[0]).finally(() => {
+                                  input.value = "";
+                                });
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <ProfileJsonHelp importLabel="Import page file" />
+                      </details>
+                      <div className="mt-6 space-y-3">
+                        <label className="setup-field">
+                          <span>Public display name</span>
+                          <Input
+                            required
+                            maxLength={80}
+                            autoComplete="nickname"
+                            placeholder="Your name or brand"
+                            value={document.profile.displayName}
+                            onChange={(event) =>
+                              setDocument((current) => ({
+                                ...current,
+                                profile: { ...current.profile, displayName: event.target.value },
+                              }))
+                            }
+                          />
+                        </label>
+                        <div className="grid gap-2 text-sm font-medium">
+                          <label className="setup-field">
+                            <span>Your Linkeh address</span>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Input
+                                id="onboarding-username"
+                                className="min-w-0 flex-1"
+                                required
+                                minLength={3}
+                                maxLength={30}
+                                autoCapitalize="none"
+                                autoComplete="off"
+                                spellCheck={false}
+                                value={username}
+                                onChange={(event) =>
+                                  setUsername(
+                                    event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                                  )
+                                }
+                                placeholder="yourname"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className="shrink-0 border-l border-line pl-3 text-sm text-muted-foreground"
+                              >
+                                .{baseDomain}
+                              </span>
+                            </span>
+                          </label>
+                        </div>
                       </div>
-                    </div>
-                    <label className="grid gap-2 text-sm font-medium">
-                      A little about you{" "}
-                      <span className="font-normal text-muted-foreground">Optional</span>
-                      <Textarea
-                        className="editor-input resize-y"
-                        rows={3}
-                        maxLength={500}
-                        value={document.profile.bio}
-                        onChange={(event) =>
-                          setDocument((current) => ({
-                            ...current,
-                            profile: { ...current.profile, bio: event.target.value },
-                          }))
-                        }
-                        placeholder="A few words about you and what you share"
-                      />
-                    </label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink hover:bg-surface-raised">
-                        <ImagePlus size={16} aria-hidden="true" />
-                        {busy === "upload"
-                          ? "Uploading photo…"
-                          : document.profile.avatar
-                            ? "Change photo"
-                            : "Add a photo"}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-                          className="sr-only"
-                          disabled={busy !== null}
-                          onChange={(event) => {
-                            const input = event.currentTarget;
-                            void uploadAvatar(input.files?.[0]).finally(() => {
-                              input.value = "";
-                            });
-                          }}
-                        />
-                      </label>
-                      {document.profile.avatar && (
-                        <Button
-                          variant="destructive-ghost"
-                          type="button"
-                          onClick={() =>
-                            setDocument((current) => ({
-                              ...current,
-                              profile: { ...current.profile, avatar: null },
-                            }))
-                          }
-                        >
-                          Remove photo
-                        </Button>
-                      )}
-                      <span className="text-xs text-muted-foreground">Optional</span>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">Choose a look</p>
-                      <ThemePicker
-                        theme={document.theme}
-                        onChange={(theme) => setDocument((current) => ({ ...current, theme }))}
-                      />
-                    </div>
-                  </div>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          advance(1);
+                        }}
+                      >
+                        <ArrowLeft size={16} aria-hidden="true" />
+                        Back
+                      </Button>
+                      <h1
+                        tabIndex={-1}
+                        className="mt-3 text-4xl font-semibold tracking-[-.05em] outline-none sm:text-5xl"
+                      >
+                        Find your look.
+                      </h1>
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        Try a theme, add a portrait or write a few words. You can change any of
+                        these later.
+                      </p>
+                      <div className="mt-6 grid gap-5">
+                        <label className="setup-field">
+                          <span>Bio · Optional</span>
+                          <Textarea
+                            className="editor-input resize-y"
+                            rows={3}
+                            maxLength={500}
+                            value={document.profile.bio}
+                            onChange={(event) =>
+                              setDocument((current) => ({
+                                ...current,
+                                profile: { ...current.profile, bio: event.target.value },
+                              }))
+                            }
+                            placeholder="A few words about you and what you share"
+                          />
+                        </label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink hover:bg-surface-raised">
+                            <ImagePlus size={16} aria-hidden="true" />
+                            {busy === "upload"
+                              ? "Uploading photo…"
+                              : document.profile.avatar
+                                ? "Change photo"
+                                : "Add a photo"}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                              className="sr-only"
+                              disabled={busy !== null}
+                              onChange={(event) => {
+                                const input = event.currentTarget;
+                                void uploadAvatar(input.files?.[0]).finally(() => {
+                                  input.value = "";
+                                });
+                              }}
+                            />
+                          </label>
+                          {document.profile.avatar && (
+                            <Button
+                              variant="destructive-ghost"
+                              type="button"
+                              onClick={() =>
+                                setDocument((current) => ({
+                                  ...current,
+                                  profile: { ...current.profile, avatar: null },
+                                }))
+                              }
+                            >
+                              Remove photo
+                            </Button>
+                          )}
+                          <span className="text-xs text-muted-foreground">Optional</span>
+                        </div>
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium">Choose a look</p>
+                          <ThemePicker
+                            theme={document.theme}
+                            onChange={(theme) => setDocument((current) => ({ ...current, theme }))}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
                   {error && (
                     <p role="alert" className="mt-5 text-sm text-danger">
                       {error}
                     </p>
                   )}
-                  <Button type="submit" disabled={busy !== null} className="mt-8">
+                  <Button
+                    type="submit"
+                    disabled={busy !== null}
+                    className="mt-7 w-full !rounded-full sm:w-auto"
+                  >
                     {busy === "continue" ? "Saving…" : "Continue"}
                     <ArrowRight size={16} className="ml-2" aria-hidden="true" />
                   </Button>
@@ -505,13 +606,13 @@ export default function Onboarding({
               <fieldset
                 disabled={busy !== null}
                 aria-busy={busy !== null}
-                className="min-w-0 border-0 p-0"
+                className={`min-w-0 border-0 p-0 ${keyboard ? "" : "setup-enter"}`}
               >
                 <Button
                   variant="ghost"
                   type="button"
                   onClick={() => {
-                    setStep(1);
+                    advance(2);
                     setError("");
                   }}
                   className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-ink"
@@ -519,15 +620,18 @@ export default function Onboarding({
                   <ArrowLeft size={16} aria-hidden="true" />
                   Back
                 </Button>
-                <h1 className="mt-7 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
-                  Add your first link
+                <h1
+                  tabIndex={-1}
+                  className="outline-none mt-5 text-4xl font-semibold tracking-[-.05em] sm:text-5xl"
+                >
+                  Where should visitors go?
                 </h1>
                 <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
                   Paste a URL to look up its title, or leave both fields blank to skip this step.
                 </p>
-                <div className="mt-9 space-y-4">
-                  <label className="grid gap-2 text-sm font-medium">
-                    URL
+                <div className="mt-6 space-y-3">
+                  <label className="setup-field">
+                    <span>URL</span>
                     <Input
                       type="url"
                       maxLength={2048}
@@ -544,8 +648,8 @@ export default function Onboarding({
                         : "Couldn’t fetch the title. Enter one below."}
                     </p>
                   )}
-                  <label className="grid gap-2 text-sm font-medium">
-                    Link title
+                  <label className="setup-field">
+                    <span>Link title</span>
                     <Input
                       maxLength={120}
                       placeholder="My website"
@@ -559,7 +663,7 @@ export default function Onboarding({
                     {error}
                   </p>
                 )}
-                <div className="mt-8 flex flex-wrap gap-3">
+                <div className="mt-8 flex flex-wrap gap-3 max-sm:[&>button]:w-full">
                   <Button type="button" disabled={busy !== null} onClick={() => void finish(true)}>
                     {busy === "publish" ? "Publishing…" : "Publish my page"}
                     <ArrowRight size={16} className="ml-2" aria-hidden="true" />
@@ -581,7 +685,7 @@ export default function Onboarding({
           </section>
           <aside
             aria-label="Live page preview"
-            className="mx-auto hidden w-full max-w-[350px] lg:sticky lg:top-8 lg:block"
+            className="setup-device mx-auto hidden w-full max-w-[350px] lg:sticky lg:top-8 lg:block"
           >
             <div className="mb-3 flex items-center justify-between px-2 text-xs text-muted-foreground">
               <span>Your page, coming to life</span>

@@ -144,12 +144,13 @@ export default function SettingsForm({
     }
   }
   async function addPasskey() {
+    if (!passkeyName.trim()) return setError("Name your new passkey first.");
     setBusy("add");
     setMessage("");
     setError("");
     try {
       const result = await authClient.passkey.addPasskey({
-        name: passkeyName.trim() || undefined,
+        name: passkeyName.trim(),
       });
       if (result.error) setError(result.error.message ?? "Could not add a passkey.");
       else {
@@ -393,9 +394,10 @@ export default function SettingsForm({
                   void addPasskey();
                 }}
               >
-                <label className="mt-5 grid max-w-sm gap-2 text-sm text-muted-foreground">
-                  Name your new passkey (optional)
+                <label className="setup-field mt-5 max-w-sm">
+                  <span>Name your new passkey</span>
                   <Input
+                    required
                     placeholder="For example, My iPhone"
                     maxLength={80}
                     value={passkeyName}
