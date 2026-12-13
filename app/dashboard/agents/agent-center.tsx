@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import { CheckIcon } from "@/components/ui/check";
 import { CopyIcon } from "@/components/ui/copy";
 import { BotMessageSquareIcon } from "@/components/ui/bot-message-square";
-import { Button as AgentButton } from "@ui-sdk/react/button";
-import { buttonVariants, Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useDashboardSection } from "@/lib/client/use-dashboard-section";
+import { Link2Icon } from "@/components/animated-icons/link-2";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   createAgentToken,
   loadAgentTokens,
-  loadConnections,
   revokeAgentConnection,
   revokeAgentToken,
 } from "./actions";
@@ -30,6 +32,11 @@ const formatDate = (value: number) =>
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState<"idle" | "copied" | "error">("idle");
+  useEffect(() => {
+    if (state !== "copied") return;
+    const timer = window.setTimeout(() => setState("idle"), 1800);
+    return () => window.clearTimeout(timer);
+  }, [state]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
@@ -40,9 +47,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   }
   return (
     <>
-      <AgentButton
+      <Button
         type="button"
-        className={buttonVariants("secondary")}
+        variant="secondary"
+        className="max-sm:w-full"
         onClick={copy}
         disabled={!value}
       >
@@ -51,8 +59,8 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         ) : (
           <CopyIcon size={16} className="shrink-0" aria-hidden="true" />
         )}
-        {label}
-      </AgentButton>
+        {state === "copied" ? "Copied" : label}
+      </Button>
       <span role="status" className={state === "error" ? "text-sm text-danger" : "sr-only"}>
         {state === "copied"
           ? `${label.replace(/^Copy /, "")} copied to clipboard.`
@@ -64,29 +72,37 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-export function AgentCenter() {
-  const [tokens, setTokens] = useState<Token[]>([]);
-  const [connections, setConnections] = useState<Connection[]>([]);
+const sections = ["apps", "tokens", "guides"] as const;
+export function AgentCenter({
+  initialApps,
+  initialTokens,
+  origin,
+}: {
+  initialApps: Connection[] | null;
+  initialTokens: Token[] | null;
+  origin: string;
+}) {
+  const [section, selectSection] = useDashboardSection(sections);
+  const [tokens, setTokens] = useState(initialTokens ?? []);
+  const [connections, setConnections] = useState(initialApps ?? []);
+  const [confirm, setConfirm] = useState<{
+    kind: "app" | "token";
+    id: string;
+    name: string;
+  } | null>(null);
+  const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
   const [fresh, setFresh] = useState("");
   const [freshId, setFreshId] = useState("");
-  const [connectionError, setConnectionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [origin, setOrigin] = useState("");
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    void loadConnections().then(setConnections, () =>
-      setConnectionError("Couldn’t load connected apps. Refresh the page to try again."),
-    );
-    void loadAgentTokens()
-      .then(setTokens)
-      .catch(() => setError("Couldn’t load your tokens."));
-  }, []);
   async function disconnect(id: string) {
     setBusy(true);
+    setNotice("");
+    setError("");
     try {
       await revokeAgentConnection(id);
+      setNotice("App disconnected.");
       setConnections((current) => current.filter((connection) => connection.id !== id));
     } catch {
       setError("Couldn’t disconnect the app. Please try again.");
@@ -97,6 +113,7 @@ export function AgentCenter() {
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
+    setNotice("");
     setError("");
     setFresh("");
     setFreshId("");
@@ -107,7 +124,11 @@ export function AgentCenter() {
         setFresh(result.token);
         setFreshId(result.id);
         setName("");
-        setTokens(await loadAgentTokens());
+        try {
+          setTokens(await loadAgentTokens());
+        } catch {
+          setError("Token created. Copy it now, then reload to refresh the list.");
+        }
       }
     } catch {
       setError("Couldn’t create the token. Please try again.");
@@ -117,9 +138,11 @@ export function AgentCenter() {
   }
   async function revoke(id: string) {
     setBusy(true);
+    setNotice("");
     setError("");
     try {
       await revokeAgentToken(id);
+      setNotice("Token revoked.");
       setTokens((current) => current.filter((token) => token.id !== id));
       if (id === freshId) {
         setFresh("");
@@ -135,7 +158,7 @@ export function AgentCenter() {
   const config = JSON.stringify(
     {
       mcpServers: {
-        linkeh: { url: mcpUrl, headers: { Authorization: `Bearer ${fresh || "YOUR_TOKEN"}` } },
+        linkeh: { url: mcpUrl, headers: { Authorization: `Bearer YOUR_TOKEN` } },
       },
     },
     null,
@@ -161,183 +184,274 @@ OpenAPI: ${origin ? `${origin}/api/agent/openapi.json` : "/api/agent/openapi.jso
 Authorization: Bearer <LINKeh_API_TOKEN>
 
 Use GET for read-only tools and POST with a JSON body for changes. Store the token in the client's secret configuration; never put it in shared prompts or source control.`;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  const isToken = confirm?.kind === "token";
   return (
-    <section
-      className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"
-      aria-labelledby="agent-tokens-heading"
-    >
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">
-          <BotMessageSquareIcon size={19} aria-hidden="true" />
-        </span>
-        <h2 id="agent-tokens-heading" className="font-medium">
-          Connect a chat app
-        </h2>
-      </div>
-      <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-        In Claude or ChatGPT, add the URL below as a custom connector and approve the sign-in. You
-        don’t need an API token. Some ChatGPT plans don’t support custom connectors.
-      </p>
-      <div className="mt-4 max-w-xl rounded-lg border border-line p-3">
-        <p className="text-sm font-medium">MCP server</p>
-        <code className="mt-1 block break-all text-sm">{mcpUrl}</code>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <CopyButton value={mcpUrl} label="Copy URL" />
-          <CopyButton value={config} label="Copy config" />
-        </div>
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          The config uses the token you just created, or a placeholder until you create one. Agents
-          without MCP can use the{" "}
-          <a className="underline" href="/api/agent/openapi.json">
-            REST API
-          </a>{" "}
-          with the same token.
-        </p>
-      </div>
-      <details className="design-option">
-        <summary>Set up a coding agent, script or Meta Muse</summary>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Create a token below, then copy the configuration into your MCP client or use the REST
-          API. For Meta Muse, ask it to build a connector for the MCP URL, then provide your token
-          in its bearer token field.
-        </p>
-        <div className="mt-4 grid gap-4 pb-5 xl:grid-cols-3">
-          {[
-            {
-              title: "MCP connection setup",
-              value: mcpInstructions,
-              label: "Copy MCP setup instructions",
-            },
-            {
-              title: "Instructions for your agent",
-              value: agentInstructions,
-              label: "Copy agent instructions",
-            },
-            {
-              title: "REST API setup",
-              value: restInstructions,
-              label: "Copy REST API instructions",
-            },
-          ].map((item) => (
-            <section
-              key={item.title}
-              className="flex min-w-0 flex-col rounded-xl border border-line p-4"
-            >
-              <h3 className="text-sm font-medium">{item.title}</h3>
-              <pre className="mt-3 max-h-44 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
-                {item.value}
-              </pre>
-              <div className="mt-3">
-                <CopyButton value={item.value} label={item.label} />
-              </div>
-            </section>
-          ))}
-        </div>
-      </details>
-      <h2 id="tokens" className="mt-4 scroll-mt-20 border-t border-line pt-6 font-semibold">
-        API tokens
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-        Agents can manage profile content, tabs, short links, custom domains, and analytics, and
-        check subscription status. Short links, domains, and analytics require eligible paid access.
-        Changes to a published page can publish any other unpublished edits. Each token has full
-        access to your pages and is limited to 60 requests a minute, so treat it like a password and
-        revoke it if it leaks.
-      </p>
-      <form
-        className="mt-4 grid max-w-lg gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-        onSubmit={create}
+    <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.65fr)]">
+      <Tabs
+        value={section}
+        onValueChange={(value) => selectSection(String(value))}
+        className="min-w-0"
       >
-        <label className="sr-only" htmlFor="agent-token-name">
-          Token name
-        </label>
-        <Input
-          id="agent-token-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={60}
-          placeholder="Token name, e.g. Claude"
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" disabled={busy || !name.trim()}>
-          {busy ? "Working…" : "Create token"}
-        </Button>
-      </form>
-      {fresh && (
-        <div role="status" className="mt-4 rounded-lg border border-line p-3 text-sm">
-          <p className="font-medium">Copy your token now. It won’t be shown again.</p>
-          <code className="mt-2 block break-all select-all">{fresh}</code>
-          <div className="mt-2">
-            <CopyButton value={fresh} label="Copy token" />
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {connectionError && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {connectionError}
-        </p>
-      )}
-      {connections.length > 0 && (
-        <div className="mt-6 max-w-xl">
-          <h3 className="text-sm font-medium">Connected apps</h3>
-          <ul className="mt-2 grid gap-2">
-            {connections.map((connection) => (
-              <li
-                key={connection.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3"
+        <TabsList aria-label="Agent setup" className="!grid grid-cols-3">
+          <TabsTrigger className="min-w-0 !px-1 max-sm:text-xs" value="apps">
+            Chat apps
+          </TabsTrigger>
+          <TabsTrigger className="min-w-0 !px-1 max-sm:text-xs" value="tokens">
+            API tokens
+          </TabsTrigger>
+          <TabsTrigger className="min-w-0 !px-1 max-sm:text-xs" value="guides">
+            Guides
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent
+          value="apps"
+          className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-6"
+        >
+          <div className="flex flex-wrap gap-2">
+            {["Claude", "ChatGPT"].map((name) => (
+              <span
+                key={name}
+                className="inline-flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 text-sm font-medium"
               >
-                <span className="min-w-0 text-sm">
-                  {connection.name}{" "}
-                  <span className="text-xs text-muted-foreground">
-                    · connected {formatDate(connection.createdAt)}
-                  </span>
+                <img
+                  src={name === "Claude" ? "/brands/claude.svg" : "/brands/openai.svg"}
+                  width="28"
+                  height="28"
+                  alt=""
+                  className="rounded-lg bg-white p-1"
+                />
+                {name}
+              </span>
+            ))}
+          </div>
+          <h2 className="mt-5 text-xl font-semibold tracking-tight">Connect a chat app</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Use a custom connector with OAuth sign-in. You won’t need an API token.
+          </p>
+          <div className="my-5 rounded-xl border border-line bg-canvas p-3 sm:p-4">
+            <p className="mb-2 text-xs font-medium text-muted-foreground">MCP server URL</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <code className="min-w-0 select-all break-all text-sm">{mcpUrl}</code>
+              <CopyButton value={mcpUrl} label="Copy URL" />
+            </div>
+          </div>
+          <ol className="grid gap-4 text-sm leading-6">
+            {[
+              "Open the connector settings in your chat app.",
+              "Add a custom connector named Linkeh and paste the server URL.",
+              "Sign in to Linkeh and approve the connection.",
+            ].map((step, i) => (
+              <li key={step} className="flex gap-3">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-semibold text-accent">
+                  {i + 1}
                 </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void disconnect(connection.id)}
-                  aria-label={`Disconnect ${connection.name}`}
-                >
-                  Disconnect
-                </Button>
+                {step}
               </li>
             ))}
-          </ul>
-        </div>
-      )}
-      {tokens.length > 0 && (
-        <ul className="mt-4 grid gap-2">
-          {tokens.map((token) => (
-            <li
-              key={token.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3"
+          </ol>
+          <p className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted-foreground">
+            Some ChatGPT plans don’t support custom connectors. For scripts and coding tools, use
+            the API tokens tab.
+          </p>
+        </TabsContent>
+        <TabsContent
+          value="tokens"
+          className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-6"
+        >
+          <h2 className="text-lg font-semibold">API tokens</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Give each tool its own token. It can manage all your pages and publish pending edits.
+            Keep it private. Each token allows 60 requests per minute.
+          </p>
+          {fresh ? (
+            <div className="mt-4 grid gap-3 rounded-xl border border-accent/40 bg-canvas p-4">
+              <p role="status" className="text-sm font-medium">
+                Copy this token now. You won’t see it again.
+              </p>
+              <code className="select-all break-all text-sm">{fresh}</code>
+              <div className="flex flex-wrap gap-2">
+                <CopyButton value={fresh} label="Copy token" />
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setFresh("");
+                    setFreshId("");
+                  }}
+                >
+                  I’ve saved it
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={create} className="mt-5 grid gap-2">
+              <label htmlFor="agent-token-name" className="text-sm font-medium">
+                Token name
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="agent-token-name"
+                  value={name}
+                  disabled={busy}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={60}
+                  required
+                  placeholder="e.g. Studio laptop"
+                />
+                <Button type="submit" disabled={busy || !name.trim()}>
+                  {busy ? "Working…" : "Create token"}
+                </Button>
+              </div>
+            </form>
+          )}
+          <div className="mt-5 border-t border-line pt-4">
+            <h3 className="font-medium">Connect your tool</h3>
+            <p className="my-2 text-sm leading-6 text-muted-foreground">
+              Replace YOUR_TOKEN in your client’s private configuration. The template contains no
+              secret. For Meta Muse, use the MCP URL and its bearer token field.
+            </p>
+            <pre className="mb-3 break-all whitespace-pre-wrap rounded-xl bg-canvas p-3 text-xs leading-5">
+              {config}
+            </pre>
+            <CopyButton value={config} label="Copy config template" />
+          </div>
+        </TabsContent>
+        <TabsContent value="guides" className="mt-4 grid gap-3">
+          {[
+            ["MCP setup", mcpInstructions],
+            ["Agent instructions", agentInstructions],
+            ["REST API", restInstructions],
+          ].map(([title, value]) => (
+            <details
+              key={title}
+              className="group min-w-0 rounded-xl border border-line bg-surface px-4"
             >
-              <span className="min-w-0 text-sm">
-                {token.name}{" "}
-                <span className="text-xs text-muted-foreground">
-                  · {token.prefix}… · created {formatDate(token.createdAt)} ·{" "}
-                  {token.lastUsedAt ? `last used ${formatDate(token.lastUsedAt)}` : "never used"}
-                </span>
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void revoke(token.id)}
-                aria-label={`Revoke ${token.name}`}
-              >
-                Revoke
-              </Button>
-            </li>
+              <summary className="cursor-pointer py-4 text-sm font-semibold">{title}</summary>
+              <pre className="mb-4 whitespace-pre-wrap text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
+                {value}
+              </pre>
+              <div className="mb-4">
+                <CopyButton value={value} label={`Copy ${title}`} />
+              </div>
+            </details>
           ))}
-        </ul>
+          <a
+            href="/api/agent/openapi.json"
+            className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
+          >
+            <Link2Icon size={16} aria-hidden="true" />
+            OpenAPI specification
+          </a>
+        </TabsContent>
+      </Tabs>
+      <aside className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <BotMessageSquareIcon size={19} aria-hidden="true" />
+          Account access
+        </h2>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          Applies to all your pages. Short links, custom domains and analytics require eligible paid
+          access.
+        </p>
+        {(["app", "token"] as const).map((kind) => {
+          const apps = kind === "app";
+          const rows: Array<Connection | Token> = apps ? connections : tokens;
+          const failed = apps ? !initialApps : !initialTokens;
+          return (
+            <section key={kind} className="mt-4 border-t border-line pt-4">
+              <h3 className="flex items-center justify-between text-sm font-medium">
+                {apps ? "Connected apps" : "API tokens"}
+                {!failed && (
+                  <span className="rounded-full bg-surface-raised px-2 py-0.5 text-xs tabular-nums">
+                    {rows.length}
+                  </span>
+                )}
+              </h3>
+              {failed ? (
+                <p role="alert" className="mt-2 text-sm text-danger">
+                  Couldn’t load access.{" "}
+                  <button className="underline" onClick={() => window.location.reload()}>
+                    Reload
+                  </button>
+                </p>
+              ) : !rows.length ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {apps ? "No apps connected yet." : "No tokens created yet."}
+                </p>
+              ) : null}
+              <ul className="divide-y divide-line">
+                {rows.map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-x-2 py-2"
+                  >
+                    <div className="min-w-0 flex-1 basis-32 text-sm [overflow-wrap:anywhere]">
+                      <p className="font-medium">{row.name}</p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        {"prefix" in row ? (
+                          <>
+                            {row.prefix}… · Created {formatDate(row.createdAt)}
+                            <br />
+                            {row.lastUsedAt
+                              ? `Last used ${formatDate(row.lastUsedAt)}`
+                              : "Never used"}
+                          </>
+                        ) : (
+                          `Connected ${formatDate(row.createdAt)}`
+                        )}
+                      </p>
+                    </div>
+                    <Button
+                      variant="destructive-ghost"
+                      className="!px-2 text-xs"
+                      disabled={busy}
+                      aria-label={`${apps ? "Disconnect" : "Revoke"} ${row.name}`}
+                      onClick={() => setConfirm({ kind, id: row.id, name: row.name })}
+                    >
+                      {apps ? "Disconnect" : "Revoke"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </aside>
+      {(error || notice) && (
+        <p
+          role={error ? "alert" : "status"}
+          className={`fixed inset-x-4 bottom-6 z-40 mx-auto max-w-md rounded-xl border border-line bg-surface p-4 text-sm shadow-lg ${error ? "text-danger" : "text-success"}`}
+        >
+          {error || notice}
+          <button
+            className="ml-3 underline"
+            onClick={() => {
+              setNotice("");
+              setError("");
+            }}
+          >
+            Dismiss
+          </button>
+        </p>
       )}
-    </section>
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+        title={isToken ? "Revoke token?" : "Disconnect app?"}
+        description={`${confirm?.name ?? "This tool"} will lose access to your pages. ${isToken ? "You’ll need a new token to reconnect." : "You can sign in again to reconnect."}`}
+        actionLabel={isToken ? "Revoke token" : "Disconnect"}
+        disabled={busy}
+        onConfirm={() => {
+          if (confirm) void (isToken ? revoke(confirm.id) : disconnect(confirm.id));
+          setConfirm(null);
+        }}
+      />
+    </div>
   );
 }

@@ -381,53 +381,18 @@ function BillingLoading() {
 function DomainsLoading({ connect = false }: { connect?: boolean }) {
   return (
     <DashboardShell label={connect ? "domain setup" : "domains"}>
-      {connect ? (
-        <Bar className="h-4 w-32" />
-      ) : (
-        <>
-          <Bar className="h-4 w-28" />
-          <Bar className="mt-3 h-9 w-56 rounded-md" />
-          <Bar className="mt-3 h-4 w-full max-w-xl" />
-        </>
-      )}
-      {connect ? (
-        <Panel className="mt-6">
-          <Bar className="h-6 w-64 max-w-full" />
-          <Bar className="mt-3 h-4 w-full max-w-lg" />
-          <div className="mt-8 space-y-4">
-            <Field />
-            <Field />
-            <Bar className="h-11 w-40 rounded-lg" />
-          </div>
-        </Panel>
-      ) : (
-        <>
-          <Panel className="mt-8">
-            <Bar className="h-5 w-40" />
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Bar className="h-11 w-full max-w-sm rounded-lg" />
-              <Bar className="h-11 w-28 rounded-lg" />
-            </div>
+      <Bar className="h-8 w-44" />
+      <Bar className="mt-3 h-4 max-w-sm" />
+      <div className={connect ? "mt-5 grid gap-4" : "mt-5 grid gap-4 xl:grid-cols-2"}>
+        {Array.from({ length: connect ? 1 : 2 }, (_, index) => (
+          <Panel key={index}>
+            <Bar className="h-9 w-36" />
+            <Bar className="mt-5 h-5 w-3/4" />
+            <Bar className="mt-3 h-4 w-full" />
+            <Bar className="mt-5 h-11 w-36 rounded-lg" />
           </Panel>
-          <div className="mt-6 flex items-end justify-between">
-            <Bar className="h-6 w-44" />
-            <Bar className="h-10 w-36 rounded-lg" />
-          </div>
-          <div className="mt-4 space-y-3">
-            {[0, 1].map((i) => (
-              <Panel key={i}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <Bar className="h-5 w-52 max-w-full" />
-                    <Bar className="mt-2 h-3 w-40" />
-                  </div>
-                  <Bar className="h-9 w-24 rounded-lg" />
-                </div>
-              </Panel>
-            ))}
-          </div>
-        </>
-      )}
+        ))}
+      </div>
     </DashboardShell>
   );
 }
@@ -487,42 +452,19 @@ function ShortLinksLoading() {
 
 function AgentsLoading() {
   return (
-    <DashboardShell label="AI agents">
-      <PageHeading />
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
-        <Panel>
-          <Bar className="h-5 w-48" />
-          <Bar className="mt-2 h-3 w-full max-w-md" />
-          <div className="mt-5 flex gap-3">
-            <Bar className="h-11 flex-1 rounded-lg" />
-            <Bar className="h-11 w-32 rounded-lg" />
-          </div>
-          <Bar className="mt-6 h-4 w-40" />
-          <Bar className="mt-3 h-28 w-full rounded-xl" />
-        </Panel>
-        <Panel>
-          <Bar className="h-5 w-40" />
-          <Bar className="mt-3 h-4 w-full" />
-          <Bar className="mt-2 h-4 w-4/5" />
-          <Bar className="mt-6 h-24 w-full rounded-xl" />
-          <Bar className="mt-4 h-11 w-32 rounded-lg" />
-        </Panel>
-      </div>
-      <Panel className="mt-6">
-        <Bar className="h-5 w-44" />
-        {[0, 1].map((i) => (
-          <div
-            key={i}
-            className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4"
-          >
-            <div>
-              <Bar className="h-4 w-40" />
-              <Bar className="mt-2 h-3 w-52" />
-            </div>
-            <Bar className="h-9 w-24 rounded-lg" />
-          </div>
+    <DashboardShell label={"AI agents"}>
+      <Bar className="h-8 w-44" />
+      <Bar className="mt-3 h-4 max-w-sm" />
+      <div className={"mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.65fr)]"}>
+        {Array.from({ length: 2 }, (_, index) => (
+          <Panel key={index}>
+            <Bar className="h-9 w-36" />
+            <Bar className="mt-5 h-5 w-3/4" />
+            <Bar className="mt-3 h-4 w-full" />
+            <Bar className="mt-5 h-11 w-36 rounded-lg" />
+          </Panel>
         ))}
-      </Panel>
+      </div>
     </DashboardShell>
   );
 }
