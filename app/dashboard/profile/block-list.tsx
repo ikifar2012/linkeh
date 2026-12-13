@@ -62,7 +62,8 @@ export default function BlockList({
     );
     if (input) {
       pendingBlockFocus.current = null;
-      input.focus();
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: "center" });
     }
   }, [document.blocks, pendingBlockFocus]);
   const sensors = useSensors(

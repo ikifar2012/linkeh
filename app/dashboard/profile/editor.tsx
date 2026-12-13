@@ -108,7 +108,7 @@ export default function ProfileEditor({
     image: ImageIcon,
     socials: Share2,
   };
-  const [showLibrary, setShowLibrary] = useState(initial.document.blocks.length === 0);
+
   const { document, setDocument, checkpoint, travel, canUndo, canRedo } = useEditorHistory(
     initial.document,
   );
@@ -136,7 +136,7 @@ export default function ProfileEditor({
       selectSection("blocks");
       if (block.type === "link" || block.type === "heading")
         setSelectedGroup(block.data.groupId ?? "");
-      setShowLibrary(false);
+
       setSelection({ id, field: field ?? "toggle" });
     },
     [deferredDocument.blocks, selectSection],
@@ -149,6 +149,11 @@ export default function ProfileEditor({
   const [revision, setRevision] = useState(initial.revision);
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
+  useEffect(() => {
+    if (!notice || noticeIsError || !window.matchMedia("(width < 40rem)").matches) return;
+    const timeout = window.setTimeout(() => setNotice(""), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [notice, noticeIsError]);
   const [fieldError, setFieldError] = useState<{
     blockId: string;
     field: string;
@@ -176,7 +181,7 @@ export default function ProfileEditor({
 
   const [widePreview, setWidePreview] = useState(false);
   useEffect(() => {
-    const wide = window.matchMedia("(min-width: 80rem)");
+    const wide = window.matchMedia("(min-width: 72rem)");
     const update = () => setWidePreview(wide.matches);
     update();
     wide.addEventListener("change", update);
@@ -218,7 +223,7 @@ export default function ProfileEditor({
     setDocument((current) => ({ ...current, profile: { ...current.profile, [field]: value } }));
   const addBlock = (type: ProfileBlock["type"], groupId?: string) => {
     selectSection("blocks");
-    setShowLibrary(false);
+
     const created = newBlock(type);
     const block = groupId ? withBlockGroup(created, groupId) : created;
     pendingBlockFocus.current = {
@@ -249,7 +254,7 @@ export default function ProfileEditor({
     setDocument(next);
     setSelectedGroup("");
     selectSection("blocks");
-    setShowLibrary(false);
+
     setNoticeIsError(false);
     setNotice("Linktree content added to your draft. Save your draft to keep it.");
     setFieldError(null);
@@ -544,13 +549,9 @@ export default function ProfileEditor({
               createId={(type) => newBlock(type).id}
             />
           </Suspense>
-        ) : (
-          <p className="mb-3 text-sm text-muted-foreground">
-            {group === "socials"
-              ? "Add social profiles to display them separately from your links."
-              : "No content in this group yet."}
-          </p>
-        )}
+        ) : document.linkGroups?.length ? (
+          <p className="mb-3 text-sm text-muted-foreground">Add a block to this group.</p>
+        ) : null}
         {group === "socials" ? (
           <Button
             variant="secondary"
@@ -577,9 +578,9 @@ export default function ProfileEditor({
   };
   return (
     <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-      <main className="mx-auto w-full max-w-[1520px] px-4 pb-8 sm:px-6 lg:px-8">
-        <header className="profile-editor-header sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 md:top-0 lg:-mx-8 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+      <main className="profile-workspace mx-auto w-full max-w-[1520px] px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8 sm:px-6 lg:px-8">
+        <header className="profile-editor-header max-sm:contents sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 md:top-0 lg:-mx-8 lg:px-8">
+          <div className="max-lg:sr-only flex min-w-0 flex-1 items-center gap-3">
             {document.profile.avatar ? (
               <img
                 src={document.profile.avatar}
@@ -592,7 +593,7 @@ export default function ProfileEditor({
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs leading-5 text-muted-foreground">
+              <p className="truncate text-xs leading-5 text-muted-foreground">
                 {busy === "publish"
                   ? "Publishing…"
                   : busy === "save"
@@ -610,6 +611,49 @@ export default function ProfileEditor({
               </h1>
             </div>
           </div>
+          <div className="flex items-center justify-between gap-2 mt-1 sm:mt-0 sm:ml-auto sm:border-r sm:border-line sm:pr-3">
+            <p
+              role="status"
+              className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground sm:hidden"
+            >
+              <span
+                className={`size-2 shrink-0 rounded-full ${hasUnsavedChanges ? "bg-amber-400" : "bg-success"}`}
+              />
+              <span className="truncate">
+                {busy === "upload"
+                  ? "Uploading…"
+                  : busy === "save"
+                    ? "Saving…"
+                    : busy === "publish"
+                      ? "Publishing…"
+                      : hasUnsavedChanges
+                        ? "Unsaved changes"
+                        : isPublished && !hasUnpublishedChanges
+                          ? "Published"
+                          : "Draft saved"}
+              </span>
+            </p>
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                className="!px-3 text-xs"
+                title="Undo (⌘Z / Ctrl+Z)"
+                disabled={!!busy || !canUndo}
+                onClick={() => moveHistory(false)}
+              >
+                Undo
+              </Button>
+              <Button
+                variant="ghost"
+                className="!px-3 text-xs"
+                title="Redo (⌘⇧Z / Ctrl+Shift+Z)"
+                disabled={!!busy || !canRedo}
+                onClick={() => moveHistory(true)}
+              >
+                Redo
+              </Button>
+            </div>
+          </div>
           <div className="editor-actions flex flex-wrap items-center gap-2">
             {isPublished && (hasUnpublishedChanges || hasUnsavedChanges) && (
               <a
@@ -620,14 +664,14 @@ export default function ProfileEditor({
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-ink sm:inline-flex"
+                className="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-ink min-[72rem]:inline-flex"
               >
                 View live <ExternalLink size={14} aria-hidden="true" />
               </a>
             )}
             <DialogTrigger
               render={<Button variant="ghost" />}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium text-ink hover:bg-surface-raised sm:text-sm xl:hidden"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium text-ink hover:bg-surface-raised sm:text-sm min-[72rem]:hidden"
             >
               <Eye size={16} aria-hidden="true" /> Preview
             </DialogTrigger>
@@ -669,7 +713,7 @@ export default function ProfileEditor({
         {notice && (
           <div
             role={noticeIsError ? "alert" : "status"}
-            className={`mt-4 flex items-start justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-lg ${noticeIsError ? "text-danger" : busy ? "text-ink" : "text-success"}`}
+            className={`mt-4 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-sm:z-30 max-sm:max-h-[30dvh] max-sm:overflow-y-auto flex items-start justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-lg ${noticeIsError ? "text-danger" : busy ? "text-ink" : "text-success"}`}
           >
             <p className="min-w-0 pt-1">
               {notice}{" "}
@@ -695,37 +739,20 @@ export default function ProfileEditor({
             </Button>
           </div>
         )}
-        <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(370px,1fr)_minmax(520px,1.1fr)] xl:gap-6">
+        <div className="mt-1 sm:mt-4 grid items-start gap-4 min-[72rem]:grid-cols-[minmax(320px,1fr)_minmax(460px,1.1fr)] min-[72rem]:gap-5">
           <Tabs
             value={section}
-            onValueChange={(value) => selectSection(String(value))}
+            onValueChange={(value) => {
+              selectSection(String(value));
+              if (window.scrollY > 100) window.scrollTo({ top: 0, behavior: "instant" });
+            }}
             aria-label="Page settings"
-            className="min-w-0 space-y-4 xl:col-start-2 xl:row-start-1"
+            className="min-w-0 space-y-4 min-[72rem]:col-start-2 min-[72rem]:row-start-1"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground">Page editor</h2>
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  className="!px-3 text-xs"
-                  title="Undo (⌘Z / Ctrl+Z)"
-                  disabled={!!busy || !canUndo}
-                  onClick={() => moveHistory(false)}
-                >
-                  Undo
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="!px-3 text-xs"
-                  title="Redo (⌘⇧Z / Ctrl+Shift+Z)"
-                  disabled={!!busy || !canRedo}
-                  onClick={() => moveHistory(true)}
-                >
-                  Redo
-                </Button>
-              </div>
-            </div>
-            <TabsList aria-label="Editor sections" className="!grid grid-cols-3">
+            <TabsList
+              aria-label="Editor sections"
+              className="editor-section-tabs !grid grid-cols-3"
+            >
               {(
                 [
                   ["details", "Profile", UserIcon],
@@ -750,14 +777,11 @@ export default function ProfileEditor({
               value="details"
               keepMounted
               id="details"
-              className="scroll-mt-96 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
+              className="scroll-mt-48 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
             >
-              <h2 className="text-lg font-semibold tracking-tight">Profile</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Introduce yourself with a name, photo, and bio.
-              </p>
-              <div className="mt-4 grid gap-4">
-                <label className="grid content-start gap-2 text-xs font-medium text-muted-foreground">
+              <h2 className="sr-only">Profile</h2>
+              <div className="grid gap-4">
+                <label className="grid content-start gap-2 text-sm font-medium">
                   Display name
                   <Input
                     data-profile-field="displayName"
@@ -769,7 +793,7 @@ export default function ProfileEditor({
                   Bio
                   <Textarea
                     data-profile-field="bio"
-                    className="editor-input min-h-36 resize-y font-normal leading-6"
+                    className="editor-input h-28 sm:h-36 resize-y font-normal leading-6"
                     rows={5}
                     maxLength={500}
                     placeholder="Tell visitors a little about yourself and what you share."
@@ -781,8 +805,10 @@ export default function ProfileEditor({
                     id="profile-bio-help"
                     className="flex flex-wrap justify-between gap-2 text-xs font-normal text-muted-foreground"
                   >
-                    <span>Appears below your name. Preview updates as you type.</span>
-                    <span className="tabular-nums">{document.profile.bio.length}/500</span>
+                    <span className="hidden sm:inline">
+                      Appears below your name. Preview updates as you type.
+                    </span>
+                    <span className="ml-auto tabular-nums">{document.profile.bio.length}/500</span>
                   </span>
                 </label>
                 <ProfileImagePicker
@@ -822,87 +848,28 @@ export default function ProfileEditor({
               render={<section />}
               value="blocks"
               id="blocks"
-              className="min-w-0 scroll-mt-96 space-y-4 sm:scroll-mt-72 lg:scroll-mt-64"
+              className="min-w-0 scroll-mt-48 space-y-4 sm:scroll-mt-72 lg:scroll-mt-64"
             >
-              <div className="space-y-4">
-                <div className="hidden sm:block">
-                  <h2 className="text-lg font-semibold tracking-tight">
-                    Content{" "}
-                    <span className="ml-1 text-sm font-normal text-muted-foreground">
-                      {document.blocks.length}
-                    </span>
-                  </h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Drag to reorder. Open a block to edit its content or style.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={busy !== null}
-                    onClick={() => addBlock("link", activeGroup || undefined)}
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    Add link
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={busy !== null}
-                    aria-expanded={showLibrary}
-                    aria-controls="content-library"
-                    onClick={() => setShowLibrary((open) => !open)}
-                  >
-                    {showLibrary ? "Close library" : "Add content"}
-                  </Button>
-                </div>
-              </div>
-              <div
-                id="content-library"
-                hidden={!showLibrary}
-                className="mb-6 rounded-xl border border-line bg-canvas p-3"
-              >
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium">Choose a block</p>{" "}
-                  <LinktreeImportDialog
-                    existing={document.blocks}
-                    disabled={busy !== null}
-                    onImport={applyLinktreeImport}
-                  />
-                </div>
-                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                  {(
-                    Object.entries(blockRegistry) as Array<
-                      [ProfileBlock["type"], { label: string; description: string }]
+              <div role="group" aria-label="Add to page" className="grid grid-cols-5 gap-1.5">
+                {(["link", "heading", "text", "image", "socials"] as const).map((type) => {
+                  const Icon = blockIcons[type];
+                  const label = type === "socials" ? "Social" : blockRegistry[type].label;
+                  return (
+                    <Button
+                      key={type}
+                      variant={type === "link" ? "primary" : "secondary"}
+                      type="button"
+                      aria-label={`Add ${blockRegistry[type].label.toLowerCase()}`}
+                      title={blockRegistry[type].description}
+                      disabled={busy !== null}
+                      onClick={() => addBlock(type, activeGroup || undefined)}
+                      className="min-w-0 !flex-col !gap-1 !rounded-xl !px-0 !py-2 !text-[11px] sm:!text-xs"
                     >
-                  ).map(([type, meta]) => {
-                    const Icon = blockIcons[type];
-                    return (
-                      <Button
-                        variant="ghost"
-                        key={type}
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => addBlock(type, activeGroup || undefined)}
-                        title={meta.description}
-                        className="group min-h-20 w-full !justify-start items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 text-left hover:border-accent/50"
-                      >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
-                          <Icon size={18} aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium">{meta.label}</span>
-                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                            {meta.description}
-                          </span>
-                        </span>
-                        <Plus
-                          size={13}
-                          className="shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      </Button>
-                    );
-                  })}
-                </div>
+                      <Icon size={17} aria-hidden="true" />
+                      {label}
+                    </Button>
+                  );
+                })}
               </div>
               <section
                 className={
@@ -916,7 +883,7 @@ export default function ProfileEditor({
                   className={
                     document.linkGroups?.length
                       ? "flex flex-wrap items-center justify-between gap-3"
-                      : "order-last mt-3 flex flex-wrap items-center justify-between gap-2"
+                      : "order-last mt-3 flex flex-wrap items-center justify-between gap-2 max-sm:[&>div]:hidden max-sm:[&>button]:w-full max-sm:[&>button]:bg-transparent max-sm:[&>button]:border-dashed"
                   }
                 >
                   <div>
@@ -967,7 +934,11 @@ export default function ProfileEditor({
                   </TabsList>
                   {[{ id: "", name: "Main" }, ...(document.linkGroups ?? [])].map(
                     (group, index) => (
-                      <TabsContent key={group.id} value={`group:${group.id}`} className="pt-4">
+                      <TabsContent
+                        key={group.id}
+                        value={`group:${group.id}`}
+                        className={document.linkGroups?.length ? "pt-4" : ""}
+                      >
                         {group.id && (
                           <div className="mb-4 flex gap-2">
                             <label className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -1026,7 +997,8 @@ export default function ProfileEditor({
                   )}
                 </Tabs>
               </section>
-              {renderBlockGroup("socials")}
+              {document.blocks.some((block) => block.type === "socials") &&
+                renderBlockGroup("socials")}
               <p role="status" className="sr-only">
                 {reorderMessage}
               </p>
@@ -1087,18 +1059,24 @@ export default function ProfileEditor({
                   </Button>
                 </div>
               )}
-              {document.blocks.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-line p-7 text-center text-sm text-muted-foreground">
-                  Choose Add link to get started, or use Add content for images, text and social
-                  profiles.
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+                <p className="text-xs text-muted-foreground">
+                  {document.blocks.length
+                    ? "Drag the handles to reorder blocks."
+                    : "Choose a block above to get started."}
                 </p>
-              )}
+                <LinktreeImportDialog
+                  existing={document.blocks}
+                  disabled={busy !== null}
+                  onImport={applyLinktreeImport}
+                />
+              </div>
             </TabsContent>
             <TabsContent
               render={<article />}
               value="appearance"
               id="appearance"
-              className="scroll-mt-96 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
+              className="scroll-mt-48 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
             >
               <Suspense
                 fallback={
@@ -1117,7 +1095,7 @@ export default function ProfileEditor({
           </Tabs>
           <aside
             aria-label="Live page preview"
-            className="hidden xl:sticky xl:top-24 xl:col-start-1 xl:row-start-1 xl:block"
+            className="hidden min-[72rem]:sticky min-[72rem]:top-24 min-[72rem]:col-start-1 min-[72rem]:row-start-1 min-[72rem]:block"
           >
             <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_16px_48px_-24px_rgba(0,0,0,0.8)]">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">

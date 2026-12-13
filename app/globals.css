@@ -1047,3 +1047,81 @@ body {
     box-shadow: 0 0 0 3px white;
   }
 }
+
+@media (width < 40rem) {
+  .profile-workspace .editor-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 35;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--canvas);
+  }
+  .profile-workspace .editor-actions > :is(button,a) {
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  .profile-workspace .editor-section-tabs {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 25;
+    box-shadow: 0 -8px 0 var(--canvas), 0 6px 0 var(--canvas);
+  }
+  .profile-workspace :is(input,textarea,button,select) {
+    scroll-margin-block: 8rem 5rem;
+  }
+  .profile-workspace .editor-input, .short-link-sheet .editor-input {
+    border-radius: 12px;
+    min-height: 48px;
+    background-color: var(--surface-raised);
+    font-size: 16px;
+  }
+  .short-link-sheet[data-slot="dialog-content"] {
+    inset: var(--visible-top,0px) 0 auto;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    height: var(--visible-height,100dvh);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    background: var(--canvas);
+  }
+  .link-row-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .link-row-tools:not(:has(>div)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .link-row-tools button {width:100%;min-width:0;padding-inline:4px;font-size:12px;gap:4px;}
+}
+
+@media (width >= 40rem) and (height > 500px) {
+  .profile-workspace .editor-section-tabs {
+    position: sticky;
+    top: 6rem;
+    z-index: 20;
+    box-shadow: 0 -16px 0 var(--canvas), 0 8px 0 var(--canvas);
+  }
+}
+.profile-workspace [data-block-id]:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .profile-workspace [data-block-id] { transition: border-color 140ms ease-out; }
+}
+
+@media (40rem <= width < 48rem) and (height > 500px) {
+  .profile-workspace .editor-section-tabs { top: 9rem; }
+}
+@media (width >= 40rem) {
+  .profile-workspace :is(input, textarea, select, [data-editor-field]) {
+    scroll-margin-top: 11rem;
+  }
+}
+@media (40rem <= width < 64rem) {
+  .profile-workspace .editor-actions > :is(button, a) {
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+  }
+  .profile-workspace .profile-editor-header {
+    flex-wrap: nowrap;
+  }
+}

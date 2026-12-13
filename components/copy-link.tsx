@@ -36,7 +36,15 @@ export function CopyLink({ url, compact = false }: { url: string; compact?: bool
         ) : (
           <Copy size={15} className="pointer-events-none" aria-hidden="true" />
         )}
-        {state === "copied" ? "Copied" : "Copy link"}
+        {state === "copied" ? (
+          "Copied"
+        ) : compact ? (
+          <span>
+            Copy<span className="max-sm:sr-only"> link</span>
+          </span>
+        ) : (
+          "Copy link"
+        )}
       </Button>
       <p role="status" className={state === "error" ? "mt-2 text-xs text-danger" : "sr-only"}>
         {state === "copied"

@@ -9,7 +9,6 @@ import { DashboardNumber } from "@/components/dashboard-number";
 import Link from "next/link";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Link2 from "lucide-react/icons/link-2";
-import MousePointerClick from "lucide-react/icons/mouse-pointer-click";
 import {
   Accordion,
   AccordionContent,
@@ -88,23 +87,20 @@ export default async function ShortLinksPage({
   const total = stats.reduce((sum, item) => sum + item.clicks, 0);
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
-        <div>
-          <p className="text-sm text-muted-foreground">Creator studio</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Short links</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Create short links on your custom domain, then see where your clicks come from.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-          <MousePointerClick size={18} className="text-muted-foreground" aria-hidden="true" />
-          <div>
-            <p className="text-lg font-semibold leading-none">
-              <DashboardNumber value={total} />
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">clicks in the last 30 days</p>
-          </div>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+        <h1 className="text-2xl font-semibold tracking-[-.04em] sm:text-3xl">Short links</h1>
+        {domain && profile?.status === "active" && (
+          <ShortLinkEditor profileId={profile.id} hostname={domain.hostname} />
+        )}
+        <p className="flex w-full flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+          <span>
+            {links.length} {links.length === 1 ? "link" : "links"}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <DashboardNumber value={total} /> {total === 1 ? "click" : "clicks"} in 30 days
+          </span>
+        </p>
       </header>
       {params.error && (
         <p
@@ -143,7 +139,7 @@ export default async function ShortLinksPage({
         </div>
       ) : (
         <>
-          <section className="mt-6">
+          <section className="mt-4 sm:mt-6">
             <div className="min-w-0">
               {profile.status !== "active" && (
                 <p className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
@@ -154,17 +150,6 @@ export default async function ShortLinksPage({
                   before creating links.
                 </p>
               )}
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-lg font-semibold">Your links</h2>
-                  <span className="text-xs text-muted-foreground">
-                    {links.length} {links.length === 1 ? "link" : "links"}
-                  </span>
-                </div>
-                {domain && profile.status === "active" && (
-                  <ShortLinkEditor profileId={profile.id} hostname={domain.hostname} />
-                )}
-              </div>
               {links.length === 0 ? (
                 !domain || profile.status !== "active" ? null : (
                   <div className="rounded-xl border border-dashed border-line bg-surface p-8 text-center">
@@ -189,12 +174,14 @@ export default async function ShortLinksPage({
                       row: (
                         <article
                           key={link.id}
-                          className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5"
+                          className="min-w-0 rounded-2xl border border-line bg-surface px-4 pt-4 sm:px-5"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="grid min-w-0 gap-3 min-[72rem]:flex min-[72rem]:items-center min-[72rem]:justify-between min-[72rem]:gap-4">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="break-words font-semibold">{link.title}</h3>
+                                <h3 className="[overflow-wrap:anywhere] font-semibold">
+                                  {link.title}
+                                </h3>
                                 <span
                                   className={`rounded-full px-2 py-1 text-xs ${link.active ? "bg-success/10 text-success" : "bg-surface-raised text-muted-foreground"}`}
                                 >
@@ -210,19 +197,22 @@ export default async function ShortLinksPage({
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="mt-2 inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-ink hover:underline"
+                                  className="mt-2 inline-flex max-w-full items-center gap-1 break-all text-sm font-medium text-accent hover:underline"
                                 >
-                                  {url}
+                                  {url.slice("https://".length)}
                                   <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
                                 </a>
                               ) : (
                                 <p className="mt-2 text-sm text-muted-foreground">/{link.slug}</p>
                               )}
-                              <p className="mt-1 break-all text-xs leading-5 text-muted-foreground">
+                              <p
+                                title={link.destination}
+                                className="mt-1 truncate text-xs leading-5 text-muted-foreground"
+                              >
                                 {link.destination}
                               </p>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="link-row-tools flex flex-wrap items-center gap-2">
                               {url && <CopyLink url={url} compact />}
                               <form action={setShortLinkActive}>
                                 <input type="hidden" name="id" value={link.id} />
@@ -232,7 +222,7 @@ export default async function ShortLinksPage({
                                   variant="ghost"
                                   type="submit"
                                 >
-                                  {link.active ? "Pause link" : "Resume link"}
+                                  {link.active ? "Pause" : "Resume"}
                                 </SubmitButton>
                               </form>
                               <ShortLinkEditor
@@ -248,14 +238,14 @@ export default async function ShortLinksPage({
                               />
                             </div>
                           </div>
-                          <Accordion className="mt-4 border-t border-line">
+                          <Accordion className="mt-3 border-t border-line">
                             <AccordionItem value="details" className="border-b-0">
                               <AccordionTrigger>
                                 <span>
                                   <DashboardNumber value={clicks} />{" "}
                                   {clicks === 1 ? "click" : "clicks"}{" "}
                                   <span className="font-normal text-muted-foreground">
-                                    in the last 30 days · Traffic sources
+                                    · 30 days · Sources
                                   </span>
                                 </span>
                               </AccordionTrigger>
