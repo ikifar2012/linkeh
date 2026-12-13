@@ -287,7 +287,7 @@ function ProfileEditorLoading() {
           <Bar className="h-11 w-24 rounded-lg" />
         </div>
       </header>
-      <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px] xl:gap-6">
+      <div className="mt-6 grid items-start gap-4 min-[72rem]:grid-cols-[minmax(460px,1.1fr)_minmax(320px,1fr)] min-[72rem]:gap-5">
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1">
             {[0, 1, 2].map((i) => (
@@ -305,7 +305,7 @@ function ProfileEditorLoading() {
             </div>
           </Panel>
         </div>
-        <Panel className="hidden xl:block">
+        <Panel className="hidden min-[72rem]:block">
           <Bar className="mx-auto size-16 rounded-full" />
           <Bar className="mx-auto mt-4 h-5 w-32" />
           <Bar className="mx-auto mt-2 h-3 w-48" />

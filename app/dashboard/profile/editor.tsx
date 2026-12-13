@@ -739,7 +739,7 @@ export default function ProfileEditor({
             </Button>
           </div>
         )}
-        <div className="mt-1 sm:mt-4 grid items-start gap-4 min-[72rem]:grid-cols-[minmax(320px,1fr)_minmax(460px,1.1fr)] min-[72rem]:gap-5">
+        <div className="mt-1 sm:mt-4 grid items-start gap-4 min-[72rem]:grid-cols-[minmax(460px,1.1fr)_minmax(320px,1fr)] min-[72rem]:gap-5">
           <Tabs
             value={section}
             onValueChange={(value) => {
@@ -747,7 +747,7 @@ export default function ProfileEditor({
               if (window.scrollY > 100) window.scrollTo({ top: 0, behavior: "instant" });
             }}
             aria-label="Page settings"
-            className="min-w-0 space-y-4 min-[72rem]:col-start-2 min-[72rem]:row-start-1"
+            className="min-w-0 space-y-4"
           >
             <TabsList
               aria-label="Editor sections"
@@ -1095,7 +1095,7 @@ export default function ProfileEditor({
           </Tabs>
           <aside
             aria-label="Live page preview"
-            className="hidden min-[72rem]:sticky min-[72rem]:top-24 min-[72rem]:col-start-1 min-[72rem]:row-start-1 min-[72rem]:block"
+            className="hidden min-[72rem]:sticky min-[72rem]:top-24 min-[72rem]:block"
           >
             <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_16px_48px_-24px_rgba(0,0,0,0.8)]">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
