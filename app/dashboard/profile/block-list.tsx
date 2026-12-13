@@ -103,6 +103,7 @@ export default function BlockList({
               block={block}
               setSelection={setSelection}
               selection={selection?.id === block.id ? selection : null}
+              mainLinkStyle={document.mainLinkStyle}
               linkGroups={document.linkGroups ?? []}
               theme={document.theme}
               busy={busy}

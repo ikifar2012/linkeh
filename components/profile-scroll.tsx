@@ -22,26 +22,65 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
     const node = ref.current;
     if (!node) return;
     let pressed: HTMLElement | null = null;
+    let started = 0;
+    let timer = 0;
     function release() {
+      window.clearTimeout(timer);
       pressed?.removeAttribute("data-pressed");
       pressed = null;
     }
-    function press(event: PointerEvent) {
+    function finish() {
+      if (!pressed) return;
+      // Even a tap shorter than one frame should have a visible downstroke.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(release, Math.max(0, 90 - (performance.now() - started)));
+    }
+    function press(event: PointerEvent | KeyboardEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (event instanceof KeyboardEvent) {
+        if (
+          event.repeat ||
+          (event.key !== "Enter" && !(event.key === " " && event.target.closest("button")))
+        )
+          return;
+      } else if (!event.isPrimary || event.button !== 0) return;
       release();
-      if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+      started = performance.now();
       pressed = event.target.closest<HTMLElement>(
         "a.profile-link, button.profile-link, a.profile-social",
       );
       pressed?.setAttribute("data-pressed", "");
     }
+    function suspend() {
+      const target = pressed;
+      release();
+      // Do not leave a paused release transform in the browser's page snapshot.
+      if (target) {
+        for (const animation of target.getAnimations()) {
+          if ("transitionProperty" in animation) animation.finish();
+        }
+      }
+    }
     const controller = new AbortController();
     const options = { signal: controller.signal, capture: true, passive: true };
     node.addEventListener("pointerdown", press, options);
-    for (const event of ["pointerup", "pointercancel", "contextmenu", "dragstart", "pagehide"]) {
+    node.addEventListener("keydown", press, options);
+    for (const event of ["pointerup", "keyup", "touchend"]) {
+      window.addEventListener(event, finish, options);
+    }
+    for (const event of [
+      "pageshow",
+      "pointercancel",
+      "contextmenu",
+      "dragstart",
+      "scroll",
+      "touchcancel",
+    ]) {
       window.addEventListener(event, release, options);
     }
-    window.addEventListener("blur", release, { signal: controller.signal });
-    document.addEventListener("visibilitychange", release, options);
+    window.addEventListener("blur", suspend, { signal: controller.signal });
+    window.addEventListener("pagehide", suspend, options);
+    document.addEventListener("visibilitychange", suspend, options);
     return () => {
       controller.abort();
       release();

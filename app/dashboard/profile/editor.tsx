@@ -46,6 +46,7 @@ import { Link2Icon } from "@/components/animated-icons/link-2";
 import ExternalLink from "lucide-react/icons/external-link";
 import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
+import { LinkStyleControls } from "./link-style-controls";
 import { PublicProfile } from "@/components/public-profile";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -192,6 +193,8 @@ export default function ProfileEditor({
       widePreview ? (
         <PublicProfile
           preview
+          activeGroup={activeGroup}
+          onGroupChange={setSelectedGroup}
           onEdit={editItem}
           profile={{
             username,
@@ -202,7 +205,7 @@ export default function ProfileEditor({
           marketingHref="#"
         />
       ) : null,
-    [widePreview, username, deferredDocument, editItem],
+    [widePreview, username, deferredDocument, editItem, activeGroup],
   );
   useEffect(() => {
     const list = groupTabsRef.current;
@@ -932,69 +935,101 @@ export default function ProfileEditor({
                       </TabsTrigger>
                     ))}
                   </TabsList>
-                  {[{ id: "", name: "Main" }, ...(document.linkGroups ?? [])].map(
-                    (group, index) => (
-                      <TabsContent
-                        key={group.id}
-                        value={`group:${group.id}`}
-                        className={document.linkGroups?.length ? "pt-4" : ""}
-                      >
-                        {group.id && (
-                          <div className="mb-4 flex gap-2">
-                            <label className="min-w-0 flex-1 text-xs text-muted-foreground">
-                              Group name
-                              <Input
-                                className="editor-input mt-1 w-full"
-                                data-link-group-index={index - 1}
-                                disabled={busy !== null}
-                                maxLength={40}
-                                value={group.name}
-                                onChange={(event) =>
-                                  setDocument((current) => ({
-                                    ...current,
-                                    linkGroups: current.linkGroups?.map((item) =>
-                                      item.id === group.id
-                                        ? { ...item, name: event.target.value }
-                                        : item,
-                                    ),
-                                  }))
-                                }
-                              />
-                            </label>
-                            <Button
-                              className="self-end"
-                              variant="destructive-ghost"
+                  {[
+                    { id: "", name: "Main", style: document.mainLinkStyle },
+                    ...(document.linkGroups ?? []),
+                  ].map((group, index) => (
+                    <TabsContent
+                      key={group.id}
+                      value={`group:${group.id}`}
+                      className={document.linkGroups?.length ? "pt-4" : ""}
+                    >
+                      {group.id && (
+                        <div className="mb-4 flex gap-2">
+                          <label className="min-w-0 flex-1 text-xs text-muted-foreground">
+                            Group name
+                            <Input
+                              className="editor-input mt-1 w-full"
+                              data-link-group-index={index - 1}
                               disabled={busy !== null}
-                              onClick={() => {
-                                setSelectedGroup("");
+                              maxLength={40}
+                              value={group.name}
+                              onChange={(event) =>
                                 setDocument((current) => ({
                                   ...current,
-                                  linkGroups: current.linkGroups?.filter(
-                                    (item) => item.id !== group.id,
+                                  linkGroups: current.linkGroups?.map((item) =>
+                                    item.id === group.id
+                                      ? { ...item, name: event.target.value }
+                                      : item,
                                   ),
-                                  blocks: current.blocks.map((block) =>
-                                    (block.type === "link" || block.type === "heading") &&
-                                    block.data.groupId === group.id
-                                      ? withBlockGroup(block)
-                                      : block,
-                                  ),
-                                }));
+                                }))
+                              }
+                            />
+                          </label>
+                          <Button
+                            className="self-end"
+                            variant="destructive-ghost"
+                            disabled={busy !== null}
+                            onClick={() => {
+                              setSelectedGroup("");
+                              setDocument((current) => ({
+                                ...current,
+                                linkGroups: current.linkGroups?.filter(
+                                  (item) => item.id !== group.id,
+                                ),
+                                blocks: current.blocks.map((block) =>
+                                  (block.type === "link" || block.type === "heading") &&
+                                  block.data.groupId === group.id
+                                    ? withBlockGroup(block)
+                                    : block,
+                                ),
+                              }));
+                            }}
+                          >
+                            Remove group
+                          </Button>
+                        </div>
+                      )}
+                      {Boolean(document.linkGroups?.length) && (
+                        <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                          Text and images are shared across all groups. Removing a group moves its
+                          links and headings to Main.
+                        </p>
+                      )}
+                      {activeGroup === group.id &&
+                      (Boolean(document.linkGroups?.length) || group.style) ? (
+                        <details className="design-option mb-4">
+                          <summary>Button style for {group.name || "this group"}</summary>
+                          <div className="pb-5">
+                            <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                              {initial.advancedCustomization
+                                ? "Changes apply to every link in this group. Individual settings take priority."
+                                : "Save your page to unlock group styling."}
+                            </p>
+                            <LinkStyleControls
+                              theme={document.theme}
+                              value={group.style ?? {}}
+                              disabled={busy !== null || !initial.advancedCustomization}
+                              onChange={(next) => {
+                                const style = Object.keys(next).length ? next : undefined;
+                                setDocument((current) =>
+                                  group.id
+                                    ? {
+                                        ...current,
+                                        linkGroups: current.linkGroups?.map((item) =>
+                                          item.id === group.id ? { ...item, style } : item,
+                                        ),
+                                      }
+                                    : { ...current, mainLinkStyle: style },
+                                );
                               }}
-                            >
-                              Remove group
-                            </Button>
+                            />
                           </div>
-                        )}
-                        {Boolean(document.linkGroups?.length) && (
-                          <p className="mb-3 text-xs leading-5 text-muted-foreground">
-                            Text and images are shared across all groups. Removing a group moves its
-                            links and headings to Main.
-                          </p>
-                        )}
-                        {activeGroup === group.id && renderBlockGroup("content")}
-                      </TabsContent>
-                    ),
-                  )}
+                        </details>
+                      ) : null}
+                      {activeGroup === group.id && renderBlockGroup("content")}
+                    </TabsContent>
+                  ))}
                 </Tabs>
               </section>
               {document.blocks.some((block) => block.type === "socials") &&
@@ -1206,10 +1241,12 @@ export default function ProfileEditor({
               <X size={18} aria-hidden="true" />
             </DialogClose>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised sm:p-4">
+            <div className="mx-auto w-full max-w-[960px] overflow-clip sm:rounded-xl sm:border sm:border-line">
               <PublicProfile
                 preview
+                activeGroup={activeGroup}
+                onGroupChange={setSelectedGroup}
                 onEdit={editItem}
                 profile={{ username, document, publishedAt: null, analyticsEnabled: false }}
                 marketingHref="#"

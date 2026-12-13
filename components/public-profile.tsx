@@ -7,8 +7,10 @@ import {
   fontFamilyFor,
   hasLightBackground,
   profileGlassStyle,
-  resolveGlassSettings,
+  resolveLinkStyle,
+  groupLinkStyle,
 } from "@/lib/profile/theme";
+import { ProfileLinkGlass } from "@/components/profile-link-glass";
 import { LinkIcon } from "@/components/link-icon";
 import { PromoCodeLink } from "@/components/promo-code-link";
 import { ProfileHero } from "@/components/profile-hero";
@@ -25,14 +27,19 @@ export function PublicProfile({
   profileUrl,
   preview = false,
   onEdit,
+  activeGroup,
+  onGroupChange,
 }: {
   profile: PublishedProfile;
   marketingHref: string;
   profileUrl?: string;
   preview?: boolean;
   onEdit?: EditProfileItem;
+  activeGroup?: string;
+  onGroupChange?: (id: string) => void;
 }) {
   const { document } = profile;
+  const buttons = document.theme.buttons;
   const light = hasLightBackground(document.theme.background);
   const ambient = document.theme.ambient;
   // Rasterize broad ambient blurs at quarter resolution, preserving the visual radius.
@@ -52,12 +59,17 @@ export function PublicProfile({
   );
   const contentStart = socialCount ? 520 + socialCount * 100 : 540;
   const hasGroups = (document.linkGroups ?? []).length > 0;
+  let nextDelay = contentStart + (hasGroups ? 100 : 0);
   const blocks = document.blocks
     .filter((block) => block.enabled && block.type !== "socials")
-    .map((block, index) => ({
-      block,
-      delay: contentStart + (hasGroups ? 100 : 0) + index * 100,
-    }));
+    .map((block) => {
+      const delay = nextDelay;
+      // Other groups use their own switch animation and occupy no entrance slot.
+      if (!((block.type === "link" || block.type === "heading") && block.data.groupId)) {
+        nextDelay += 100;
+      }
+      return { block, delay };
+    });
   const sameAs = socialBlocks.flatMap((block) => block.data.items.map((item) => item.url));
   const personData = profileUrl
     ? personStructuredData({
@@ -74,10 +86,15 @@ export function PublicProfile({
   return (
     <ProfileScrollProvider>
       <Container
-        className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-lvh"}`}
+        className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-dvh"}`}
+        suppressHydrationWarning
         data-preview={preview || undefined}
         style={
           {
+            "--profile-width": `${buttons?.width ?? 576}px`,
+            "--button-height": `${buttons?.height ?? 64}px`,
+            "--button-size": `${buttons?.fontSize ?? 15}px`,
+            "--block-gap": `${buttons?.gap ?? 12}px`,
             "--profile-bg": document.theme.background,
             "--profile-fg": document.theme.foreground,
             "--profile-accent": document.theme.accent,
@@ -101,7 +118,17 @@ export function PublicProfile({
             }}
           />
         )}
-        {!preview && <ProfileEntranceOverlay />}
+        {!preview && (
+          <>
+            {/* A history traversal can paint before React hydrates. */}
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `if(performance.getEntriesByType("navigation")[0]?.type==="back_forward")document.currentScript?.parentElement?.setAttribute("data-return","")`,
+              }}
+            />
+            <ProfileEntranceOverlay />
+          </>
+        )}
         {document.theme.font.startsWith("google:") && (
           <link
             rel="stylesheet"
@@ -138,7 +165,9 @@ export function PublicProfile({
             </div>
           </div>
         )}
-        <div className="profile-viewport">
+        {/* Only the ambient artwork belongs behind the glass. Skip all interactive
+            content in the renderer's DOM snapshot, including sibling canvases. */}
+        <div className="profile-viewport" data-glass-skip="">
           <div className="profile-body" data-image={Boolean(document.profile.avatar)}>
             <ProfileScrollBar profile={document.profile} />
             <ProfileHero
@@ -147,7 +176,7 @@ export function PublicProfile({
               theme={document.theme}
               preview={preview}
             />
-            <div className="profile-content relative mx-auto w-full max-w-xl">
+            <div className="profile-content relative mx-auto w-full">
               {socialCount > 0 && (
                 <ProfileSocialLinks
                   blocks={socialBlocks}
@@ -158,28 +187,48 @@ export function PublicProfile({
                   theme={document.theme}
                 />
               )}
-              <ProfileLinkGroups groups={document.linkGroups ?? []} delay={contentStart}>
-                <div className="space-y-3 text-center">
+              <ProfileLinkGroups
+                activeGroup={activeGroup}
+                onGroupChange={onGroupChange}
+                groups={document.linkGroups ?? []}
+                delay={contentStart}
+              >
+                <div className="profile-blocks text-center">
                   {blocks.map(({ block, delay }) => {
                     if (block.type === "link") {
-                      const glass = resolveGlassSettings(document.theme, block.style.glass);
-                      const style: CSSProperties = {
-                        borderRadius: borderRadiusFor(
-                          block.style.radius ?? document.theme.buttonStyle,
-                        ),
+                      const link = resolveLinkStyle(
+                        document.theme,
+                        groupLinkStyle(document, block.data.groupId),
+                        block.style,
+                      );
+                      const { glass, finish } = link;
+                      const className = `profile-link profile-finish-${finish}`;
+                      const style: CSSProperties &
+                        Record<"--button-height" | "--button-size", string> = {
+                        borderRadius: borderRadiusFor(link.radius ?? document.theme.buttonStyle),
                         ...profileGlassStyle(glass),
-                        backgroundColor: block.style.background,
-                        color: block.style.foreground ?? document.theme.foreground,
-                        borderColor: block.style.accent
-                          ? `color-mix(in srgb, ${block.style.accent} 45%, transparent)`
+                        backgroundColor: link.background,
+                        color: link.foreground,
+                        "--button-height": `${link.height}px`,
+                        "--button-size": `${link.fontSize}px`,
+                        borderColor: link.accent
+                          ? `color-mix(in srgb, ${link.accent} 45%, transparent)`
                           : undefined,
-                        textAlign: block.style.alignment ?? "center",
+                        textAlign: link.alignment ?? "center",
                       };
                       const content = (
                         <>
-                          <LinkIcon url={block.data.url} />
+                          {finish === "glass" && (
+                            <ProfileLinkGlass
+                              key={style.borderRadius}
+                              glass={glass}
+                              background={link.background}
+                              accent={link.accent}
+                            />
+                          )}
+                          {link.icons && <LinkIcon url={block.data.url} />}
                           <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">
-                            <span className="block text-[15px] font-semibold leading-5 tracking-[-.01em]">
+                            <span className="profile-button-title block font-semibold tracking-[-.01em]">
                               {block.data.title || (preview ? "Add a link title" : "")}
                             </span>
                             {block.data.description && (
@@ -188,9 +237,14 @@ export function PublicProfile({
                               </span>
                             )}
                           </span>
-                          <span className="grid w-9 shrink-0 place-items-center" aria-hidden="true">
-                            <ArrowUpRight size={16} className="profile-link-arrow opacity-50" />
-                          </span>
+                          {link.arrows && (
+                            <span
+                              className="profile-arrow-cell grid shrink-0 place-items-center"
+                              aria-hidden="true"
+                            >
+                              <ArrowUpRight size={16} className="profile-link-arrow opacity-50" />
+                            </span>
+                          )}
                         </>
                       );
                       return (
@@ -204,7 +258,7 @@ export function PublicProfile({
                                   block.id,
                                   "title",
                                 )}
-                                className="profile-link"
+                                className={className}
                                 style={style}
                               >
                                 {content}
@@ -217,7 +271,7 @@ export function PublicProfile({
                                 username={profile.username}
                                 blockId={block.id}
                                 trackClicks={profile.analyticsEnabled}
-                                className="profile-link"
+                                className={className}
                                 style={style}
                               >
                                 {content}
@@ -228,7 +282,7 @@ export function PublicProfile({
                                 blockId={block.id}
                                 href={block.data.url}
                                 target="_blank"
-                                className="profile-link"
+                                className={className}
                                 style={style}
                               >
                                 {content}
@@ -238,7 +292,7 @@ export function PublicProfile({
                                 href={block.data.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="profile-link"
+                                className={className}
                                 style={style}
                               >
                                 {content}

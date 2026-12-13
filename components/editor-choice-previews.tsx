@@ -62,3 +62,19 @@ export const alignmentChoices: VisualChoice[] = [
   { value: "center", label: "Center", preview: <AlignCenter size={24} /> },
   { value: "right", label: "Right", preview: <AlignRight size={24} /> },
 ];
+
+export const finishChoices: VisualChoice[] = [
+  ["glass", "Glass", "border border-white/30 bg-white/10 shadow-[inset_0_1px_1px_#ffffff66]"],
+  ["solid", "Solid", "bg-ink text-canvas"],
+  ["soft", "Soft", "bg-current/10"],
+  ["outline", "Outline", "border border-current"],
+  ["raised", "Raised", "border border-current shadow-[0_3px_0_currentColor]"],
+].map(([value, label, classes]) => ({
+  value,
+  label,
+  preview: (
+    <span className={`grid h-8 w-16 max-w-full place-items-center rounded-lg ${classes}`}>
+      <span className="h-0.5 w-5 rounded-full bg-current" />
+    </span>
+  ),
+}));

@@ -42,6 +42,37 @@ const glassSettings = z
   })
   .strict();
 
+const buttonFinish = z.enum(["glass", "solid", "soft", "outline", "raised"]);
+const buttonColor = z.string().regex(/^#[0-9a-f]{6}$/i);
+const buttonLayout = z
+  .object({
+    background: buttonColor.optional(),
+    foreground: buttonColor.optional(),
+    accent: buttonColor.optional(),
+    alignment: z.enum(["left", "center", "right"]).optional(),
+    finish: buttonFinish.optional(),
+    width: z.number().int().min(360).max(800).optional(),
+    height: z.number().int().min(48).max(96).optional(),
+    gap: z.number().int().min(6).max(32).optional(),
+    fontSize: z.number().int().min(14).max(22).optional(),
+    icons: z.boolean().optional(),
+    arrows: z.boolean().optional(),
+  })
+  .strict();
+
+const linkStyle = z
+  .object({
+    ...buttonLayout.pick({ height: true, fontSize: true, icons: true, arrows: true }).shape,
+    background: z.string().max(32).optional(),
+    foreground: z.string().max(32).optional(),
+    accent: z.string().max(32).optional(),
+    radius: z.enum(["none", "small", "medium", "large", "pill"]).optional(),
+    alignment: z.enum(["left", "center", "right"]).optional(),
+    finish: buttonFinish.optional(),
+    glass: glassSettings.optional(),
+  })
+  .strict();
+
 const blockBase = {
   id: z
     .string()
@@ -49,17 +80,7 @@ const blockBase = {
     .max(80)
     .regex(/^[a-zA-Z0-9_-]+$/),
   enabled: z.boolean().default(true),
-  style: z
-    .object({
-      background: z.string().max(32).optional(),
-      foreground: z.string().max(32).optional(),
-      accent: z.string().max(32).optional(),
-      radius: z.enum(["none", "small", "medium", "large", "pill"]).optional(),
-      alignment: z.enum(["left", "center", "right"]).optional(),
-      glass: glassSettings.optional(),
-    })
-    .strict()
-    .default({}),
+  style: linkStyle.default({}),
 };
 
 const linkBlock = z
@@ -174,6 +195,7 @@ export const profileDocumentV1Schema = z
           ])
           .or(z.string().regex(/^google:[\p{L}\p{N} .-]{1,100}$/u))
           .default("system"),
+        buttons: buttonLayout.optional(),
         buttonStyle: z.enum(["square", "rounded", "pill"]).default("rounded"),
         glass: glassSettings.optional(),
         ambient: z
@@ -194,10 +216,15 @@ export const profileDocumentV1Schema = z
         font: "system",
         buttonStyle: "rounded",
       }),
+    mainLinkStyle: linkStyle.optional(),
     linkGroups: z
       .array(
         z
-          .object({ id: z.string().min(1).max(80), name: z.string().trim().min(1).max(40) })
+          .object({
+            id: z.string().min(1).max(80),
+            name: z.string().trim().min(1).max(40),
+            style: linkStyle.optional(),
+          })
           .strict(),
       )
       .max(12)

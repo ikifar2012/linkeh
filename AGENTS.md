@@ -12,7 +12,7 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 - React Email for recovery email templates, rendered as HTML alongside plain text.
 - Drizzle ORM and Drizzle Kit for database access and migrations.
 - shadcn/ui with Base UI primitives, `cmdk` for the dashboard command palette, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
-- Native CSS glass for profile links and social icons, Liquid Glass UI for the draggable group lens, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
+- Liquid Glass UI for nearby public links and the draggable group lens, native CSS glass for social icons and fallback surfaces, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
 - dnd-kit for drag and drop and Number Flow for animated numbers.
 - Domain SDK (`@opencoredev/domain-sdk`) for custom domains and Cloudflare for SaaS.
 - Stripe SDK (`stripe`) for billing and webhooks.
@@ -27,6 +27,7 @@ Keep `AGENTS.md` up to date when changes affect the project stack, structure, co
 - `lib/` contains shared application logic. `lib/server/` groups server-side operations by feature, `lib/client/` holds browser helpers and hooks, and `lib/profile/` holds profile schemas, themes, and related utilities.
 - `db/` defines the Drizzle schema; `migrations/` contains database migrations and their metadata.
 - `public/` contains static assets, `scripts/` maintenance scripts, `types/` environment and Cloudflare type declarations, and `docs/` operational guides and configuration documents.
+- Public link styling resolves page defaults, then group overrides (including Main), then individual link overrides. Keep the editor and published page aligned through `resolveLinkStyle` in `lib/profile/theme.ts`.
 - Signup starts in `app/signup/`. Server actions verify the recovery email before passkey enrollment. `lib/server/account/signup.ts` binds a short-lived signup ticket to Better Auth’s registration challenge. Keep the internal auth identity separate from the verified recovery address and public profile.
 - Agent access: users create `lnk_` bearer tokens in Settings, backed by the Better Auth API key plugin (`apikey` table, 60 requests per minute per key). `lib/server/agents/tools.ts` is the single tool registry behind the MCP server (`app/api/mcp`), the REST endpoints (`app/api/agent/[tool]`), and the OpenAPI document; add new agent capabilities there and mention them in `app/llms.txt/route.ts`. The MCP route also accepts OAuth access tokens for chat apps (Claude, ChatGPT): `@better-auth/mcp` is the OAuth provider (DCR, `/account/consent`, `/.well-known/*` routes, `oauth*` and `jwks` tables), `withAgent` in `lib/server/agents/http.ts` accepts either credential, and the resource URL must stay `${APP_URL}/api/mcp`.
 - `tests/` contains legacy Bun tests that are no longer maintained or run.
