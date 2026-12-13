@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/client/auth";
 
 export function RestorePasskey() {
   const tokenRef = useRef<string | null>(null);
+  const [label, setLabel] = useState("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +43,7 @@ export function RestorePasskey() {
       const result = await authClient.passkey.addPasskey({
         context: "linkeh-passkey-recovery",
         createSession: true,
-        name: "Recovered passkey",
+        name: label.trim(),
       });
       if (result.error)
         setError(
@@ -63,10 +65,23 @@ export function RestorePasskey() {
           recovery link doesn’t sign you in by itself.
         </p>
         {ready && (
+          <label className="setup-field mt-5">
+            <span>Passkey name</span>
+            <Input
+              required
+              maxLength={80}
+              placeholder="e.g. My new laptop"
+              value={label}
+              disabled={busy}
+              onChange={(event) => setLabel(event.target.value)}
+            />
+          </label>
+        )}
+        {ready && (
           <Button
             type="button"
             onClick={() => void restore()}
-            disabled={busy}
+            disabled={busy || !label.trim()}
             className="mt-6 w-full"
           >
             {busy ? "Creating passkey…" : "Create a passkey"}

@@ -48,7 +48,9 @@ export default function PrivacyPage() {
             We store account and session information needed to provide the service, including
             passkey public credentials, session IP addresses and browser information. Your passkey’s
             private key stays with your authenticator. We require a verified recovery email and use
-            Nightmail to send verification and recovery messages.
+            Nightmail to send verification and recovery messages. During signup, we temporarily
+            store your name, email, passkey label and a keyed hash of your verification code to
+            confirm your email before registration.
           </p>
           <p className="mt-2">
             We store the pages, links, uploaded images, custom domains, short links and other

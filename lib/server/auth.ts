@@ -1,6 +1,13 @@
+import {
+  SIGNUP_COOKIE,
+  registrationDetails,
+  completeSignup,
+  passkeyLabel,
+  signupCookieOptions,
+} from "./account/signup";
 import { isAccountDeleting } from "@/lib/server/account/queries";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import {
   RECOVERY_CONTEXT,
   RECOVERY_COOKIE,
@@ -51,6 +58,15 @@ export const auth = betterAuth({
   // an atomic, ownership-checked action that keeps one sign-in method.
   // The JWT plugin's /token route would mint session JWTs with the same signing key as OAuth access tokens.
   disabledPaths: ["/passkey/delete-passkey", "/token"],
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/passkey/generate-register-options") return;
+      if (typeof ctx.query?.context === "string" && ctx.query.context.startsWith("linkeh-signup:"))
+        return;
+      if (!passkeyLabel.safeParse(ctx.query?.name).success)
+        throw new APIError("BAD_REQUEST", { message: "Name your passkey first." });
+    }),
+  },
   databaseHooks: {
     verification: {
       create: {
@@ -163,20 +179,24 @@ export const auth = betterAuth({
               throw new APIError("UNAUTHORIZED", { message: "Recovery link expired or invalid." });
             return { id: recovery.userId, name: "Linkeh creator" };
           }
-          if (context)
-            throw new APIError("BAD_REQUEST", { message: "Invalid registration context." });
-          if (!recoveryConfigured())
-            throw new APIError("SERVICE_UNAVAILABLE", {
-              message:
-                "Account creation is temporarily unavailable while recovery email is being configured.",
-            });
-          return { id: crypto.randomUUID(), name: "Linkeh creator" };
+          if (!context?.startsWith("linkeh-signup:") || !recoveryConfigured())
+            throw new APIError("BAD_REQUEST", { message: "Verify your signup email first." });
+          const signup = await registrationDetails(ctx.getCookie(SIGNUP_COOKIE));
+          if (!signup || context !== `linkeh-signup:${signup.id}` || ctx.query?.name)
+            throw new APIError("UNAUTHORIZED", { message: "Verify your signup email again." });
+          return {
+            id: signup.id,
+            name: signup.email,
+            displayName: `${signup.firstName} ${signup.lastName} · ${signup.passkeyName}`,
+          };
         },
         afterVerification: async ({ ctx, user, context }) => {
           const deleting = await isAccountDeleting(user.id);
           if (deleting)
             throw new APIError("FORBIDDEN", { message: "Account deletion is in progress." });
           if (context === RECOVERY_CONTEXT) {
+            if (!passkeyLabel.safeParse(ctx.body?.name).success)
+              throw new APIError("BAD_REQUEST", { message: "Name your recovery passkey." });
             const consumed = await consumeRecoveryToken(ctx.getCookie(RECOVERY_COOKIE), user.id);
             if (!consumed)
               throw new APIError("UNAUTHORIZED", {
@@ -184,19 +204,30 @@ export const auth = betterAuth({
               });
             return { userId: user.id };
           }
-          const existing = await ctx.context.internalAdapter.findUserById(user.id);
-          if (existing) return;
-          if (ctx.context.session?.user?.id)
-            throw new APIError("UNAUTHORIZED", { message: "This account is no longer available." });
-          const created = await ctx.context.internalAdapter.createUser(
-            {
-              name: "Linkeh creator",
-              email: `${crypto.randomUUID()}@passkey.invalid`,
-              emailVerified: false,
-            },
-            { method: "passkey" },
-          );
-          return { userId: created.id };
+          if (context === `linkeh-signup:${user.id}`) {
+            const ticket = ctx.getCookie(SIGNUP_COOKIE);
+            if (
+              !ticket ||
+              ctx.context.session?.user ||
+              ctx.body?.name ||
+              !ctx.body?.createSession ||
+              !recoveryConfigured()
+            )
+              throw new APIError("UNAUTHORIZED", { message: "Restart signup." });
+            const result = await completeSignup(ticket, user.id);
+            if (!result)
+              throw new APIError("UNAUTHORIZED", {
+                message: "Signup expired. Verify your email again.",
+              });
+            ctx.setCookie(SIGNUP_COOKIE, "", { ...signupCookieOptions, maxAge: 0 });
+            return result;
+          }
+          if (
+            context ||
+            ctx.context.session?.user?.id !== user.id ||
+            !passkeyLabel.safeParse(ctx.body?.name).success
+          )
+            throw new APIError("BAD_REQUEST", { message: "Sign in and name your new passkey." });
         },
       },
     }),

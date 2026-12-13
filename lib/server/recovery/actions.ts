@@ -20,8 +20,7 @@ import {
 } from "@/lib/server/recovery/recovery-tokens";
 import { recoveryRateLimit } from "@/lib/server/recovery/recovery-rate-limit";
 import { sendRecoveryMail } from "@/lib/server/recovery/recovery-mail";
-import { getRequestExecutionContext } from "vinext/shims/request-context";
-import type { HarkSignupMessage } from "@/lib/server/notifications/hark-signup";
+import { notifySignup } from "../notifications/notify-signup";
 
 const db = drizzle(env.DB);
 const runtime = env as unknown as CloudflareEnv;
@@ -242,30 +241,7 @@ export async function verifyRecoveryEmail(
         ok: false,
         error: "Finish any checkout or account deletion before changing your recovery email.",
       };
-    if (!existingRecoveryEmail && !runtime.HARK_SIGNUP_QUEUE) {
-      console.error("HARK_SIGNUP_QUEUE is missing; signup notification was not queued.");
-    } else if (!existingRecoveryEmail) {
-      try {
-        const [account] = await db
-          .select({ firstName: users.firstName, lastName: users.lastName })
-          .from(users)
-          .where(eq(users.id, user.id))
-          .limit(1);
-        const name = [account?.firstName, account?.lastName].filter(Boolean).join(" ").trim();
-        const signupMessage: HarkSignupMessage = {
-          type: "linkeh.user.signup",
-          payload: { userId: user.id, name: name || "New creator" },
-        };
-        const enqueue = runtime.HARK_SIGNUP_QUEUE.send(signupMessage).catch((error) => {
-          console.error("Could not enqueue new signup notification for Hark.", error);
-        });
-        const context = getRequestExecutionContext();
-        if (context) context.waitUntil(enqueue);
-        else await enqueue;
-      } catch (error) {
-        console.error("Could not prepare new signup notification for Hark.", error);
-      }
-    }
+    if (!existingRecoveryEmail) await notifySignup(user.id, user.name);
     return { ok: true, email: challenge.email };
   } catch {
     return { ok: false, error: "Couldn’t save that address. It may already be in use." };
