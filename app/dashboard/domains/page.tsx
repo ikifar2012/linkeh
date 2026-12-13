@@ -7,25 +7,28 @@ import DomainManager from "./domain-manager";
 export default async function DomainsPage() {
   const [initial, profile] = await Promise.all([listCustomDomains(), loadProfile()]);
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <header className="border-b border-line pb-6">
-        <p className="text-sm text-muted-foreground">Creator studio</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Domains</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          Manage your Linkeh address and connect a domain you own.
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Domains</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Manage the addresses visitors use to reach your page.
         </p>
       </header>
-      {profile?.username && initial.ok && (
-        <LinkehAddress
-          key={initial.profileId}
-          profileId={initial.profileId}
-          username={profile.username}
-          publishedUsername={profile.publishedUsername}
-          revision={profile.revision}
-          baseDomain={env.BASE_DOMAIN}
-        />
-      )}
-      <DomainManager key={initial.ok ? initial.profileId : "none"} initial={initial} />
+      <div className="mt-5 grid gap-4 xl:grid-cols-2">
+        {profile?.username && initial.ok && (
+          <LinkehAddress
+            key={`address-${initial.profileId}`}
+            profileId={initial.profileId}
+            username={profile.username}
+            publishedUsername={profile.publishedUsername}
+            revision={profile.revision}
+            baseDomain={env.BASE_DOMAIN}
+            origin={env.APP_URL}
+            active={initial.profileActive}
+          />
+        )}
+        <DomainManager key={initial.ok ? initial.profileId : "none"} initial={initial} />
+      </div>
     </main>
   );
 }

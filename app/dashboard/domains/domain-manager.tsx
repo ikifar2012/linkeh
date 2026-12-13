@@ -3,16 +3,13 @@
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { useEffect, useEffectEvent, useState } from "react";
 import Link from "next/link";
-import ArrowDown from "lucide-react/icons/arrow-down";
-import ArrowRight from "lucide-react/icons/arrow-right";
-import ArrowUpRight from "lucide-react/icons/arrow-up-right";
-import Check from "lucide-react/icons/check";
-import Copy from "lucide-react/icons/copy";
+import { EarthIcon } from "@/components/animated-icons/earth";
+import { Link2Icon as Link2 } from "@/components/animated-icons/link-2";
+import { ArrowUpRightIcon as ArrowUpRight } from "@/components/ui/arrow-up-right";
+import { CheckIcon as Check } from "@/components/ui/check";
+import { CopyIcon as Copy } from "@/components/ui/copy";
+import { CopyLink } from "@/components/copy-link";
 import Download from "lucide-react/icons/download";
-import Globe2 from "lucide-react/icons/earth";
-import Link2 from "lucide-react/icons/link-2";
-import ShieldCheck from "lucide-react/icons/shield-check";
-import Sparkles from "lucide-react/icons/sparkles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -101,6 +98,11 @@ function domainDnsRecords(
 
 function RecordValue({ label, value }: { label: string; value: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 1800);
+    return () => window.clearTimeout(timer);
+  }, [status]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
@@ -110,9 +112,9 @@ function RecordValue({ label, value }: { label: string; value: string }) {
     }
   }
   return (
-    <div className="min-w-0 py-3 sm:grid sm:grid-cols-[84px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 sm:grid-cols-[72px_minmax(0,1fr)_auto]">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <code className="mt-1 block min-w-0 break-all font-mono text-[13px] leading-5 text-ink sm:mt-0">
+      <code className="max-sm:row-start-2 mt-1 block min-w-0 select-all break-all font-mono text-[13px] leading-5 text-ink sm:mt-0">
         {value}
       </code>
       <Button
@@ -120,7 +122,7 @@ function RecordValue({ label, value }: { label: string; value: string }) {
         variant="ghost"
         onClick={() => void copy()}
         aria-label={`Copy ${label}: ${value}`}
-        className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:mt-0"
+        className="max-sm:col-start-2 max-sm:row-span-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:mt-0"
       >
         {status === "copied" ? (
           <Check size={14} aria-hidden="true" />
@@ -165,48 +167,21 @@ function DnsRecord({ type, name, value, status }: DnsEntry) {
   );
 }
 
-function DomainIllustration() {
+function SetupProgress({ step }: { step: number }) {
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl border border-line bg-canvas p-5 sm:p-6"
-      aria-label="Your domain connects visitors to your Linkeh page"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_75%_0%,rgba(255,255,255,0.06),transparent_65%)]"
-      />
-      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-line bg-surface-raised text-ink">
-            <Globe2 size={24} aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink">Your address</p>
-            <p className="mt-1 break-all text-xs text-muted-foreground">links.yourname.com</p>
-          </div>
-        </div>
-        <div
-          className="flex items-center pl-4 text-muted-foreground sm:min-w-8 sm:flex-1 sm:gap-1 sm:pl-0"
-          aria-hidden="true"
+    <ol aria-label="Domain setup progress" className="mb-6 grid grid-cols-3 gap-2">
+      {["Address", "Verify", "Connect"].map((label, index) => (
+        <li
+          key={label}
+          aria-current={step === index ? "step" : undefined}
+          className={`flex items-center gap-1.5 border-t-2 pt-3 text-xs font-medium sm:text-sm ${index < step ? "border-success text-success" : index === step ? "border-accent text-accent" : "border-line text-muted-foreground"}`}
         >
-          <ArrowDown size={16} className="sm:hidden" />
-          <span className="hidden h-px flex-1 bg-current sm:block" />
-          <ArrowRight size={16} className="hidden sm:block" />
-        </div>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-line bg-surface-raised text-ink">
-            <Sparkles size={22} aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink">Your page</p>
-            <p className="mt-1 text-xs text-muted-foreground">Made with Linkeh</p>
-          </div>
-        </div>
-      </div>
-    </div>
+          {index < step ? <Check size={15} aria-label="Complete" /> : index + 1} {label}
+        </li>
+      ))}
+    </ol>
   );
 }
-
 export default function DomainManager({
   initial,
   setup = false,
@@ -324,7 +299,7 @@ export default function DomainManager({
       if (result.ok && state.ok) {
         setState({ ...state, domains: state.domains.filter((d) => d.id !== id) });
         setDetails(null);
-        setMethod("choose");
+        setMethod(state.domainConnectAvailable ? "choose" : "manual");
         setAutoNotice("");
         try {
           sessionStorage.removeItem(`linkeh-domain-connect-${id}`);
@@ -406,49 +381,100 @@ export default function DomainManager({
     anchor.click();
     URL.revokeObjectURL(url);
   }
+  const removeConfirmation = (
+    <ConfirmDialog
+      open={removeId !== null}
+      onOpenChange={(open) => {
+        if (!open) setRemoveId(null);
+      }}
+      title="Remove custom domain?"
+      description="This address will stop serving your page. Your Linkeh address will keep working."
+      actionLabel="Remove domain"
+      disabled={busy}
+      onConfirm={() => {
+        if (removeId) void remove(removeId);
+        setRemoveId(null);
+      }}
+    />
+  );
   if (!setup) {
     const domain = state.ok ? state.domains[0] : undefined;
+    const connected = domain?.verified && domain.status === "active";
+    const live = state.ok && state.canAdd && state.profileActive && connected;
+    const label = !state.ok
+      ? "No page"
+      : !state.canAdd
+        ? "Upgrade"
+        : !domain
+          ? "Optional"
+          : live
+            ? "Live"
+            : connected
+              ? "Paused"
+              : domain.verified
+                ? "Connecting"
+                : "Verify";
     return (
-      <section className="mt-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold">Custom domain</h2>
-            {!state.ok ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                Create a page before connecting a domain.
-              </p>
-            ) : domain ? (
-              <>
-                <p className="mt-2 break-all text-base font-medium">{domain.hostname}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {!state.canAdd
-                    ? "Paid access required; domain unavailable"
-                    : domain.verified && domain.status === "active"
-                      ? state.profileActive
-                        ? "Connected and ready"
-                        : "Connected; your page is unavailable"
-                      : "Setup in progress"}
-                </p>
-              </>
+      <section className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="grid size-9 place-items-center rounded-xl bg-accent/10 text-accent">
+            <EarthIcon size={21} aria-hidden="true" />
+          </span>
+          <h2 className="text-sm font-semibold">Custom domain</h2>
+          <span
+            className={`ml-auto rounded-full px-2.5 py-1 text-xs ${live ? "bg-success/10 text-success" : domain && !connected ? "bg-amber-400/10 text-amber-300" : "bg-surface-raised text-muted-foreground"}`}
+          >
+            {label}
+          </span>
+        </div>
+        <h3 className="mt-5 break-all text-xl font-semibold tracking-tight">
+          {domain ? (
+            live ? (
+              <a
+                href={`https://${domain.hostname}`}
+                className="hover:underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {domain.hostname}
+              </a>
             ) : (
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Use a domain you own for your Linkeh page.
-              </p>
-            )}
-          </div>
+              domain.hostname
+            )
+          ) : (
+            "Use your own domain"
+          )}
+        </h3>
+        <p className="mt-2 mb-5 text-sm leading-6 text-muted-foreground">
+          {!state.ok
+            ? "Create a page before connecting a domain."
+            : !state.canAdd
+              ? "Custom domains require paid access."
+              : !domain
+                ? "Connect an address like links.yourname.com for your page and short links."
+                : live
+                  ? "Your ownership and DNS records are verified."
+                  : connected
+                    ? "The domain is connected, but your page is paused."
+                    : domain.verified
+                      ? "Ownership verified. Check your routing and certificate records."
+                      : "Add your DNS records to verify ownership."}
+        </p>
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          {live && domain && <CopyLink compact url={`https://${domain.hostname}`} />}
           <Link
             href={!state.ok ? "/dashboard/profile" : "/dashboard/domains/connect"}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium ${live ? "border border-line bg-surface-raised hover:bg-line" : "bg-accent text-accent-contrast hover:bg-accent-hover"}`}
           >
             {!state.ok
               ? "Create your page"
               : !state.canAdd && !domain
-                ? "Preview custom domains"
-                : domain
-                  ? domain.verified && domain.status === "active"
+                ? "View options"
+                : !domain
+                  ? "Connect domain"
+                  : connected || !state.canAdd
                     ? "Manage domain"
-                    : "Continue setup"
-                  : "Connect a domain"}
+                    : "Continue setup"}
           </Link>
         </div>
       </section>
@@ -459,6 +485,7 @@ export default function DomainManager({
     return (
       <section>
         <PaidFeaturePreview feature="domains" />
+        {removeConfirmation}
         {domain && (
           <div className="mt-6 border-t border-line pt-5">
             <p className="break-all text-sm font-medium">{domain.hostname}</p>
@@ -469,7 +496,7 @@ export default function DomainManager({
               variant="destructive-ghost"
               className="mt-3"
               disabled={busy}
-              onClick={() => void remove(domain.id)}
+              onClick={() => setRemoveId(domain.id)}
             >
               {busy ? "Removing…" : "Disconnect domain"}
             </Button>
@@ -484,7 +511,7 @@ export default function DomainManager({
     );
   }
   return (
-    <section className="mt-6 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-7">
+    <section className="mt-4 min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6">
       {!state.ok ? (
         <div>
           <h2 className="text-base font-semibold">Create your page first</h2>
@@ -500,42 +527,19 @@ export default function DomainManager({
         </div>
       ) : (
         <>
+          <SetupProgress
+            step={
+              !state.domains.length
+                ? 0
+                : !state.domains[0].verified
+                  ? 1
+                  : state.domains[0].status !== "active"
+                    ? 2
+                    : 3
+            }
+          />
           {state.domains.length === 0 && (
-            <>
-              <div className="max-w-2xl">
-                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  Make your page feel like yours.
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Have a domain? Connect an address you own so visitors can find your Linkeh page
-                  there. Your Linkeh address will still work too.
-                </p>
-              </div>
-              <div className="mt-5">
-                <DomainIllustration />
-              </div>
-            </>
-          )}
-          {state.domains.length === 0 && (
-            <div className="mt-6">
-              <aside className="mb-6 rounded-xl border border-line bg-canvas p-4 sm:p-5">
-                <h3 className="text-sm font-semibold">
-                  Need a domain? We recommend Cloudflare Registrar.
-                </h3>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  You can buy a domain and manage its DNS with Cloudflare. Already have a domain?
-                  Keep it with your current provider and connect it here.
-                </p>
-                <a
-                  href="https://www.cloudflare.com/products/registrar/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink hover:text-muted-foreground"
-                >
-                  Explore Cloudflare Registrar <ArrowUpRight size={14} aria-hidden="true" />
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </aside>
+            <div>
               <label htmlFor="custom-domain" className="text-sm font-medium">
                 Domain address
               </label>
@@ -565,13 +569,26 @@ export default function DomainManager({
                   {busy ? "Adding…" : "Continue"}
                 </Button>
               </form>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                You’ll need access to the DNS settings at your provider. Your Linkeh address will
+                keep working.
+              </p>
+              <a
+                href="https://www.cloudflare.com/products/registrar/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-accent hover:underline"
+              >
+                <img alt="" src="/brands/cloudflare.svg" width="24" height="24" />
+                Find a domain at Cloudflare <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
             </div>
           )}
           {state.domains.map((domain) => {
             const connected = domain.status === "active" && domain.verified;
             const dnsRecords = domainDnsRecords(domain, state.cnameTarget, details?.records);
             return (
-              <article key={domain.id} className="mt-6 border-t border-line pt-5">
+              <article key={domain.id} className="min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="break-all text-lg font-semibold tracking-tight">
@@ -603,10 +620,7 @@ export default function DomainManager({
                     </Button>
                   </div>
                 </div>
-                <section
-                  aria-label="DNS records"
-                  className="mt-5 rounded-xl border border-line bg-canvas p-4 sm:p-5"
-                >
+                <section aria-label="DNS records" className="mt-5 border-t border-line pt-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="text-sm font-semibold">DNS records</h4>
                     {details && (
@@ -618,8 +632,9 @@ export default function DomainManager({
                   {details ? (
                     <>
                       <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                        Add these records at your DNS provider, then we’ll connect your domain. We
-                        check automatically while this page is open.
+                        {connected
+                          ? "Keep these records at your DNS provider to maintain the connection."
+                          : "Add these records at your DNS provider. We check automatically while this page is open."}
                       </p>
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button variant="secondary" onClick={() => void copyRecords(dnsRecords)}>
@@ -681,7 +696,13 @@ export default function DomainManager({
                             </p>
                             <div className="mt-5 flex flex-wrap gap-2">
                               <Button disabled={busy} onClick={() => void connect(domain.id)}>
-                                <ShieldCheck size={16} aria-hidden="true" />
+                                <img
+                                  src="/brands/cloudflare.svg"
+                                  alt=""
+                                  width="22"
+                                  height="22"
+                                  className="rounded bg-white p-0.5"
+                                />
                                 {busy ? "Checking availability…" : "Continue with Cloudflare"}
                               </Button>
                               <Button
@@ -884,20 +905,7 @@ export default function DomainManager({
           </Accordion>
         </>
       )}
-      <ConfirmDialog
-        open={removeId !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoveId(null);
-        }}
-        title="Remove custom domain?"
-        description="This address will stop serving your page. Your Linkeh address will keep working."
-        actionLabel="Remove domain"
-        disabled={busy}
-        onConfirm={() => {
-          if (removeId) void remove(removeId);
-          setRemoveId(null);
-        }}
-      />
+      {removeConfirmation}
       {message && (
         <p
           role="status"
