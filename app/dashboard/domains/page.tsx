@@ -5,10 +5,7 @@ import { LinkehAddress } from "./linkeh-address";
 import DomainManager from "./domain-manager";
 
 export default async function DomainsPage() {
-  const [initial, profile] = await Promise.all([
-    listCustomDomains({ includeProviderDetails: true }),
-    loadProfile(),
-  ]);
+  const [initial, profile] = await Promise.all([listCustomDomains(), loadProfile()]);
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <header className="border-b border-line pb-6">

@@ -24,6 +24,7 @@ export async function getAccess(userId: string) {
   const subscribed = account?.status === "active" || account?.status === "trialing";
   const admin = isAdmin(userId);
   return {
+    account,
     subscribed,
     admin,
     trialExpiresAt: trial?.expiresAt ?? null,

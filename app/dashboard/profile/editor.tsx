@@ -1,21 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useDashboardSection } from "@/lib/client/use-dashboard-section";
 import { useUnsavedChangesWarning } from "../use-unsaved-changes-warning";
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
 import {
   Dialog,
   DialogTrigger,
@@ -33,10 +29,6 @@ import {
 } from "@/lib/profile/schema";
 import { blockRegistry } from "@/lib/profile/registry";
 import { creatorAddress } from "@/lib/profile/address";
-import { sameTheme, resolveGlassSettings, hasLightBackground } from "@/lib/profile/theme";
-import { GlassSettingsControls } from "@/components/glass-settings";
-import { GoogleFontPicker } from "@/components/google-font-picker";
-import { Slider } from "@/components/ui/slider";
 import Download from "lucide-react/icons/download";
 import Eye from "lucide-react/icons/eye";
 import Plus from "lucide-react/icons/plus";
@@ -54,9 +46,6 @@ import ExternalLink from "lucide-react/icons/external-link";
 import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
 import { PublicProfile } from "@/components/public-profile";
-import { VisualChoices } from "@/components/ui/visual-choices";
-import { ColorField } from "@/components/ui/color-field";
-import { pageShapeChoices, fontChoices } from "@/components/editor-choice-previews";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LinktreeImportDialog, type ImportedSelection } from "@/components/linktree-import-dialog";
@@ -66,8 +55,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { ProfileImagePicker } from "@/components/profile-image-picker";
 import { ProfileJsonHelp } from "@/components/profile-json-help";
 import { FaviconPicker } from "@/components/favicon-picker";
-import { ThemePicker } from "@/components/theme-picker";
-import { SortableBlock } from "./sortable-block";
+const sections = ["details", "blocks", "appearance"] as const;
+const BlockList = lazy(() => import("./block-list"));
+const DesignPanel = lazy(() => import("./design-panel"));
 
 function newBlock(type: ProfileBlock["type"]): ProfileBlock {
   const id = `block_${crypto.randomUUID().replaceAll("-", "")}`;
@@ -109,31 +99,7 @@ export default function ProfileEditor({
 }) {
   const [pendingImport, setPendingImport] = useState<ProfileDocument | null>(null);
   const [removeAvatarOpen, setRemoveAvatarOpen] = useState(false);
-  const [section, setSection] = useState("details");
-  useEffect(() => {
-    const sync = () => {
-      const hash = window.location.hash.slice(1);
-      setSection(hash === "blocks" || hash === "appearance" ? hash : "details");
-    };
-    sync();
-    window.addEventListener("hashchange", sync);
-    window.addEventListener("popstate", sync);
-    return () => {
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener("popstate", sync);
-    };
-  }, []);
-  const selectSection = (next: string) => {
-    setSection(next);
-    if (window.location.hash !== `#${next}`) {
-      // Keep the tab strip in place while preserving Back/Forward and sidebar state.
-      const oldURL = window.location.href;
-      window.history.pushState(window.history.state, "", `#${next}`);
-      window.dispatchEvent(
-        new HashChangeEvent("hashchange", { oldURL, newURL: window.location.href }),
-      );
-    }
-  };
+  const [section, selectSection] = useDashboardSection(sections);
   const blockIcons = {
     link: Link2,
     heading: Type,
@@ -173,7 +139,33 @@ export default function ProfileEditor({
   const pendingBlockFocus = useRef<{ id: string; field: string } | null>(null);
   const pendingUndoFocus = useRef(false);
   const undoButton = useRef<HTMLButtonElement>(null);
-  const hasUnsavedChanges = JSON.stringify({ username, document }) !== savedSnapshot;
+  const snapshot = useMemo(() => JSON.stringify({ username, document }), [username, document]);
+  const hasUnsavedChanges = snapshot !== savedSnapshot;
+  const deferredDocument = useDeferredValue(document);
+  const [widePreview, setWidePreview] = useState(false);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 80rem)");
+    const update = () => setWidePreview(wide.matches);
+    update();
+    wide.addEventListener("change", update);
+    return () => wide.removeEventListener("change", update);
+  }, []);
+  const preview = useMemo(
+    () =>
+      widePreview ? (
+        <PublicProfile
+          preview
+          profile={{
+            username,
+            document: deferredDocument,
+            publishedAt: null,
+            analyticsEnabled: false,
+          }}
+          marketingHref="#"
+        />
+      ) : null,
+    [widePreview, username, deferredDocument],
+  );
   useEffect(() => {
     const list = groupTabsRef.current;
     const tab = list?.querySelector<HTMLElement>("[data-active]");
@@ -184,25 +176,11 @@ export default function ProfileEditor({
     else if (selected.right > bounds.right) list.scrollLeft += selected.right - bounds.right;
   }, [activeGroup, section, document.linkGroups?.length]);
   useEffect(() => {
-    const pending = pendingBlockFocus.current;
-    if (!pending) return;
-    pendingBlockFocus.current = null;
-    window.document
-      .querySelector<HTMLElement>(
-        `[data-block-id="${window.CSS.escape(pending.id)}"] [data-editor-field="${window.CSS.escape(pending.field)}"]`,
-      )
-      ?.focus();
-  }, [document.blocks]);
-  useEffect(() => {
     if (!pendingUndoFocus.current || removedBlocks.length === 0) return;
     pendingUndoFocus.current = false;
     undoButton.current?.focus();
   }, [removedBlocks]);
   useUnsavedChangesWarning(hasUnsavedChanges);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
   const patchProfile = (field: "displayName" | "bio", value: string) =>
     setDocument((current) => ({ ...current, profile: { ...current.profile, [field]: value } }));
   const addBlock = (type: ProfileBlock["type"], groupId?: string) => {
@@ -333,7 +311,7 @@ export default function ProfileEditor({
         if (!saved.ok) throw new Error(saved.error);
         savedRevision = saved.revision;
         setRevision(saved.revision);
-        setSavedSnapshot(JSON.stringify({ username, document }));
+        setSavedSnapshot(snapshot);
         setHasUnpublishedChanges(true);
       }
       if (publish) {
@@ -366,6 +344,27 @@ export default function ProfileEditor({
       setBusy(null);
     }
   };
+  const saveShortcut = useEffectEvent(() => {
+    if (!busy && hasUnsavedChanges) void save(false);
+  });
+  useEffect(() => {
+    function keydown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.key.toLowerCase() !== "s" ||
+        window.document.querySelector('[role="dialog"],[role="alertdialog"]')
+      )
+        return;
+      event.preventDefault();
+      if (!event.repeat) saveShortcut();
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, []);
   const uploadAsset = async (
     file?: File,
     blockId?: string,
@@ -453,96 +452,41 @@ export default function ProfileEditor({
             (block.data.groupId ?? "") === activeGroup);
     const blocks = document.blocks.filter(belongsToGroup);
     const title = group === "socials" ? "Social links" : "Group content";
-    const reorderGroup = (ordered: ProfileBlock[]) => {
-      let index = 0;
-      setDocument((current) => ({
-        ...current,
-        blocks: current.blocks.map((block) => (belongsToGroup(block) ? ordered[index++] : block)),
-      }));
-    };
     return (
       <section
         aria-label={title}
-        className="mb-6 rounded-2xl border border-line bg-surface/40 p-4 sm:p-5"
+        className={
+          group === "content" ? "min-w-0" : "rounded-2xl border border-line bg-surface p-4 sm:p-5"
+        }
       >
-        <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+        <h3 className={group === "content" ? "sr-only" : "mb-3 text-sm font-semibold"}>{title}</h3>
         {blocks.length > 0 ? (
-          <DndContext
-            id={`profile-${group}`}
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={({ active, over }) => {
-              if (!over || active.id === over.id) return;
-              const oldIndex = blocks.findIndex((block) => block.id === active.id);
-              const newIndex = blocks.findIndex((block) => block.id === over.id);
-              if (oldIndex >= 0 && newIndex >= 0)
-                reorderGroup(arrayMove(blocks, oldIndex, newIndex));
-            }}
+          <Suspense
+            fallback={
+              <p role="status" className="py-5 text-sm text-muted-foreground">
+                Loading content…
+              </p>
+            }
           >
-            <SortableContext
-              items={blocks.map((block) => block.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <div className="space-y-3">
-                {blocks.map((block, index) => (
-                  <SortableBlock
-                    key={block.id}
-                    block={block}
-                    linkGroups={document.linkGroups ?? []}
-                    theme={document.theme}
-                    busy={busy !== null}
-                    position={index}
-                    total={blocks.length}
-                    onDuplicate={() => {
-                      const duplicate = {
-                        ...structuredClone(block),
-                        id: newBlock(block.type).id,
-                      };
-                      setDocument((current) => {
-                        const next = [...current.blocks];
-                        const blockIndex = next.findIndex((item) => item.id === block.id);
-                        next.splice(blockIndex + 1, 0, duplicate);
-                        return { ...current, blocks: next };
-                      });
-                      pendingBlockFocus.current = { id: duplicate.id, field: "toggle" };
-                    }}
-                    onMove={(direction) => {
-                      const destination = index + direction;
-                      if (destination < 0 || destination >= blocks.length) return;
-                      reorderGroup(arrayMove(blocks, index, destination));
-                      setReorderMessage(
-                        `${blockRegistry[block.type].label} moved to position ${destination + 1} of ${blocks.length}.`,
-                      );
-                    }}
-                    fieldError={fieldError?.blockId === block.id ? fieldError : null}
-                    advancedCustomization={initial.advancedCustomization}
-                    onChange={(next) => {
-                      if (fieldError?.blockId === block.id) setFieldError(null);
-                      setDocument((current) => ({
-                        ...current,
-                        blocks: current.blocks.map((item) => (item.id === next.id ? next : item)),
-                      }));
-                    }}
-                    onDelete={(restoreFocus) => {
-                      pendingUndoFocus.current = restoreFocus;
-                      setRemovedBlocks((current) => [
-                        ...current,
-                        {
-                          block,
-                          index: document.blocks.findIndex((item) => item.id === block.id),
-                        },
-                      ]);
-                      setDocument((current) => ({
-                        ...current,
-                        blocks: current.blocks.filter((item) => item.id !== block.id),
-                      }));
-                    }}
-                    onUpload={(file) => uploadAsset(file, block.id)}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-          </DndContext>
+            <BlockList
+              {...{
+                group,
+                document,
+                blocks,
+                setDocument,
+                pendingBlockFocus,
+                pendingUndoFocus,
+                setRemovedBlocks,
+                setReorderMessage,
+                fieldError,
+                setFieldError,
+                uploadAsset,
+              }}
+              busy={busy !== null}
+              advancedCustomization={initial.advancedCustomization}
+              createId={(type) => newBlock(type).id}
+            />
+          </Suspense>
         ) : (
           <p className="mb-3 text-sm text-muted-foreground">
             {group === "socials"
@@ -560,7 +504,7 @@ export default function ProfileEditor({
             <Plus size={16} aria-hidden="true" />
             Add social links
           </Button>
-        ) : (
+        ) : document.linkGroups?.length || blocks.length > 4 ? (
           <Button
             variant="secondary"
             className="mt-3 w-full border-dashed"
@@ -568,9 +512,9 @@ export default function ProfileEditor({
             onClick={() => addBlock("link", activeGroup || undefined)}
           >
             <Plus size={16} aria-hidden="true" />
-            Add link to this group
+            Add another link
           </Button>
-        )}
+        ) : null}
       </section>
     );
   };
@@ -592,9 +536,17 @@ export default function ProfileEditor({
             )}
             <div className="min-w-0">
               <p className="text-xs leading-5 text-muted-foreground">
-                {isPublished ? "Published" : "Draft"}
-                {isPublished && hasUnpublishedChanges && " · Changes to publish"}
-                {hasUnsavedChanges && " · Unsaved changes"}
+                {busy === "publish"
+                  ? "Publishing…"
+                  : busy === "save"
+                    ? "Saving draft…"
+                    : hasUnsavedChanges
+                      ? "Unsaved changes"
+                      : isPublished && hasUnpublishedChanges
+                        ? "Saved · Ready to publish"
+                        : isPublished
+                          ? "Published"
+                          : "Draft saved"}
               </p>
               <h1 className="mt-0.5 max-w-[220px] truncate text-lg font-semibold tracking-[-.035em]">
                 {document.profile.displayName || "Your page"}
@@ -602,7 +554,7 @@ export default function ProfileEditor({
             </div>
           </div>
           <div className="editor-actions flex flex-wrap items-center gap-2">
-            {isPublished && (
+            {isPublished && (hasUnpublishedChanges || hasUnsavedChanges) && (
               <a
                 href={
                   customDomain
@@ -624,19 +576,37 @@ export default function ProfileEditor({
             </DialogTrigger>
             <Button
               variant="secondary"
+              aria-keyshortcuts="Meta+s Control+s"
+              title="Save draft (⌘S / Ctrl+S)"
               disabled={busy !== null || !hasUnsavedChanges}
               onClick={() => void save(false)}
               className="min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 text-xs font-medium disabled:opacity-50 sm:px-5 sm:text-sm"
             >
               {busy === "save" ? "Saving…" : hasUnsavedChanges ? "Save draft" : "Saved"}
             </Button>
-            <Button
-              disabled={busy !== null}
-              onClick={() => void save(true)}
-              className="min-h-11 shrink-0 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50 sm:px-5 sm:text-sm"
-            >
-              {busy === "publish" ? "Publishing…" : "Publish"}
-            </Button>
+            {isPublished && !hasUnpublishedChanges && !hasUnsavedChanges ? (
+              <a
+                href={
+                  publishedUrl ||
+                  (customDomain
+                    ? `https://${customDomain}`
+                    : `/${initial.publishedUsername || username}`)
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-contrast hover:bg-accent-hover sm:px-5 sm:text-sm"
+              >
+                View live <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            ) : (
+              <Button
+                disabled={busy !== null}
+                onClick={() => void save(true)}
+                className="min-h-11 shrink-0 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50 sm:px-5 sm:text-sm"
+              >
+                {busy === "publish" ? "Publishing…" : "Publish"}
+              </Button>
+            )}
           </div>
         </header>
         {notice && (
@@ -688,7 +658,9 @@ export default function ProfileEditor({
                   value={id}
                   className="min-w-0 !gap-1.5 !px-1 sm:!gap-2 sm:!px-3"
                 >
-                  <Icon size={16} aria-hidden="true" className="hidden min-[370px]:inline-flex" />
+                  <span className="hidden min-[370px]:inline-flex">
+                    <Icon size={16} aria-hidden="true" />
+                  </span>
                   {label}
                 </TabsTrigger>
               ))}
@@ -698,7 +670,7 @@ export default function ProfileEditor({
               value="details"
               keepMounted
               id="details"
-              className="scroll-mt-56 rounded-xl border border-line sm:scroll-mt-48 bg-surface p-5 sm:p-6"
+              className="scroll-mt-80 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-48 bg-surface p-5 sm:p-6"
             >
               <h2 className="text-lg font-semibold tracking-tight">Profile</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -769,20 +741,19 @@ export default function ProfileEditor({
             <TabsContent
               render={<section />}
               value="blocks"
-              keepMounted
               id="blocks"
-              className="min-w-0 scroll-mt-56 space-y-4 sm:scroll-mt-48"
+              className="min-w-0 scroll-mt-80 space-y-4 sm:scroll-mt-72 lg:scroll-mt-48"
             >
               <div className="space-y-4">
-                <div>
+                <div className="hidden sm:block">
                   <h2 className="text-lg font-semibold tracking-tight">
-                    Links & content{" "}
+                    Content{" "}
                     <span className="ml-1 text-sm font-normal text-muted-foreground">
                       {document.blocks.length}
                     </span>
                   </h2>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Build your page in the order visitors will see it.
+                    Drag to reorder. Open a block to edit its content or style.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -800,24 +771,78 @@ export default function ProfileEditor({
                     aria-controls="content-library"
                     onClick={() => setShowLibrary((open) => !open)}
                   >
-                    Add content
+                    {showLibrary ? "Close library" : "Add content"}
                   </Button>
+                </div>
+              </div>
+              <div
+                id="content-library"
+                hidden={!showLibrary}
+                className="mb-6 rounded-xl border border-line bg-canvas p-3"
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium">Choose a block</p>{" "}
                   <LinktreeImportDialog
                     existing={document.blocks}
                     disabled={busy !== null}
                     onImport={applyLinktreeImport}
                   />
                 </div>
+                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+                  {(
+                    Object.entries(blockRegistry) as Array<
+                      [ProfileBlock["type"], { label: string; description: string }]
+                    >
+                  ).map(([type, meta]) => {
+                    const Icon = blockIcons[type];
+                    return (
+                      <Button
+                        variant="ghost"
+                        key={type}
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => addBlock(type, activeGroup || undefined)}
+                        title={meta.description}
+                        className="group min-h-20 w-full !justify-start items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 text-left hover:border-accent/50"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
+                          <Icon size={18} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium">{meta.label}</span>
+                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                            {meta.description}
+                          </span>
+                        </span>
+                        <Plus
+                          size={13}
+                          className="shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    );
+                  })}
+                </div>
               </div>
               <section
-                className="rounded-2xl border border-line bg-surface/40 p-4 sm:p-5"
+                className={
+                  document.linkGroups?.length
+                    ? "rounded-2xl border border-line bg-surface/40 p-3 sm:p-5"
+                    : "flex min-w-0 flex-col"
+                }
                 aria-label="Link groups"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className={
+                    document.linkGroups?.length
+                      ? "flex flex-wrap items-center justify-between gap-3"
+                      : "order-last mt-3 flex flex-wrap items-center justify-between gap-2"
+                  }
+                >
                   <div>
                     <h3 className="text-sm font-semibold">Groups</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Choose a tab to edit its links and headings.
+                      Group links under tabs on your public page.
                     </p>
                   </div>
                   <Button
@@ -845,7 +870,11 @@ export default function ProfileEditor({
                   <TabsList
                     ref={groupTabsRef}
                     aria-label="Groups to edit"
-                    className="mt-4 w-full overflow-x-auto overscroll-x-contain"
+                    className={
+                      document.linkGroups?.length
+                        ? "mt-4 w-full overflow-x-auto overscroll-x-contain"
+                        : "!hidden"
+                    }
                   >
                     <TabsTrigger value="group:" className="min-w-fit">
                       Main
@@ -905,60 +934,18 @@ export default function ProfileEditor({
                             </Button>
                           </div>
                         )}
-                        <p className="mb-3 text-xs leading-5 text-muted-foreground">
-                          Text and images are shared across all groups. Removing a group moves its
-                          links and headings to Main.
-                        </p>
+                        {Boolean(document.linkGroups?.length) && (
+                          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                            Text and images are shared across all groups. Removing a group moves its
+                            links and headings to Main.
+                          </p>
+                        )}
                         {activeGroup === group.id && renderBlockGroup("content")}
                       </TabsContent>
                     ),
                   )}
                 </Tabs>
               </section>
-              <div
-                id="content-library"
-                hidden={!showLibrary}
-                className="mb-6 rounded-xl border border-line bg-canvas p-3"
-              >
-                <p className="mb-3 text-xs leading-5 text-muted-foreground">
-                  Choose what to add to your page
-                </p>
-                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-                  {(
-                    Object.entries(blockRegistry) as Array<
-                      [ProfileBlock["type"], { label: string; description: string }]
-                    >
-                  ).map(([type, meta]) => {
-                    const Icon = blockIcons[type];
-                    return (
-                      <Button
-                        variant="ghost"
-                        key={type}
-                        type="button"
-                        disabled={busy !== null}
-                        onClick={() => addBlock(type, activeGroup || undefined)}
-                        title={meta.description}
-                        className="group min-h-20 w-full !justify-start items-start gap-3 rounded-xl border border-line bg-canvas/50 p-3.5 text-left hover:border-accent/50"
-                      >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
-                          <Icon size={18} aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium">{meta.label}</span>
-                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                            {meta.description}
-                          </span>
-                        </span>
-                        <Plus
-                          size={13}
-                          className="shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
               {renderBlockGroup("socials")}
               <p role="status" className="sr-only">
                 {reorderMessage}
@@ -1022,284 +1009,30 @@ export default function ProfileEditor({
               )}
               {document.blocks.length === 0 && (
                 <p className="rounded-2xl border border-dashed border-line p-7 text-center text-sm text-muted-foreground">
-                  Add your first link, image, or social profile using “Add content”.
+                  Choose Add link to get started, or use Add content for images, text and social
+                  profiles.
                 </p>
               )}
             </TabsContent>
             <TabsContent
               render={<article />}
               value="appearance"
-              keepMounted
               id="appearance"
-              className="scroll-mt-56 rounded-xl border border-line sm:scroll-mt-48 bg-surface p-5 sm:p-6"
+              className="scroll-mt-80 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-48 bg-surface p-5 sm:p-6"
             >
-              <h2 className="text-lg font-semibold tracking-tight">Appearance</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Choose a starting look for your page.
-              </p>
-              <fieldset disabled={busy !== null} className="min-w-0 border-0 p-0">
-                <div className="mt-4">
-                  <ThemePicker
-                    theme={document.theme}
-                    onChange={(theme) => {
-                      if (sameTheme(theme, document.theme)) return;
-                      setPreviousTheme(document.theme);
-                      setDocument((current) => ({
-                        ...current,
-                        theme: {
-                          ...theme,
-                          glass: current.theme.glass,
-                          ambient: current.theme.ambient,
-                        },
-                      }));
-                    }}
-                  />
-                </div>
-                {previousTheme && (
-                  <div
-                    className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3 text-sm text-muted-foreground"
-                    role="status"
-                  >
-                    <span>Look changed.</span>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      className="text-ink"
-                      onClick={() => {
-                        setDocument((current) => ({ ...current, theme: previousTheme }));
-                        setPreviousTheme(null);
-                      }}
-                    >
-                      Restore previous look
-                    </Button>
-                  </div>
-                )}
-                <div className="mt-6 border-t border-line pt-5">
-                  <h3 className="text-sm font-medium">Customize your look</h3>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {initial.advancedCustomization
-                      ? "Fine-tune colors, typography, and link shapes."
-                      : "Save your page to unlock custom colors, typography, and link shapes."}
+              <Suspense
+                fallback={
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading design controls…
                   </p>
-                </div>
-                <div className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
-                  {(
-                    [
-                      ["background", "Background"],
-                      ["foreground", "Text"],
-                      ["accent", "Accent"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <ColorField
-                      key={key}
-                      label={label}
-                      value={document.theme[key]}
-                      disabled={!initial.advancedCustomization}
-                      onChange={(color) =>
-                        setDocument((current) => ({
-                          ...current,
-                          theme: { ...current.theme, [key]: color },
-                        }))
-                      }
-                    />
-                  ))}
-                </div>
-                <div className="mt-6 space-y-3 border-t border-line pt-5">
-                  <div>
-                    <h3 className="text-sm font-medium">Background glow</h3>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      Adjust the glow made from your profile image.
-                      {!document.profile.avatar && " Add an image to see these settings."}
-                    </p>
-                  </div>
-                  {(
-                    [
-                      {
-                        key: "opacity",
-                        label: "Image strength",
-                        max: 100,
-                        factor: 100,
-                        suffix: "%",
-                        fallback: hasLightBackground(document.theme.background) ? 0.25 : 0.08,
-                      },
-                      {
-                        key: "blur",
-                        label: "Image blur",
-                        max: 200,
-                        factor: 1,
-                        suffix: " px",
-                        fallback: 160,
-                      },
-                      {
-                        key: "tint",
-                        label: "Background tint",
-                        max: 100,
-                        factor: 100,
-                        suffix: "%",
-                        fallback: hasLightBackground(document.theme.background) ? 0.76 : 0.36,
-                      },
-                    ] as const
-                  ).map(({ key, label, max, factor, suffix, fallback }) => (
-                    <div key={key}>
-                      <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-                        <span>{label}</span>
-                        <span aria-hidden="true">
-                          {Math.round((document.theme.ambient?.[key] ?? fallback) * factor)}
-                          {suffix}
-                        </span>
-                      </div>
-                      <Slider
-                        label={label}
-                        max={max}
-                        value={Math.round((document.theme.ambient?.[key] ?? fallback) * factor)}
-                        disabled={!initial.advancedCustomization}
-                        onValueChange={(next) =>
-                          setDocument((current) => ({
-                            ...current,
-                            theme: {
-                              ...current.theme,
-                              ambient: { ...current.theme.ambient, [key]: next / factor },
-                            },
-                          }))
-                        }
-                      />
-                    </div>
-                  ))}
-                  <ColorField
-                    label="Background tint color"
-                    value={document.theme.ambient?.color ?? document.theme.background}
-                    disabled={!initial.advancedCustomization}
-                    onChange={(color) =>
-                      setDocument((current) => ({
-                        ...current,
-                        theme: { ...current.theme, ambient: { ...current.theme.ambient, color } },
-                      }))
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-xs text-muted-foreground"
-                    disabled={!initial.advancedCustomization || !document.theme.ambient}
-                    onClick={() =>
-                      setDocument((current) => {
-                        const theme = { ...current.theme };
-                        delete theme.ambient;
-                        return { ...current, theme };
-                      })
-                    }
-                  >
-                    Reset background glow
-                  </Button>
-                </div>
-                <div className="mt-6 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-medium">Link shape</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Choose how the links on your page are framed.
-                    </p>
-                  </div>
-                  <VisualChoices
-                    label="Link shape"
-                    options={pageShapeChoices}
-                    value={document.theme.buttonStyle}
-                    disabled={!initial.advancedCustomization}
-                    onValueChange={(value) =>
-                      setDocument((current) => ({
-                        ...current,
-                        theme: {
-                          ...current.theme,
-                          buttonStyle: value as ProfileDocument["theme"]["buttonStyle"],
-                        },
-                      }))
-                    }
-                  />
-                  {document.blocks.some((block) => block.type === "link" && block.style.radius) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>Some links use their own shape.</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={!initial.advancedCustomization}
-                        onClick={() =>
-                          setDocument((current) => ({
-                            ...current,
-                            blocks: current.blocks.map((block) => {
-                              if (block.type !== "link" || !block.style.radius) return block;
-                              const style = { ...block.style };
-                              delete style.radius;
-                              return { ...block, style };
-                            }),
-                          }))
-                        }
-                      >
-                        Apply page shape to all links
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                <div className="mt-6 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-medium">Liquid glass</h3>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      Set the default glass for links and social icons. Individual blocks can
-                      override these settings.
-                    </p>
-                  </div>
-                  <GlassSettingsControls
-                    value={resolveGlassSettings(document.theme)}
-                    disabled={!initial.advancedCustomization}
-                    onChange={(glass) =>
-                      setDocument((current) => ({ ...current, theme: { ...current.theme, glass } }))
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    disabled={!initial.advancedCustomization || !document.theme.glass}
-                    className="text-xs text-muted-foreground"
-                    onClick={() =>
-                      setDocument((current) => {
-                        const theme = { ...current.theme };
-                        delete theme.glass;
-                        return { ...current, theme };
-                      })
-                    }
-                  >
-                    Reset glass settings
-                  </Button>
-                </div>
-                <div className="mt-6 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-medium">Typography</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Preview each type style before choosing.
-                    </p>
-                  </div>
-                  <VisualChoices
-                    label="Typography"
-                    options={fontChoices}
-                    value={document.theme.font}
-                    disabled={!initial.advancedCustomization}
-                    onValueChange={(value) =>
-                      setDocument((current) => ({
-                        ...current,
-                        theme: {
-                          ...current.theme,
-                          font: value as ProfileDocument["theme"]["font"],
-                        },
-                      }))
-                    }
-                  />
-                  <GoogleFontPicker
-                    value={document.theme.font}
-                    disabled={!initial.advancedCustomization}
-                    onChange={(font) =>
-                      setDocument((current) => ({ ...current, theme: { ...current.theme, font } }))
-                    }
-                  />
-                </div>
-              </fieldset>
+                }
+              >
+                <DesignPanel
+                  {...{ document, setDocument, previousTheme, setPreviousTheme }}
+                  busy={busy !== null}
+                  advancedCustomization={initial.advancedCustomization}
+                />
+              </Suspense>
             </TabsContent>
           </Tabs>
           <aside aria-label="Live page preview" className="hidden xl:sticky xl:top-28 xl:block">
@@ -1307,7 +1040,9 @@ export default function ProfileEditor({
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
                   <h2 className="text-sm font-medium">Draft preview</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Your page, as you build it</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Links are inactive in preview
+                  </p>
                 </div>
                 <DialogTrigger
                   render={<Button variant="secondary" />}
@@ -1318,18 +1053,19 @@ export default function ProfileEditor({
               </div>
               <div className="bg-surface-raised p-4 sm:p-5">
                 <div className="max-h-[calc(100dvh-16rem)] min-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 shadow-xl [scrollbar-gutter:stable]">
-                  <PublicProfile
-                    preview
-                    profile={{ username, document, publishedAt: null, analyticsEnabled: false }}
-                    marketingHref="#"
-                  />
+                  {preview}
                 </div>
               </div>
               <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-xs leading-5 text-muted-foreground">
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${hasUnsavedChanges ? "bg-amber-400" : "bg-success"}`}
                 />
-                {hasUnsavedChanges ? "Unsaved changes" : "Draft saved"} · Links inactive
+                {hasUnsavedChanges
+                  ? "Unsaved changes"
+                  : isPublished && !hasUnpublishedChanges
+                    ? "Published"
+                    : "Draft saved"}{" "}
+                · ⌘S / Ctrl+S to save
               </p>
             </div>
           </aside>

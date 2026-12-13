@@ -92,9 +92,7 @@ export default async function AnalyticsPage({
         <div>
           <p className="text-sm text-muted-foreground">Creator studio</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Analytics</h1>
-          <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
-            A closer look at visits, link activity, and where people find your page.
-          </p>
+          <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">{periodLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <nav
@@ -115,53 +113,58 @@ export default async function AnalyticsPage({
           <AnalyticsReportButton summary={summary} />
         </div>
       </header>
-      <form
-        method="get"
-        className="mt-4 flex flex-wrap items-end gap-3"
-        aria-label="Custom analytics date range"
-      >
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          From (UTC)
-          <input
-            type="date"
-            name="from"
-            min={earliest}
-            max={today}
-            defaultValue={
-              custom
-                ? requestedDates?.from
-                : new Date(summary.periodStart).toISOString().slice(0, 10)
-            }
-            required
-            className="editor-input"
-          />
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          To (UTC)
-          <input
-            type="date"
-            name="to"
-            min={earliest}
-            max={today}
-            defaultValue={
-              custom
-                ? requestedDates?.to
-                : new Date(Math.max(summary.periodStart, summary.periodEnd - 1))
-                    .toISOString()
-                    .slice(0, 10)
-            }
-            required
-            className="editor-input"
-          />
-        </label>
-        <button
-          type="submit"
-          className="min-h-11 rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-raised"
+      <details className="mt-3" key={periodLabel} open={Boolean(custom || invalidDates)}>
+        <summary className="w-fit cursor-pointer py-3 text-sm font-medium text-muted-foreground hover:text-ink">
+          Custom date range
+        </summary>
+        <form
+          method="get"
+          className="mt-4 flex flex-wrap items-end gap-3"
+          aria-label="Custom analytics date range"
         >
-          Apply dates
-        </button>
-        <p className="text-xs text-muted-foreground">Up to the last 90 days.</p>
-      </form>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            From (UTC)
+            <input
+              type="date"
+              name="from"
+              min={earliest}
+              max={today}
+              defaultValue={
+                custom
+                  ? requestedDates?.from
+                  : new Date(summary.periodStart).toISOString().slice(0, 10)
+              }
+              required
+              className="editor-input"
+            />
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            To (UTC)
+            <input
+              type="date"
+              name="to"
+              min={earliest}
+              max={today}
+              defaultValue={
+                custom
+                  ? requestedDates?.to
+                  : new Date(Math.max(summary.periodStart, summary.periodEnd - 1))
+                      .toISOString()
+                      .slice(0, 10)
+              }
+              required
+              className="editor-input"
+            />
+          </label>
+          <button
+            type="submit"
+            className="min-h-11 rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-raised"
+          >
+            Apply dates
+          </button>
+          <p className="text-xs text-muted-foreground">Up to the last 90 days.</p>
+        </form>
+      </details>
       {invalidDates && (
         <p role="alert" className="mt-2 text-sm text-danger">
           Choose valid dates within the last 90 days, with the start on or before the end.
@@ -170,7 +173,10 @@ export default async function AnalyticsPage({
       {!summary.enabled && (
         <p className="mt-5 rounded-lg border border-line bg-surface p-4 text-sm text-muted-foreground">
           Analytics is off or no page is selected. Previously collected data may still appear.{" "}
-          <Link href="/dashboard/settings" className="text-ink underline underline-offset-4">
+          <Link
+            href="/dashboard/settings#privacy"
+            className="text-ink underline underline-offset-4"
+          >
             Manage analytics
           </Link>
         </p>

@@ -24,8 +24,8 @@ type AnimatedIcon = ComponentType<
 const items = [
   ["Overview", "/dashboard", LayoutPanelTopIcon],
   ["My profile", "/dashboard/profile#details", UserIcon],
-  ["Links & blocks", "/dashboard/profile#blocks", Link2Icon],
-  ["Appearance", "/dashboard/profile#appearance", PaletteIcon],
+  ["Links & content", "/dashboard/profile#blocks", Link2Icon],
+  ["Design", "/dashboard/profile#appearance", PaletteIcon],
   ["Short links", "/dashboard/shortlinks", LinkIcon],
   ["Domains", "/dashboard/domains", EarthIcon],
   ["Analytics", "/dashboard/analytics", ChartLineIcon],
