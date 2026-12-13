@@ -28,11 +28,8 @@ export default function DesignPanel({
 }) {
   return (
     <>
-      {" "}
-      <h2 className="text-lg font-semibold tracking-tight">Appearance</h2>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-        Choose a starting look for your page.
-      </p>
+      <h2 className="text-lg font-semibold tracking-tight">Themes</h2>
+
       <fieldset disabled={busy} className="min-w-0 border-0 p-0">
         <div className="mt-4">
           <ThemePicker

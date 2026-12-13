@@ -38,6 +38,24 @@ export function ShortLinkEditor({
   const [pending, setPending] = useState(false);
   const [discard, setDiscard] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const fit = () => {
+      const popup = sheet.current;
+      if (!popup) return;
+      popup.style.setProperty("--visible-height", viewport.height + "px");
+      popup.style.setProperty("--visible-top", viewport.offsetTop + "px");
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [open]);
   return (
     <Dialog
       open={open}
@@ -52,13 +70,26 @@ export function ShortLinkEditor({
       }}
     >
       <DialogTrigger
-        render={<Button variant={link ? "secondary" : "primary"} />}
-        aria-label={link ? `Edit /${link.slug}` : undefined}
+        render={<Button className="max-sm:!px-3" variant={link ? "secondary" : "primary"} />}
+        aria-label={link ? `Edit /${link.slug}` : "New short link"}
       >
         <Link2Icon size={16} aria-hidden="true" />
-        {link ? "Edit" : "New short link"}
+        {link ? (
+          "Edit"
+        ) : (
+          <>
+            <span className="sm:hidden">New link</span>
+            <span className="hidden sm:inline">New short link</span>
+          </>
+        )}
       </DialogTrigger>
-      <DialogContent initialFocus={input} className="studio-shell max-w-lg">
+      <DialogContent
+        ref={sheet}
+        initialFocus={() =>
+          window.matchMedia("(max-width: 639px)").matches ? sheet.current : input.current
+        }
+        className="studio-shell short-link-sheet max-w-lg"
+      >
         {open && (
           <LinkForm
             {...{ profileId, hostname, link, discard, pending, setPending, setDirty }}
@@ -143,7 +174,20 @@ function LinkForm({
     );
   return (
     <form
-      className="flex min-h-0 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (
+          event.key === "Enter" &&
+          (event.metaKey || event.ctrlKey) &&
+          !event.nativeEvent.isComposing &&
+          !discard &&
+          !pending &&
+          changed
+        ) {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }
+      }}
       onSubmit={async (event) => {
         event.preventDefault();
         if (pending || discard) return;
@@ -165,17 +209,17 @@ function LinkForm({
         }
       }}
     >
-      <header className="border-b border-line p-5">
+      <header className="shrink-0 border-b border-line p-4 sm:p-5">
         <DialogTitle className="text-xl font-semibold tracking-tight">
           {original ? "Edit short link" : "New short link"}
         </DialogTitle>
-        <DialogDescription className="mt-1 text-sm text-muted-foreground">
+        <DialogDescription className="mt-1 text-sm text-muted-foreground max-sm:sr-only">
           {original
             ? "Your shared address stays the same."
             : "Choose an address people can remember."}
         </DialogDescription>
       </header>
-      <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
         <input type="hidden" name="profileId" value={ownerPage} />
         {original && (
           <>
@@ -195,6 +239,9 @@ function LinkForm({
             <Input
               ref={input}
               type="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              inputMode="url"
               required
               maxLength={2048}
               name="destination"
@@ -205,16 +252,6 @@ function LinkForm({
                 const raw = destination.trim();
                 if (/^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/.test(raw)) setDestination("https://" + raw);
               }}
-            />
-          </label>
-          <label className="grid gap-2">
-            Private title (optional)
-            <Input
-              name="title"
-              maxLength={100}
-              placeholder={target || "Summer campaign"}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
             />
           </label>
           {!original && (
@@ -251,15 +288,25 @@ function LinkForm({
               )}
             </div>
           )}
-          <div className="grid gap-1 rounded-xl border border-line bg-canvas p-4">
+          <div className="grid gap-1 rounded-xl border border-line bg-canvas p-3 sm:p-4">
             <span className="break-all font-medium text-accent">{address}</span>
             <span className="break-all text-xs text-muted-foreground">
               {target ? `Redirects to ${target}` : "Enter a destination to preview the redirect"}
             </span>
           </div>
+          <label className="grid gap-2">
+            Private title (optional)
+            <Input
+              name="title"
+              maxLength={100}
+              placeholder={target || "Summer campaign"}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
         </fieldset>
       </div>
-      <footer className="grid gap-3 border-t border-line p-4">
+      <footer className="grid shrink-0 gap-3 border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -270,7 +317,7 @@ function LinkForm({
             <p role="alert" className="text-sm">
               Discard your unsaved edits?
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
               <Button type="button" variant="secondary" onClick={resume}>
                 Keep editing
               </Button>
@@ -280,11 +327,16 @@ function LinkForm({
             </div>
           </>
         ) : (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
             <DialogClose disabled={pending} render={<Button type="button" variant="ghost" />}>
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={pending || !changed}>
+            <Button
+              type="submit"
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+              title="Save (⌘Enter / Ctrl+Enter)"
+              disabled={pending || !changed}
+            >
               {pending ? "Saving…" : original ? "Save changes" : "Create link"}
             </Button>
           </div>

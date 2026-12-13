@@ -169,9 +169,9 @@ export function SortableBlock({
       ref={setNodeRef}
       style={style}
       data-block-id={block.id}
-      className={`min-w-0 rounded-lg border border-line bg-surface p-3 sm:p-4 ${isDragging ? "z-10 shadow-xl" : ""}`}
+      className={`min-w-0 rounded-2xl border border-line bg-surface px-3 py-2 sm:p-4 ${isDragging ? "z-10 shadow-xl" : ""}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:-mx-2 max-sm:gap-1">
         <button
           type="button"
           aria-label={`Reorder ${blockRegistry[block.type].label}: ${summary}`}
@@ -188,7 +188,7 @@ export function SortableBlock({
           aria-expanded={expanded}
           aria-controls={`block-content-${block.id}`}
           onClick={() => setExpanded((value) => !value)}
-          className="min-h-11 min-w-0 flex-1 !justify-start gap-3 rounded-lg px-0 text-left"
+          className="min-h-11 min-w-0 flex-1 !justify-start !gap-1 sm:!gap-3 rounded-lg !px-0 text-left"
         >
           {block.type !== "socials" && (
             <span className="hidden min-[420px]:grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
@@ -283,7 +283,7 @@ export function SortableBlock({
       <div
         id={`block-content-${block.id}`}
         hidden={!expanded}
-        className="mt-3 border-t border-line pt-4"
+        className="mt-1 border-t border-line pt-3 pb-2 sm:mt-3 sm:pt-4"
       >
         <Tabs value={blockTab} onValueChange={(value) => setBlockTab(String(value))}>
           <TabsList aria-label="Block settings">
