@@ -4,15 +4,12 @@ import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
 import { redirect } from "next/navigation";
-import Eye from "lucide-react/icons/eye";
-import MousePointerClick from "lucide-react/icons/mouse-pointer-click";
-import Percent from "lucide-react/icons/percent";
+import { TrafficOverview } from "./traffic-overview";
 import { loadAnalytics } from "./actions";
 import Link from "next/link";
 import {
   parseAnalyticsRange,
   customAnalyticsPeriod,
-  analyticsComparison,
   ANALYTICS_RANGES,
 } from "@/lib/profile/analytics-period";
 import { AnalyticsReportButton } from "@/components/analytics-report-button";
@@ -64,7 +61,10 @@ export default async function AnalyticsPage({
           `${(index / Math.max(1, summary.days.length - 1)) * 1000},${195 - (day[kind] / peak) * 190}`,
       )
       .join(" ");
-  const clickRate = summary.views30d ? (summary.clicks30d / summary.views30d) * 100 : null;
+  const busiest = summary.days.reduce<(typeof summary.days)[number] | null>(
+    (best, day) => (!best || day.views > best.views ? day : best),
+    null,
+  );
   const sourceTotal = summary.referrers.reduce((sum, source) => sum + source.views, 0);
   const sourceRows = [
     ...summary.referrers.map((source) => ({
@@ -178,50 +178,13 @@ export default async function AnalyticsPage({
 
       <section
         aria-label="Performance summary"
-        className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="mt-6 grid gap-5 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2fr)]"
       >
-        <Metric
-          label="Page views"
-          value={summary.views30d}
-          animateOnMount
-          detail={
-            summary.previous
-              ? `${analyticsComparison(summary.views30d, summary.previous.views)} (${number(summary.previous.views)} views)`
-              : "Total recorded page views"
-          }
-          icon={<Eye size={17} aria-hidden="true" />}
-        />
-        <Metric
-          label="Link clicks"
-          value={summary.clicks30d}
-          detail={
-            summary.previous
-              ? `${analyticsComparison(summary.clicks30d, summary.previous.clicks)} (${number(summary.previous.clicks)} clicks)`
-              : "Clicks on links and social blocks"
-          }
-          icon={<MousePointerClick size={17} aria-hidden="true" />}
-        />
-        <Metric
-          label="Short link redirects"
-          value={summary.shortLinkRedirects}
-          detail="Separate from profile link clicks"
-          icon={<MousePointerClick size={17} aria-hidden="true" />}
-        />
-        <Metric
-          label="Click rate"
-          value={clickRate}
-          decimals={1}
-          suffix="%"
-          detail="Clicks ÷ page views"
-          icon={<Percent size={17} aria-hidden="true" />}
-        />
-      </section>
-
-      <section className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.9fr)]">
-        <article className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <TrafficOverview traffic={summary} />
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold tracking-tight">Traffic over time</h2>
+              <h2 className="text-base font-semibold tracking-tight">Traffic over time</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 Daily views and link clicks
               </p>
@@ -234,7 +197,7 @@ export default async function AnalyticsPage({
                 <span className="size-2 rounded-sm bg-accent" aria-hidden="true" /> Views
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm bg-ink/25" aria-hidden="true" /> Clicks
+                <span className="size-2 rounded-sm bg-ink/45" aria-hidden="true" /> Clicks
               </span>
             </div>
           </div>
@@ -257,7 +220,7 @@ export default async function AnalyticsPage({
                     points={linePoints("clicks")}
                     fill="none"
                     stroke="var(--ink)"
-                    strokeOpacity="0.35"
+                    strokeOpacity="0.45"
                     strokeWidth="2"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -332,10 +295,55 @@ export default async function AnalyticsPage({
             profile events per minute.
           </p>
         </article>
-
-        <article className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface p-5 sm:p-6">
+      </section>
+      <section className="mt-5 grid gap-5 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2fr)]">
+        <article className="min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="font-semibold tracking-tight">Daily page views</h2>
+          {busiest?.views ? (
+            <>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Peak · {number(busiest.views)} on{" "}
+                {dateLabel(busiest.date, { month: "short", day: "numeric" })}
+              </p>
+              <div className="mt-6 grid grid-cols-7 gap-1.5 text-center text-xs text-muted-foreground">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label) => (
+                  <span key={label}>{label}</span>
+                ))}
+                {summary.days.map(({ date, views }, index) => (
+                  <div
+                    key={date}
+                    title={`${date}: ${number(views)} views`}
+                    className="relative grid h-7 place-items-center rounded bg-surface-raised text-ink"
+                    style={{
+                      gridColumnStart:
+                        index === 0 ? ((new Date(date).getUTCDay() + 6) % 7) + 1 : undefined,
+                    }}
+                  >
+                    <span
+                      className="absolute inset-0 rounded bg-accent"
+                      style={{ opacity: views ? 0.1 + (0.32 * views) / busiest.views : 0 }}
+                    />
+                    <span className="relative">{Number(date.slice(-2))}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+                Less{" "}
+                {[0, 0.1, 0.2, 0.3, 0.42].map((opacity) => (
+                  <span key={opacity} className="size-3 rounded-sm bg-surface-raised">
+                    <span className="block size-full rounded-sm bg-accent" style={{ opacity }} />
+                  </span>
+                ))}{" "}
+                More
+              </div>
+            </>
+          ) : (
+            <EmptyState>No page views in this period.</EmptyState>
+          )}
+        </article>
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight">Where visitors came from</h2>
+            <h2 className="text-base font-semibold tracking-tight">Where visitors came from</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Up to 100 referring sites · {periodLabel}
             </p>
@@ -390,10 +398,10 @@ export default async function AnalyticsPage({
         </article>
       </section>
 
-      <section className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
+      <section className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight">Most clicked links</h2>
+            <h2 className="text-base font-semibold tracking-tight">Most clicked links</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               See what visitors choose to open (up to 100 links)
             </p>
@@ -465,10 +473,10 @@ export default async function AnalyticsPage({
         )}
       </section>
 
-      <section className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
+      <section className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight">Short link redirects</h2>
+            <h2 className="text-base font-semibold tracking-tight">Short link redirects</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               Up to 100 links, separate from clicks on your profile
             </p>
@@ -516,46 +524,6 @@ export default async function AnalyticsPage({
         block.
       </p>
     </main>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  detail,
-  icon,
-  decimals,
-  suffix,
-  animateOnMount,
-}: {
-  label: string;
-  value: number | null;
-  decimals?: number;
-  suffix?: string;
-  animateOnMount?: boolean;
-  detail: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <article className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <span className="text-accent">{icon}</span>
-      </div>
-      <p className="mt-4 text-3xl font-semibold tracking-[-.045em] tabular-nums">
-        {value === null ? (
-          "—"
-        ) : (
-          <DashboardNumber
-            value={value}
-            decimals={decimals}
-            suffix={suffix}
-            animateOnMount={animateOnMount}
-          />
-        )}
-      </p>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">{detail}</p>
-    </article>
   );
 }
 
