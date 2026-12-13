@@ -1,3 +1,4 @@
+import { editTarget, type EditProfileItem } from "./profile-edit-target";
 import type { CSSProperties } from "react";
 import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import { ProfileLinkGroups, ProfileGroupedLink } from "@/components/profile-link-groups";
@@ -27,11 +28,13 @@ export function PublicProfile({
   marketingHref,
   profileUrl,
   preview = false,
+  onEdit,
 }: {
   profile: PublishedProfile;
   marketingHref: string;
   profileUrl?: string;
   preview?: boolean;
+  onEdit?: EditProfileItem;
 }) {
   const { document } = profile;
   const light = hasLightBackground(document.theme.background);
@@ -137,11 +140,17 @@ export function PublicProfile({
           <div className="profile-viewport">
             <div className="profile-body" data-image={Boolean(document.profile.avatar)}>
               <ProfileScrollBar profile={document.profile} />
-              <ProfileHero profile={document.profile} theme={document.theme} preview={preview} />
+              <ProfileHero
+                onEdit={onEdit}
+                profile={document.profile}
+                theme={document.theme}
+                preview={preview}
+              />
               <div className="profile-content relative mx-auto w-full max-w-xl">
                 {socialCount > 0 && (
                   <ProfileSocialLinks
                     blocks={socialBlocks}
+                    onEdit={onEdit}
                     username={profile.username}
                     analyticsEnabled={profile.analyticsEnabled}
                     preview={preview}
@@ -210,7 +219,17 @@ export function PublicProfile({
                           <ProfileGroupedLink key={block.id} groupId={block.data.groupId}>
                             <MotionProfileItem delay={delay}>
                               {preview ? (
-                                <span data-glass-host="" className="profile-link" style={style}>
+                                <span
+                                  {...editTarget(
+                                    onEdit,
+                                    block.data.title || "link",
+                                    block.id,
+                                    "title",
+                                  )}
+                                  data-glass-host=""
+                                  className="profile-link"
+                                  style={style}
+                                >
                                   {content}
                                 </span>
                               ) : block.data.promoCode ? (
@@ -260,6 +279,12 @@ export function PublicProfile({
                           <ProfileGroupedLink key={block.id} groupId={block.data.groupId}>
                             <MotionProfileItem delay={delay}>
                               <Heading
+                                {...editTarget(
+                                  onEdit,
+                                  block.data.text || "heading",
+                                  block.id,
+                                  "text",
+                                )}
                                 className={`px-2 pt-5 pb-1 font-semibold tracking-tight [overflow-wrap:anywhere] ${block.data.level === 3 ? "text-base leading-6" : "text-xl leading-7"}`}
                                 style={{
                                   backgroundColor: block.style.background,
@@ -284,6 +309,7 @@ export function PublicProfile({
                         return (
                           <MotionProfileItem key={block.id} delay={delay}>
                             <p
+                              {...editTarget(onEdit, block.data.text || "text", block.id, "text")}
                               className="whitespace-pre-wrap px-1 py-2 text-[15px] font-medium leading-7 opacity-90 [overflow-wrap:anywhere]"
                               style={{
                                 backgroundColor: block.style.background,
@@ -316,6 +342,7 @@ export function PublicProfile({
                         return (
                           <MotionProfileItem key={block.id} delay={delay}>
                             <figure
+                              {...editTarget(onEdit, block.data.alt || "image", block.id, "src")}
                               className="overflow-hidden"
                               style={{
                                 borderRadius: borderRadiusFor(

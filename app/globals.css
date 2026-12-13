@@ -1027,3 +1027,23 @@ body {
   color: var(--muted);
 }
 .design-option[open] summary::after { transform: rotate(225deg); }
+
+.editor-canvas {
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+[data-edit-target] {
+  cursor: pointer;
+  outline-offset: 3px;
+}
+[data-edit-target]:focus-visible {
+  outline: 2px solid #569cff;
+  box-shadow: 0 0 0 3px white;
+}
+@media (hover: hover) {
+  [data-edit-target]:hover {
+    outline: 2px solid #569cff;
+    box-shadow: 0 0 0 3px white;
+  }
+}

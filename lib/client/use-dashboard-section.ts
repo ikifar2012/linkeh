@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** Keep editor tabs, command links and browser history in sync without jumping to a hidden panel. */
 export function useDashboardSection(sections: readonly string[]) {
@@ -19,15 +19,18 @@ export function useDashboardSection(sections: readonly string[]) {
     };
   }, [sections]);
 
-  function selectSection(next: string) {
-    if (!sections.includes(next)) return;
-    setSection(next);
-    if (window.location.hash === `#${next}`) return;
-    const oldURL = window.location.href;
-    window.history.pushState(window.history.state, "", `#${next}`);
-    window.dispatchEvent(
-      new HashChangeEvent("hashchange", { oldURL, newURL: window.location.href }),
-    );
-  }
+  const selectSection = useCallback(
+    (next: string) => {
+      if (!sections.includes(next)) return;
+      setSection(next);
+      if (window.location.hash === `#${next}`) return;
+      const oldURL = window.location.href;
+      window.history.pushState(window.history.state, "", `#${next}`);
+      window.dispatchEvent(
+        new HashChangeEvent("hashchange", { oldURL, newURL: window.location.href }),
+      );
+    },
+    [sections],
+  );
   return [section, selectSection] as const;
 }

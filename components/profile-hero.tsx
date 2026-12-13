@@ -1,3 +1,4 @@
+import { editTarget, type EditProfileItem } from "./profile-edit-target";
 import type { ProfileDocument } from "@/lib/profile/schema";
 import { MotionProfileItem } from "@/components/motion-profile-link";
 import { ProfileScrollFrost } from "@/components/profile-scroll";
@@ -6,11 +7,13 @@ import { ProfileScrollFrost } from "@/components/profile-scroll";
 export function ProfileHero({
   profile,
   theme,
+  onEdit,
   compact = false,
   preview = false,
 }: {
   profile: ProfileDocument["profile"];
   theme: ProfileDocument["theme"];
+  onEdit?: EditProfileItem;
   compact?: boolean;
   preview?: boolean;
 }) {
@@ -18,6 +21,7 @@ export function ProfileHero({
   const imagePosition = `${profile.avatarPosition?.x ?? 50}% ${profile.avatarPosition?.y ?? 20}%`;
   return (
     <header
+      {...editTarget(onEdit, "profile details")}
       data-image={Boolean(profile.avatar)}
       data-compact={compact || undefined}
       className="profile-hero relative isolate mx-auto flex w-[calc(100%_-_2rem)] max-w-2xl flex-col justify-end overflow-hidden rounded-t-[2rem]"

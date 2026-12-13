@@ -21,6 +21,8 @@ import {
 type FieldError = { blockId: string; field: string; message: string };
 export default function BlockList({
   group,
+  selection,
+  setSelection,
   document,
   blocks,
   setDocument,
@@ -35,6 +37,8 @@ export default function BlockList({
   uploadAsset,
   createId,
 }: {
+  setSelection: (value: null) => void;
+  selection: { id: string; field: string } | null;
   group: "socials" | "content";
   document: ProfileDocument;
   blocks: ProfileBlock[];
@@ -96,6 +100,8 @@ export default function BlockList({
             <SortableBlock
               key={block.id}
               block={block}
+              setSelection={setSelection}
+              selection={selection?.id === block.id ? selection : null}
               linkGroups={document.linkGroups ?? []}
               theme={document.theme}
               busy={busy}

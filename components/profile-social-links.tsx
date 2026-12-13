@@ -1,3 +1,4 @@
+import { editTarget, type EditProfileItem } from "./profile-edit-target";
 import type { CSSProperties } from "react";
 import { borderRadiusFor, resolveGlassSettings } from "@/lib/profile/theme";
 import type { ProfileBlock, ProfileDocument } from "@/lib/profile/schema";
@@ -14,12 +15,14 @@ export function ProfileSocialLinks({
   analyticsEnabled,
   preview,
   theme,
+  onEdit,
 }: {
   blocks: SocialBlock[];
   username: string;
   analyticsEnabled: boolean;
   preview: boolean;
   theme: ProfileDocument["theme"];
+  onEdit?: EditProfileItem;
 }) {
   const visible = blocks.filter(
     (block) => block.enabled && block.data.items.some((item) => item.url),
@@ -88,6 +91,12 @@ export function ProfileSocialLinks({
                     className={className}
                     style={style}
                     aria-label={label}
+                    {...editTarget(
+                      onEdit,
+                      label,
+                      block.id,
+                      `items.${block.data.items.indexOf(item)}.url`,
+                    )}
                     title={label}
                   >
                     {icon}
