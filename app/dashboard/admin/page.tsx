@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import { env } from "cloudflare:workers";
 import Search from "lucide-react/icons/search";
 import Users from "lucide-react/icons/users";
@@ -315,9 +316,9 @@ export default async function AdminPage({
                       <form action={refreshSubscriber}>
                         {contextFields}
                         <input type="hidden" name="userId" value={row.id} />
-                        <button type="submit" className={button}>
+                        <SubmitButton pendingLabel="Refreshing…" variant="secondary">
                           Refresh Stripe status
-                        </button>
+                        </SubmitButton>
                       </form>
                     )}
                   </div>

@@ -13,6 +13,7 @@ import {
   HomeHeroAction,
   HomeFooterActions,
 } from "@/components/home-session";
+import { HomeExample } from "@/components/home-example";
 import { HomeHero } from "@/components/home-hero";
 import { PublicProfile } from "@/components/public-profile";
 import {
@@ -84,40 +85,22 @@ export default async function Home() {
           </div>
         </header>
         <HomeHero>
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20">
-            <div className="mx-auto w-full min-w-0 max-w-lg text-center lg:mr-0">
-              <h1 className="home-enter home-enter-heading text-[clamp(2.75rem,12vw,5.5rem)] font-semibold leading-[1.02] tracking-[-.065em]">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1.18fr_1fr] lg:gap-16">
+            <div className="mx-auto w-full min-w-0 max-w-xl text-center lg:ml-0 lg:text-left">
+              <h1 className="home-enter home-enter-heading text-[clamp(2.8rem,10.5vw,5.75rem)] font-semibold leading-[1.02] tracking-[-.065em]">
                 A little link.
-                <br />A lot of you.
+                <br />
+                <span className="text-[#a9cdf7]">A lot of you.</span>
               </h1>
-              <p className="home-enter home-enter-copy mx-auto mt-5 max-w-md text-pretty text-base leading-6 sm:mt-6 sm:text-lg sm:leading-7 text-white/70">
-                Put your links, photos, and writing on one page. Pick your colors and fonts, connect
-                your own domain, and see what people click.
+              <p className="home-enter home-enter-copy mx-auto mt-5 max-w-md lg:ml-0 text-pretty text-base leading-6 sm:mt-6 sm:text-lg sm:leading-7 text-white/70">
+                Give your links, photos and writing a home. Make it yours with a custom domain and
+                see what people click.
               </p>
               <div className="home-enter home-enter-action">
                 <HomeHeroAction />
               </div>
             </div>
-            <aside
-              aria-label="Example Linkeh profile"
-              className="home-enter mx-auto w-full max-w-[26rem] rounded-[2.5rem] border border-white/20 bg-white/5 p-2 shadow-2xl lg:order-first"
-            >
-              <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black text-center">
-                <a
-                  href="https://mstep.link/"
-                  className="block border-b border-white/10 bg-white/5 py-4 text-sm font-medium hover:bg-white/10"
-                >
-                  mstep.link <span aria-hidden="true">↗</span>
-                </a>
-                <iframe
-                  src="https://mstep.link/?preview=home"
-                  title="Live preview of mstep.link"
-                  loading="lazy"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                  className="block h-[clamp(32rem,72svh,46rem)] w-full border-0"
-                />
-              </div>
-            </aside>
+            <HomeExample />
           </div>
         </HomeHero>
         <footer className="border-t border-white/10 bg-canvas px-6 py-8">
@@ -132,6 +115,12 @@ export default async function Home() {
               aria-label="Footer navigation"
               className="flex flex-wrap gap-x-6 gap-y-1 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"
             >
+              <a href="/about" className="hover:text-ink">
+                About
+              </a>
+              <a href="/contact" className="hover:text-ink">
+                Contact
+              </a>
               {privacyDetails() && (
                 <a href="/privacy" className="hover:text-ink">
                   Privacy

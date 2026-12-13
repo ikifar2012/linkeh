@@ -323,7 +323,9 @@ export default function Onboarding({
     <Dialog>
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="onboarding-header sticky top-14 z-20 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-2 bg-canvas/95 px-4 py-3 sm:-mx-6 sm:px-6 md:top-0 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
-          <span className="text-sm text-muted-foreground">Make your page</span>
+          <span className="text-sm text-muted-foreground">
+            {step === 1 ? "Profile details" : "First link"}
+          </span>
           <div className="flex items-center gap-4">
             <DialogTrigger
               render={<Button variant="secondary" />}
@@ -331,7 +333,7 @@ export default function Onboarding({
             >
               <Eye size={16} aria-hidden="true" /> Preview
             </DialogTrigger>
-            <span className="text-sm tabular-nums text-muted-foreground">{step} / 2</span>
+            <span className="text-sm tabular-nums text-muted-foreground">Step {step} of 2</span>
           </div>
         </div>
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-10">
@@ -348,15 +350,15 @@ export default function Onboarding({
             {step === 1 ? (
               <form onSubmit={(event) => void continueToLink(event)} aria-busy={busy !== null}>
                 <fieldset disabled={busy !== null} className="min-w-0 border-0 p-0">
-                  <p className="text-sm text-muted-foreground">First, the essentials</p>
+                  <p className="text-sm text-muted-foreground">Step 1 of 2</p>
                   <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
-                    Let’s make it yours.
+                    Set up your page
                   </h1>
                   <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
-                    Start with the basics. You can change everything later.
+                    Choose a name and address. You can change both later.
                   </p>
-                  <div className="mt-6 rounded-xl border border-line bg-surface p-4">
-                    <h2 className="text-sm font-medium">Already have a page to bring over?</h2>
+                  <details className="design-option">
+                    <summary>Import an existing page</summary>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
                       Start from a Linktree, or create a page file with an AI agent. You can also
                       start from scratch below.
@@ -384,7 +386,7 @@ export default function Onboarding({
                       </label>
                     </div>
                     <ProfileJsonHelp importLabel="Import page file" />
-                  </div>
+                  </details>
                   <div className="mt-9 space-y-4">
                     <label className="grid gap-2 text-sm font-medium" suppressHydrationWarning>
                       Your name
@@ -518,21 +520,12 @@ export default function Onboarding({
                   Back
                 </Button>
                 <h1 className="mt-7 text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
-                  Where should people go?
+                  Add your first link
                 </h1>
                 <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
-                  Add your first link, or skip this for now. You can add as many as you like later.
+                  Paste a URL to look up its title, or leave both fields blank to skip this step.
                 </p>
                 <div className="mt-9 space-y-4">
-                  <label className="grid gap-2 text-sm font-medium">
-                    Link title
-                    <Input
-                      maxLength={120}
-                      placeholder="My website"
-                      value={linkTitle}
-                      onChange={(event) => setLinkTitle(event.target.value)}
-                    />
-                  </label>
                   <label className="grid gap-2 text-sm font-medium">
                     URL
                     <Input
@@ -548,9 +541,18 @@ export default function Onboarding({
                     <p role="status" className="text-xs text-muted-foreground">
                       {titleStatus === "checking"
                         ? "Looking for the page title…"
-                        : "Couldn’t fetch the title. Enter one above."}
+                        : "Couldn’t fetch the title. Enter one below."}
                     </p>
                   )}
+                  <label className="grid gap-2 text-sm font-medium">
+                    Link title
+                    <Input
+                      maxLength={120}
+                      placeholder="My website"
+                      value={linkTitle}
+                      onChange={(event) => setLinkTitle(event.target.value)}
+                    />
+                  </label>
                 </div>
                 {error && (
                   <p role="alert" className="mt-5 text-sm text-danger">

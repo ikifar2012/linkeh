@@ -38,40 +38,29 @@ export default function SignupForm({
   }
 
   return (
-    <main className="min-h-[100svh] bg-canvas px-4 py-4 text-ink sm:px-8 sm:py-8">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 border-b border-line pb-4">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[-.08em]"
-        >
-          <BrandMark />
-          <span>
-            linkeh<span className="text-accent">.</span>
-          </span>
-        </Link>
-        <span className="text-right text-xs text-muted-foreground">
-          <span className="hidden sm:inline">Creator studio / </span>Create account
-        </span>
-      </header>
-      <section className="mx-auto grid max-w-md items-center gap-7 py-8 sm:gap-10 sm:py-12 lg:min-h-[calc(100svh-9rem)] lg:max-w-6xl lg:grid-cols-[1fr_0.8fr] lg:gap-16">
-        <div className="max-w-xl">
-          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted-foreground">
-            <span className="h-px w-8 bg-accent" /> START WITH YOUR NAME
-          </p>
-          <h1 className="mt-4 text-balance text-4xl sm:mt-6 font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
-            Let’s make it yours.
+    <main className="auth-screen grid min-h-svh place-items-center px-4 py-8 text-ink">
+      <section className="w-full min-w-0 max-w-md">
+        <header className="mb-6 text-center">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[-.08em]"
+          >
+            <BrandMark />
+            <span>
+              linkeh<span className="text-accent">.</span>
+            </span>
+          </Link>
+          <h1 className="mt-5 text-balance text-3xl font-semibold tracking-[-.045em] sm:text-4xl">
+            Create your account
           </h1>
-          <p className="mt-3 max-w-md text-pretty text-base leading-6 sm:mt-5 sm:leading-7 text-muted-foreground">
-            Choose a passkey, then shape a page for the work and people you want to share.
-          </p>
           {username && (
-            <p className="mt-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-accent pl-4 text-sm">
+            <p className="mt-3 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
               <span className="font-semibold break-all">{username.toLowerCase()}.linkeh.ca</span>
-              <span className="text-muted-foreground">is your starting idea</span>
+              <span className="text-muted-foreground">is your preferred address</span>
             </p>
           )}
-        </div>
-        <div className="w-full min-w-0 max-w-md rounded-2xl border border-line bg-surface p-4 min-[375px]:p-5 sm:p-8 lg:justify-self-end">
+        </header>
+        <div className="auth-panel rounded-3xl border border-line bg-surface p-5 sm:p-7">
           <div className="flex items-center gap-3 border-b border-line pb-5">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-contrast">
               <Fingerprint size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -113,7 +102,7 @@ export default function SignupForm({
               .
             </p>
           )}
-          <p className="mt-4 flex flex-wrap items-center gap-x-1.5 border-t border-line pt-2 text-sm text-muted-foreground">
+          <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 border-t border-line pt-2 text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
               className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"

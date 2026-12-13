@@ -32,7 +32,6 @@ import type { AnalyticsSummary } from "@/lib/server/analytics/dashboard";
 import { fetchLinktreeImport } from "@/lib/server/linktree-import";
 import { restorePublishedDraftForUser } from "@/lib/server/profile/editor";
 import { getAccess } from "@/lib/server/billing/paid-access";
-import { getBillingAccount } from "@/lib/server/billing/billing-accounts";
 
 const db = drizzle(env.DB);
 
@@ -141,11 +140,11 @@ export async function connectCustomDomain(
 }
 
 export async function subscriptionStatus(userId: string): Promise<AgentResult<unknown>> {
-  const [access, account] = await Promise.all([getAccess(userId), getBillingAccount(userId)]);
+  const access = await getAccess(userId);
   return {
     ok: true,
     data: {
-      subscriptionStatus: account?.status ?? "none",
+      subscriptionStatus: access.account?.status ?? "none",
       subscribed: access.subscribed,
       trialExpiresAt: access.trialExpiresAt,
       administratorAccess: access.admin,

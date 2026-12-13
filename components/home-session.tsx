@@ -126,26 +126,14 @@ export function HomeNavAction() {
 
 export function HomeHeroAction() {
   const { signedIn, loading, dashboardUrl } = useContext(HomeSession);
-  if (loading)
+  // A slow session response must never discard a username already being entered.
+  const [editing, setEditing] = useState(false);
+  if (loading || !signedIn || editing)
     return (
-      <div className="mt-12 min-h-48" role="status">
-        <span className="sr-only">Loading your account</span>
-        <noscript>
-          <a
-            href="/signup"
-            className="home-address-button inline-flex rounded-full bg-accent px-7 py-3.5 text-sm font-semibold text-accent-contrast"
-          >
-            Get started
-          </a>
-        </noscript>
-      </div>
-    );
-  if (!signedIn)
-    return (
-      <>
+      <div onFocusCapture={() => setEditing(true)}>
         <HomeAddress />
         <p className="mt-4 text-xs text-muted-foreground">Free to start · No code needed</p>
-      </>
+      </div>
     );
   return (
     <div className="mt-12">

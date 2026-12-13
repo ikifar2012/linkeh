@@ -168,7 +168,7 @@ export function SortableBlock({
           className="min-h-11 min-w-0 flex-1 !justify-start gap-3 rounded-lg px-0 text-left"
         >
           {block.type !== "socials" && (
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
+            <span className="hidden min-[420px]:grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted-foreground">
               {block.type === "link" ? (
                 <LinkIcon
                   url={block.data.url}

@@ -83,13 +83,13 @@ export default async function SupportAccountPage({
                 href={creatorAddress(page.username, env.BASE_DOMAIN, env.APP_URL)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm hover:bg-surface-raised"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm hover:bg-surface-raised"
               >
                 Open page <ExternalLink size={14} aria-hidden="true" />
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </div>
-            <div className="mt-5 grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-2">
+            <div className="mt-5 grid gap-4 border-t border-line pt-5 text-sm grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
               <div>
                 <p className="text-xs text-muted-foreground">Short links</p>
                 <p className="mt-1">
@@ -140,7 +140,7 @@ export default async function SupportAccountPage({
                   <Link
                     href={`/dashboard/admin/${encodeURIComponent(userId)}?domain=${encodeURIComponent(page.domainId!)}`}
                     prefetch={false}
-                    className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised"
+                    className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-surface-raised"
                   >
                     Check Cloudflare status
                   </Link>

@@ -368,16 +368,22 @@ export default function DomainManager({
       // The next tick or a manual check will retry.
     }
   });
+  const canPoll = state.ok && state.canAdd && (!setup || !!details);
   useEffect(() => {
-    if (!pendingId || !details) return;
+    if (!pendingId || !canPoll) return;
+    let checking = false;
     const started = Date.now();
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - started > 20 * 60_000) return window.clearInterval(timer);
-      void poll(pendingId);
+      if (checking) return;
+      checking = true;
+      void poll(pendingId).finally(() => {
+        checking = false;
+      });
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [pendingId, details]);
+  }, [pendingId, canPoll]);
   async function copyRecords(records: DnsEntry[]) {
     const text = records
       .map((record) => `${record.type}\t${record.name}\t${record.value}`)

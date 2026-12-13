@@ -40,34 +40,23 @@ export default function LoginForm({
   }
 
   return (
-    <main className="min-h-[100svh] bg-canvas px-4 py-4 text-ink sm:px-8 sm:py-8">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 border-b border-line pb-4">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[-.08em]"
-        >
-          <BrandMark />
-          <span>
-            linkeh<span className="text-accent">.</span>
-          </span>
-        </Link>
-        <span className="text-right text-xs text-muted-foreground">
-          <span className="hidden sm:inline">Creator studio / </span>Sign in
-        </span>
-      </header>
-      <section className="mx-auto grid max-w-md items-center gap-7 py-8 sm:gap-10 sm:py-12 lg:min-h-[calc(100svh-9rem)] lg:max-w-6xl lg:grid-cols-[1fr_0.8fr] lg:gap-16">
-        <div className="max-w-xl">
-          <p className="flex items-center gap-3 text-xs font-semibold tracking-[.12em] text-muted-foreground">
-            <span className="h-px w-8 bg-accent" /> YOUR SPACE IS HERE
-          </p>
-          <h1 className="mt-4 text-balance text-4xl sm:mt-6 font-semibold leading-[1.02] tracking-[-.06em] sm:text-6xl">
-            Welcome back.
+    <main className="auth-screen grid min-h-svh place-items-center px-4 py-8 text-ink">
+      <section className="w-full min-w-0 max-w-md">
+        <header className="mb-6 text-center">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[-.08em]"
+          >
+            <BrandMark />
+            <span>
+              linkeh<span className="text-accent">.</span>
+            </span>
+          </Link>
+          <h1 className="mt-5 text-balance text-3xl font-semibold tracking-[-.045em] sm:text-4xl">
+            Welcome back
           </h1>
-          <p className="mt-3 max-w-md text-pretty text-base leading-6 sm:mt-5 sm:leading-7 text-muted-foreground">
-            Pick up where you left off and keep your page feeling like you.
-          </p>
-        </div>
-        <div className="w-full min-w-0 max-w-md rounded-2xl border border-line bg-surface p-4 min-[375px]:p-5 sm:p-8 lg:justify-self-end">
+        </header>
+        <div className="auth-panel rounded-3xl border border-line bg-surface p-5 sm:p-7">
           <div className="flex items-center gap-3 border-b border-line pb-5">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-contrast">
               <Fingerprint size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -103,7 +92,7 @@ export default function LoginForm({
               {error}
             </p>
           )}
-          <p className="mt-4 flex flex-wrap items-center gap-x-1.5 border-t border-line pt-2 text-sm text-muted-foreground">
+          <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 border-t border-line pt-2 text-sm text-muted-foreground">
             New to Linkeh?{" "}
             <Link
               className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"

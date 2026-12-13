@@ -86,7 +86,7 @@ export default function DraftRecovery({
   return (
     <main className="mx-auto max-w-2xl p-6 sm:p-10">
       <p className="text-sm text-muted-foreground">Your profile</p>
-      <h1 className="mt-3 text-3xl font-medium tracking-[-.05em]">Let’s protect your work.</h1>
+      <h1 className="mt-3 text-3xl font-medium tracking-[-.05em]">Recover your draft</h1>
       <p className="mt-4 text-sm leading-6 text-muted-foreground">
         {recovery.raw === null
           ? "We couldn’t find your draft. It hasn’t been replaced with an empty page."
@@ -145,7 +145,7 @@ export default function DraftRecovery({
       )}
       <Link
         href="/dashboard"
-        className="mt-8 inline-block text-sm text-muted-foreground underline underline-offset-4"
+        className="mt-6 inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4"
       >
         Back to your studio
       </Link>

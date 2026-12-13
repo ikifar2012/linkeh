@@ -13,6 +13,7 @@ export default async function ConnectDomainPage() {
       >
         <ArrowLeft size={16} aria-hidden="true" /> Back to domains
       </Link>
+      <h1 className="my-4 text-2xl font-semibold tracking-tight">Domain setup</h1>
       <DomainManager key={initial.ok ? initial.profileId : "none"} initial={initial} setup />
     </main>
   );

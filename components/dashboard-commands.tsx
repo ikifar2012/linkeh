@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { SettingsIcon } from "@/components/animated-icons/settings";
 import { SearchIcon } from "@/components/ui/search";
 import { LayoutPanelTopIcon } from "@/components/animated-icons/layout-panel-top";
 
@@ -115,6 +116,11 @@ export function DashboardCommands({ admin, children }: { admin: boolean; childre
               </Command.Empty>
               {[
                 ...dashboardDestinations(admin),
+                ["Manage passkeys", "/dashboard/settings#passkeys", SettingsIcon] as const,
+                ["Signed-in devices", "/dashboard/settings#sessions", SettingsIcon] as const,
+                ["Privacy and tracking", "/dashboard/settings#privacy", SettingsIcon] as const,
+                ["Manage agent tokens", "/dashboard/agents#tokens", SettingsIcon] as const,
+                ["Connect a domain", "/dashboard/domains/connect", LayoutPanelTopIcon] as const,
                 ["Create another page", "/dashboard/pages/new", LayoutPanelTopIcon] as const,
               ].map(([label, href, Icon]) => {
                 const Anchor = href.startsWith(pathname + "#") ? "a" : Link;
@@ -125,10 +131,10 @@ export function DashboardCommands({ admin, children }: { admin: boolean; childre
                     value={label}
                     keywords={[
                       href.split("/").at(-1)!,
-                      ...(label === "Appearance"
-                        ? ["design", "theme"]
-                        : label === "Links & blocks"
-                          ? ["content"]
+                      ...(label === "Design"
+                        ? ["appearance", "theme"]
+                        : label === "Links & content"
+                          ? ["blocks"]
                           : []),
                     ]}
                   >

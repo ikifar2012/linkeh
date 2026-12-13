@@ -171,35 +171,13 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
           <BotMessageSquareIcon size={19} aria-hidden="true" />
         </span>
         <h2 id="agent-tokens-heading" className="font-medium">
-          Connect agents and manage access
+          Connect a chat app
         </h2>
       </div>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-        Let an AI agent manage your page for you, so you never have to edit links by hand.
-      </p>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-        <strong className="font-medium text-ink">Chat apps (Claude, ChatGPT):</strong> add the MCP
-        URL below as a custom connector and approve the sign-in. No token needed. ChatGPT only
-        allows custom connectors on some plans.
-      </p>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-        <strong className="font-medium text-ink">Meta Muse:</strong> ask Muse to build a connector
-        for the MCP URL below and paste a token below when it asks for a bearer token.
+        In Claude or ChatGPT, add the URL below as a custom connector and approve the sign-in. You
+        don’t need an API token. Some ChatGPT plans don’t support custom connectors.
       </p>
-      <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-        <strong className="font-medium text-ink">Coding agents and scripts:</strong>
-      </p>
-      <ol className="mt-1 grid max-w-xl list-decimal gap-1.5 pl-5 text-sm leading-6 text-muted-foreground">
-        <li>Create a token below and copy it. It is shown only once.</li>
-        <li>
-          Add the server below to an MCP client that supports custom headers (Claude Code, Cursor,
-          VS Code, Codex), or call the REST API.
-        </li>
-        <li>
-          Ask in plain language, for example: “Add https://example.com to my Linkeh page as ‘My
-          site’” or “Make a short link called summer that points to https://example.com/sale”.
-        </li>
-      </ol>
       <div className="mt-4 max-w-xl rounded-lg border border-line p-3">
         <p className="text-sm font-medium">MCP server</p>
         <code className="mt-1 block break-all text-sm">{mcpUrl}</code>
@@ -216,42 +194,60 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
           with the same token.
         </p>
       </div>
-      <div className="mt-6 grid gap-4 xl:grid-cols-3">
-        {[
-          {
-            title: "MCP connection setup",
-            value: mcpInstructions,
-            label: "Copy MCP setup instructions",
-          },
-          {
-            title: "Instructions for your agent",
-            value: agentInstructions,
-            label: "Copy agent instructions",
-          },
-          { title: "REST API setup", value: restInstructions, label: "Copy REST API instructions" },
-        ].map((item) => (
-          <section
-            key={item.title}
-            className="flex min-w-0 flex-col rounded-xl border border-line p-4"
-          >
-            <h3 className="text-sm font-medium">{item.title}</h3>
-            <pre className="mt-3 max-h-44 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
-              {item.value}
-            </pre>
-            <div className="mt-3">
-              <CopyButton value={item.value} label={item.label} />
-            </div>
-          </section>
-        ))}
-      </div>
-      <p className="mt-4 max-w-xl text-xs leading-5 text-muted-foreground">
+      <details className="design-option">
+        <summary>Set up a coding agent, script or Meta Muse</summary>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+          Create a token below, then copy the configuration into your MCP client or use the REST
+          API. For Meta Muse, ask it to build a connector for the MCP URL, then provide your token
+          in its bearer token field.
+        </p>
+        <div className="mt-4 grid gap-4 pb-5 xl:grid-cols-3">
+          {[
+            {
+              title: "MCP connection setup",
+              value: mcpInstructions,
+              label: "Copy MCP setup instructions",
+            },
+            {
+              title: "Instructions for your agent",
+              value: agentInstructions,
+              label: "Copy agent instructions",
+            },
+            {
+              title: "REST API setup",
+              value: restInstructions,
+              label: "Copy REST API instructions",
+            },
+          ].map((item) => (
+            <section
+              key={item.title}
+              className="flex min-w-0 flex-col rounded-xl border border-line p-4"
+            >
+              <h3 className="text-sm font-medium">{item.title}</h3>
+              <pre className="mt-3 max-h-44 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
+                {item.value}
+              </pre>
+              <div className="mt-3">
+                <CopyButton value={item.value} label={item.label} />
+              </div>
+            </section>
+          ))}
+        </div>
+      </details>
+      <h2 id="tokens" className="mt-4 scroll-mt-20 border-t border-line pt-6 font-semibold">
+        API tokens
+      </h2>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
         Agents can manage profile content, tabs, short links, custom domains, and analytics, and
         check subscription status. Short links, domains, and analytics require eligible paid access.
         Changes to a published page can publish any other unpublished edits. Each token has full
         access to your pages and is limited to 60 requests a minute, so treat it like a password and
         revoke it if it leaks.
       </p>
-      <form className="mt-4 flex max-w-md flex-wrap gap-3" onSubmit={create}>
+      <form
+        className="mt-4 grid max-w-lg gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+        onSubmit={create}
+      >
         <label className="sr-only" htmlFor="agent-token-name">
           Token name
         </label>
@@ -264,7 +260,7 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
           className="min-w-0 flex-1"
         />
         <Button type="submit" disabled={busy || !name.trim()}>
-          Create token
+          {busy ? "Working…" : "Create token"}
         </Button>
       </form>
       {fresh && (

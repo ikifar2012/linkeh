@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import Globe from "lucide-react/icons/globe";
 import Link2 from "lucide-react/icons/link-2";
 import ChartLine from "lucide-react/icons/chart-line";
@@ -6,7 +7,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/server/auth";
 import { getAccess } from "@/lib/server/billing/paid-access";
-import { getBillingAccount } from "@/lib/server/billing/billing-accounts";
 import { pendingOrder } from "@/lib/server/billing/checkout";
 import { cancelCheckout, checkout, portal } from "./actions";
 
@@ -23,12 +23,12 @@ export default async function BillingPage({
 }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login?next=/dashboard/billing");
-  const [access, params, customer, order] = await Promise.all([
+  const [access, params, order] = await Promise.all([
     getAccess(session.user.id),
     searchParams,
-    getBillingAccount(session.user.id),
     pendingOrder(session.user.id),
   ]);
+  const customer = access.account;
   const paid = access.allowed;
   const canSubscribe = !access.admin && !access.subscribed;
   return (
@@ -163,24 +163,17 @@ export default async function BillingPage({
               <div className="mt-3 flex flex-wrap gap-3">
                 {canSubscribe && (
                   <form action={checkout}>
-                    <button
-                      type="submit"
-                      name="interval"
-                      value={order.interval}
-                      className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
-                    >
+                    <input type="hidden" name="interval" value={order.interval} />
+                    <SubmitButton variant="primary" className="" pendingLabel="Opening checkout…">
                       Resume checkout
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
                 {order.stripeSessionId && (
                   <form action={cancelCheckout}>
-                    <button
-                      type="submit"
-                      className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium"
-                    >
+                    <SubmitButton variant="secondary" className="" pendingLabel="Closing…">
                       Close checkout
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </div>
@@ -200,14 +193,14 @@ export default async function BillingPage({
                     <span className="text-sm text-muted-foreground"> / month</span>
                   </p>
                   <p className="mt-2 flex-1 text-sm text-muted-foreground">Billed monthly</p>
-                  <button
-                    name="interval"
-                    value="month"
-                    className="mt-6 min-h-11 w-full rounded-lg border border-line bg-surface-raised px-4 py-2 text-sm font-medium hover:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    type="submit"
+                  <input type="hidden" name="interval" value="month" />
+                  <SubmitButton
+                    variant="secondary"
+                    className="mt-6 w-full"
+                    pendingLabel="Opening checkout…"
                   >
                     Choose monthly
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form
                   action={checkout}
@@ -222,14 +215,14 @@ export default async function BillingPage({
                     <span className="text-sm text-muted-foreground"> / year</span>
                   </p>
                   <p className="mt-2 flex-1 text-sm text-muted-foreground">Billed yearly</p>
-                  <button
-                    name="interval"
-                    value="year"
-                    className="mt-6 min-h-11 w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-contrast hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    type="submit"
+                  <input type="hidden" name="interval" value="year" />
+                  <SubmitButton
+                    variant="primary"
+                    className="mt-6 w-full"
+                    pendingLabel="Opening checkout…"
                   >
                     Choose yearly
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
@@ -240,12 +233,9 @@ export default async function BillingPage({
           )}
           {customer && (
             <form action={portal}>
-              <button
-                className="mt-5 min-h-11 rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                type="submit"
-              >
+              <SubmitButton variant="secondary" className="mt-5" pendingLabel="Opening billing…">
                 Manage billing
-              </button>
+              </SubmitButton>
             </form>
           )}
         </section>

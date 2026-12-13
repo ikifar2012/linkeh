@@ -7,6 +7,7 @@ import { env } from "cloudflare:workers";
 import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
 import { auth } from "@/lib/server/auth";
 import { domainClient } from "@/lib/server/domains/domain-client";
+import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { hasDomainAccess } from "@/lib/server/domains/domain-access";
 import { ownershipRecordExists } from "@/lib/server/domains/ownership-record";
 import { domainConnectConfigured, ownershipConnectUrl } from "@/lib/server/domains/connect";
@@ -63,7 +64,10 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   const profile = await ownedProfile();
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
-  const rows = await db.select().from(customDomains).where(eq(customDomains.profileId, profile.id));
+  const [rows, canAdd] = await Promise.all([
+    db.select().from(customDomains).where(eq(customDomains.profileId, profile.id)),
+    hasPaidAccess(profile.ownerId),
+  ]);
   let initialDetails: {
     status: Awaited<ReturnType<ReturnType<typeof domainClient>["get"]>>["status"];
     records: Awaited<ReturnType<ReturnType<typeof domainClient>["get"]>>["records"];
@@ -101,7 +105,7 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
     cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
     initialDetails,
     providerDetailsError,
-    canAdd: await hasDomainAccess(profile.id),
+    canAdd,
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
       id: row.id,

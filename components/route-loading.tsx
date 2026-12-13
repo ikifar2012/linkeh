@@ -85,49 +85,10 @@ function ArticleLoading() {
   );
 }
 
-function AuthSplitLoading() {
-  return (
-    <main
-      aria-label="Loading sign-in page"
-      aria-busy="true"
-      className="min-h-[100svh] bg-canvas px-4 py-4 text-ink sm:px-8 sm:py-8"
-    >
-      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
-        <Bar className="h-7 w-28" />
-        <Bar className="h-3 w-36" />
-      </header>
-      <section className="mx-auto grid max-w-md items-center gap-7 py-8 sm:gap-10 sm:py-12 lg:min-h-[calc(100svh-9rem)] lg:max-w-6xl lg:grid-cols-[1fr_0.8fr] lg:gap-16">
-        <div className="max-w-xl">
-          <Bar className="h-3 w-40" />
-          <Bar className="mt-4 h-16 w-full max-w-lg rounded-xl sm:h-28" />
-          <Bar className="mt-5 h-4 w-full max-w-md" />
-          <Bar className="mt-3 h-4 w-4/5 max-w-sm" />
-          <Bar className="mt-8 h-4 w-48" />
-        </div>
-        <Panel className="w-full max-w-md lg:justify-self-end">
-          <div className="flex items-center gap-3 border-b border-line pb-5">
-            <Bar className="size-10 shrink-0 rounded-full" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Bar className="h-4 w-40" />
-              <Bar className="h-3 w-52 max-w-full" />
-            </div>
-          </div>
-          <div className="mt-6 grid gap-3">
-            <Bar className="h-12 w-full rounded-lg" />
-            <Bar className="h-12 w-full rounded-lg" />
-          </div>
-          <Bar className="mt-5 h-4 w-3/4" />
-          <Bar className="mt-7 h-4 w-full" />
-        </Panel>
-      </section>
-    </main>
-  );
-}
-
 function CardFormLoading({ consent = false }: { consent?: boolean }) {
   return (
     <main
-      aria-label={consent ? "Loading consent page" : "Loading recovery page"}
+      aria-label={consent ? "Loading consent page" : "Loading account form"}
       aria-busy="true"
       className="grid min-h-[100svh] place-items-center bg-canvas px-5 py-10 text-ink"
     >
@@ -255,29 +216,17 @@ function OverviewLoading() {
         </div>
         <Bar className="h-11 w-28 rounded-lg" />
       </header>
-      <div className="grid gap-5 xl:grid-cols-[minmax(320px,1fr)_2fr]">
-        <div className="grid content-start gap-3">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
+        <div className="grid gap-6">
+          <Panel>
+            <Bar className="h-6 w-36" />
+            {[1, 2, 3].map((row) => (
+              <Bar key={row} className="mt-4 h-14 rounded-xl" />
+            ))}
+          </Panel>
           <TrafficLoading />
-          <Bar className="h-11 rounded-lg" />
         </div>
-        <section className="grid min-w-0 overflow-hidden rounded-2xl bg-ink text-canvas lg:grid-cols-2">
-          <div className="flex min-h-[240px] flex-col items-start justify-between gap-7 p-6 sm:p-9">
-            <div>
-              <Bar className="h-4 w-28 bg-canvas/20" />
-              <Bar className="mt-7 h-10 w-full max-w-sm rounded-md bg-canvas/20" />
-              <Bar className="mt-3 h-4 w-full max-w-md bg-canvas/20" />
-            </div>
-            <Bar className="h-10 w-36 rounded-lg bg-canvas/20" />
-          </div>
-          <div className="flex min-h-[220px] items-center justify-center bg-accent px-6 py-8 sm:px-9">
-            <div className="w-full max-w-sm rounded-2xl border border-ink/10 bg-canvas p-5">
-              <Bar className="h-3 w-24" />
-              <Bar className="mt-4 h-6 w-40" />
-              <Bar className="mt-4 h-12 w-full rounded-xl" />
-              <Bar className="mt-3 h-12 w-full rounded-xl" />
-            </div>
-          </div>
-        </section>
+        <Bar className="h-96 rounded-2xl" />
       </div>
     </DashboardShell>
   );
@@ -382,31 +331,12 @@ function SettingsLoading() {
         <Bar className="h-9 w-64 max-w-full rounded-md" />
         <Bar className="mt-3 h-4 w-full max-w-xl" />
       </header>
-      <Panel className="mt-8">
+      <Bar className="mt-5 h-[102px] rounded-xl sm:h-[54px]" />
+      <Panel className="mt-4">
         <Bar className="h-5 w-36" />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field />
-          <Field />
-        </div>
-        <div className="mt-7 border-t border-line pt-6">
-          <Bar className="h-5 w-32" />
-          <Bar className="mt-3 h-4 w-full max-w-md" />
-          <Bar className="mt-4 h-4 w-56" />
-        </div>
+        <Bar className="mt-3 h-4 w-3/4" />
+        <Field />
       </Panel>
-      <div className="mt-10">
-        <Bar className="h-6 w-24" />
-        <Bar className="mt-2 h-4 w-80 max-w-full" />
-      </div>
-      <div className="mt-4 space-y-4">
-        {[0, 1, 2].map((i) => (
-          <Panel key={i}>
-            <Bar className="h-5 w-28" />
-            <Bar className="mt-3 h-4 w-full max-w-lg" />
-            <Bar className="mt-5 h-11 w-32 rounded-lg" />
-          </Panel>
-        ))}
-      </div>
     </main>
   );
 }
@@ -706,7 +636,7 @@ function NewPageLoading() {
 
 const loaders: Record<LoadingKind, () => React.ReactNode> = {
   article: ArticleLoading,
-  authSplit: AuthSplitLoading,
+  authSplit: () => <CardFormLoading />,
   authCard: () => <CardFormLoading />,
   accountSetup: AccountSetupLoading,
   recoverySetup: RecoverySetupLoading,
