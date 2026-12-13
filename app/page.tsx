@@ -70,12 +70,12 @@ export default async function Home() {
         <header className="absolute inset-x-0 top-0 z-20 px-4 pt-4 sm:px-6 sm:pt-6">
           <div className="home-nav mx-auto flex w-full max-w-6xl items-center justify-between rounded-full border border-white/15 gap-2 px-3 py-2.5 sm:px-6">
             <HomeBrand />
-            <nav aria-label="Main navigation" className="flex items-center shrink-0 gap-3 sm:gap-6">
+            <nav aria-label="Main navigation" className="flex items-center shrink-0 gap-1 sm:gap-6">
               <a
                 href="https://github.com/ikifar2012/linkeh"
                 aria-label="Linkeh on GitHub"
                 title="Linkeh on GitHub"
-                className="rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                className="grid size-11 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
               >
                 <GithubIcon />
               </a>
@@ -90,7 +90,7 @@ export default async function Home() {
                 A little link.
                 <br />A lot of you.
               </h1>
-              <p className="home-enter home-enter-copy mx-auto mt-6 max-w-md text-lg leading-7 text-white/70">
+              <p className="home-enter home-enter-copy mx-auto mt-5 max-w-md text-pretty text-base leading-6 sm:mt-6 sm:text-lg sm:leading-7 text-white/70">
                 Put your links, photos, and writing on one page. Pick your colors and fonts, connect
                 your own domain, and see what people click.
               </p>
@@ -128,7 +128,10 @@ export default async function Home() {
               </a>
               <span className="ml-3">A little space for everything you are.</span>
             </div>
-            <nav aria-label="Footer navigation" className="flex flex-wrap gap-6">
+            <nav
+              aria-label="Footer navigation"
+              className="flex flex-wrap gap-x-6 gap-y-1 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center"
+            >
               {privacyDetails() && (
                 <a href="/privacy" className="hover:text-ink">
                   Privacy

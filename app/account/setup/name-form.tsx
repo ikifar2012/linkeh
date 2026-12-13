@@ -68,7 +68,11 @@ export function NameForm({
           />
         </label>
       </div>
-      <Button type="submit" className="mt-5" disabled={busy || !first.trim() || !last.trim()}>
+      <Button
+        type="submit"
+        className="mt-5 w-full sm:w-auto"
+        disabled={busy || !first.trim() || !last.trim()}
+      >
         {busy ? "Saving…" : destination ? "Continue" : "Save name"}
       </Button>
       {error && (

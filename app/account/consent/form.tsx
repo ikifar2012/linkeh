@@ -35,8 +35,8 @@ export default function ConsentForm({
   }
 
   return (
-    <main className="grid min-h-[100svh] place-items-center bg-canvas px-5 py-10 text-ink">
-      <div className="w-full max-w-md rounded-xl border border-line bg-surface p-6 sm:p-8">
+    <main className="grid min-h-[100svh] place-items-center bg-canvas px-4 py-6 sm:py-10 text-ink">
+      <div className="w-full min-w-0 max-w-md rounded-2xl border border-line bg-surface p-5 [overflow-wrap:anywhere] sm:p-8">
         <h1 className="text-2xl font-semibold tracking-[-.04em]">Connect {clientName}?</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           This app wants to act on your Linkeh account. Linkeh has not verified its identity. It

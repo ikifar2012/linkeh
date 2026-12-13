@@ -65,7 +65,7 @@ export function TrafficOverview({ traffic }: { traffic: Traffic | null }) {
             )}
           </div>
         ))}
-        <div className="flex justify-between py-3">
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-3">
           <dt>
             Click rate <span className="text-xs text-muted-foreground">(clicks ÷ views)</span>
           </dt>
@@ -78,7 +78,7 @@ export function TrafficOverview({ traffic }: { traffic: Traffic | null }) {
           </dd>
         </div>
         {shortLinkRedirects !== undefined && (
-          <div className="flex justify-between pt-3">
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 pt-3">
             <dt>Short link redirects</dt>
             <dd className="font-semibold">
               <DashboardNumber value={shortLinkRedirects} />

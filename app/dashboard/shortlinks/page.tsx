@@ -135,14 +135,14 @@ export default async function ShortLinksPage({
         </div>
       ) : (
         <>
-          <section className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
-            <div className="min-w-0 lg:order-2">
+          <section className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
+            <div className="min-w-0 xl:order-2">
               <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-raised">
                     <Link2 size={18} aria-hidden="true" />
                   </span>
-                  <div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <h2 className="font-semibold">Create a short link</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {domain
@@ -203,7 +203,7 @@ export default async function ShortLinksPage({
                 </form>
               </div>
             </div>
-            <div className="min-w-0 lg:order-1">
+            <div className="min-w-0 xl:order-1">
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 className="text-lg font-semibold">Your links</h2>
                 <span className="text-xs text-muted-foreground">

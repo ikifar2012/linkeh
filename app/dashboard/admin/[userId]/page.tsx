@@ -34,21 +34,25 @@ export default async function SupportAccountPage({
     <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pt-10">
       <Link
         href="/dashboard/admin"
-        className="text-sm text-muted-foreground underline underline-offset-4 hover:text-ink"
+        className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-ink"
       >
         Back to subscribers
       </Link>
       <header className="mt-6 border-b border-line pb-7">
         <p className="text-sm text-muted-foreground">Account support</p>
-        <h1 className="mt-2 break-all text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="mt-2 [overflow-wrap:anywhere] text-2xl font-semibold tracking-tight sm:text-3xl">
           {result.account.firstName && result.account.lastName
             ? `${result.account.firstName} ${result.account.lastName}`
             : (result.account.email ?? "No verified recovery email")}
         </h1>
         {result.account.firstName && result.account.lastName && result.account.email && (
-          <p className="mt-2 break-all text-sm text-muted-foreground">{result.account.email}</p>
+          <p className="mt-2 [overflow-wrap:anywhere] text-sm text-muted-foreground">
+            {result.account.email}
+          </p>
         )}
-        <p className="mt-2 break-all text-sm text-muted-foreground">User ID: {result.account.id}</p>
+        <p className="mt-2 [overflow-wrap:anywhere] text-sm text-muted-foreground">
+          User ID: {result.account.id}
+        </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Joined {date(result.account.createdAt.getTime())} UTC
         </p>
@@ -69,7 +73,7 @@ export default async function SupportAccountPage({
           <article key={page.id} className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="break-all text-lg font-medium">@{page.username}</h3>
+                <h3 className="[overflow-wrap:anywhere] text-lg font-medium">@{page.username}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Page status: {page.status} ·{" "}
                   {page.publishedAt ? `Published ${date(page.publishedAt)} UTC` : "Not published"}
@@ -105,7 +109,7 @@ export default async function SupportAccountPage({
               <h4 className="font-medium">Custom domain</h4>
               {page.hostname ? (
                 <>
-                  <p className="mt-2 break-all text-sm">{page.hostname}</p>
+                  <p className="mt-2 [overflow-wrap:anywhere] text-sm">{page.hostname}</p>
                   <p className="mt-2 text-sm text-muted-foreground">
                     Saved status: {page.domainStatus} · Ownership:{" "}
                     {page.domainVerifiedAt
@@ -122,14 +126,14 @@ export default async function SupportAccountPage({
                     current provider status.
                   </p>
                   {!page.domainVerifiedAt && (
-                    <div className="mt-3 break-all rounded-lg border border-line p-3 text-xs leading-5">
+                    <div className="mt-3 [overflow-wrap:anywhere] rounded-lg border border-line p-3 text-xs leading-5">
                       <p className="font-medium">Ownership TXT record</p>
                       <p className="mt-1">Name: _linkeh-verification.{page.hostname}</p>
                       <p>Value: linkeh-verify={page.domainId}</p>
                     </div>
                   )}
                   {page.domainVerifiedAt && cnameTarget && (
-                    <p className="mt-3 break-all text-xs text-muted-foreground">
+                    <p className="mt-3 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                       CNAME target: {cnameTarget}
                     </p>
                   )}
@@ -162,7 +166,7 @@ export default async function SupportAccountPage({
                               <ul className="mt-2 space-y-2">
                                 {checked.records.map((record, index) => (
                                   <li
-                                    className="break-all rounded-lg border border-line p-3 text-xs"
+                                    className="[overflow-wrap:anywhere] rounded-lg border border-line p-3 text-xs"
                                     key={`${record.type}-${record.name}-${index}`}
                                   >
                                     <span className="font-medium">{record.type}</span> {record.name}

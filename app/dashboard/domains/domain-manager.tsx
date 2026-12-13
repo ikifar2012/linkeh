@@ -587,7 +587,7 @@ export default function DomainManager({
                           : "Verification needed"}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="flex min-w-0 flex-wrap gap-2">
                     <Button
                       variant="destructive-ghost"
                       disabled={busy}
@@ -857,7 +857,7 @@ export default function DomainManager({
                       href="https://developers.cloudflare.com/registrar/get-started/enable-dnssec/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-ink hover:text-muted-foreground"
+                      className="inline-flex min-h-11 items-center gap-1 text-ink hover:text-muted-foreground"
                     >
                       Cloudflare DNSSEC guide <ArrowUpRight size={13} aria-hidden="true" />
                       <span className="sr-only"> (opens in a new tab)</span>
@@ -866,7 +866,7 @@ export default function DomainManager({
                       href="https://developers.cloudflare.com/dns/dnssec/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-ink hover:text-muted-foreground"
+                      className="inline-flex min-h-11 items-center gap-1 text-ink hover:text-muted-foreground"
                     >
                       DNSSEC and changing providers <ArrowUpRight size={13} aria-hidden="true" />
                       <span className="sr-only"> (opens in a new tab)</span>

@@ -208,9 +208,10 @@ export default function SettingsForm({
     }
   }
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pt-12">
-      <header className="border-b border-line pb-8">
-        <h1 className="text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Account settings</h1>
+    <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+      <header className="border-b border-line pb-6">
+        <p className="text-sm text-muted-foreground">Creator studio</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Account settings</h1>
         <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
           Manage how you sign in, recover your account, and control your data.
         </p>
@@ -261,7 +262,7 @@ export default function SettingsForm({
       <div className="mt-4 [&>section]:mt-0">
         <section
           id="passkeys"
-          className="mt-4 scroll-mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-6"
+          className="mt-4 scroll-mt-20 md:scroll-mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-6"
         >
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-xl bg-surface-raised text-ink">

@@ -11,12 +11,15 @@ export function RecoveryForm() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   return (
-    <main className="mx-auto flex min-h-[100svh] max-w-lg items-center px-5 py-12">
-      <div className="w-full rounded-xl border border-line bg-surface p-6 sm:p-8">
-        <Link href="/login" className="text-sm text-muted-foreground hover:text-ink">
+    <main className="mx-auto flex min-h-[100svh] max-w-lg items-center px-4 py-6 sm:px-5 sm:py-12">
+      <div className="min-w-0 w-full rounded-2xl border border-line bg-surface p-5 [overflow-wrap:anywhere] sm:p-8">
+        <Link
+          href="/login"
+          className="-mt-2 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-ink"
+        >
           ← Back to sign in
         </Link>
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight">Recover your passkey</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Recover your passkey</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           Enter the recovery email you verified in settings. We’ll send a link to create a new
           passkey.
@@ -51,7 +54,7 @@ export function RecoveryForm() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="min-h-11 rounded-lg border border-line bg-canvas px-3 text-base"
+                className="editor-input"
               />
             </label>
             <Button type="submit" disabled={busy}>

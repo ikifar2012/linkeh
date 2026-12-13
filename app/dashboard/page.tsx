@@ -90,10 +90,10 @@ export default async function DashboardPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-5">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">Creator studio</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Dashboard</h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-[-.04em]">Dashboard</h1>
         </div>
         <Link href="/dashboard/profile" className={buttonVariants("primary")}>
           Edit page <ArrowUpRight size={16} aria-hidden="true" />
@@ -108,7 +108,7 @@ export default async function DashboardPage() {
           </Link>
         </div>
         <section className="grid min-w-0 overflow-hidden rounded-2xl bg-ink text-canvas lg:grid-cols-2">
-          <div className="flex min-h-[240px] flex-col items-start justify-between gap-7 p-6">
+          <div className="flex min-h-[240px] min-w-0 flex-col items-start justify-between gap-7 p-6">
             <div>
               <div className="flex items-center gap-2 text-sm text-canvas/65">
                 <span
@@ -116,7 +116,7 @@ export default async function DashboardPage() {
                 />
                 {status}
               </div>
-              <h2 className="mt-7 max-w-xl text-3xl font-semibold leading-tight tracking-[-.05em] sm:text-4xl">
+              <h2 className="mt-7 max-w-xl text-balance text-3xl font-semibold leading-tight tracking-[-.05em] sm:text-4xl">
                 {nextStep.title}
               </h2>
               <p className="mt-3 max-w-md text-sm leading-6 text-canvas/70">{nextStep.body}</p>

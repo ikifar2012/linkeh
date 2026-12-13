@@ -16,19 +16,27 @@ export default function PrivacyPage() {
   const privacy = privacyDetails();
   if (!privacy) notFound();
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
-      <Link href="/" className="text-sm text-muted-foreground hover:text-ink">
+    <main className="mx-auto max-w-3xl px-5 pt-5 pb-12 [overflow-wrap:anywhere] sm:px-8 sm:py-12">
+      <Link
+        href="/"
+        className="inline-flex min-h-11 items-center rounded-md text-sm text-muted-foreground transition-colors hover:text-ink"
+      >
         ← Back to Linkeh
       </Link>
-      <h1 className="mt-8 text-4xl font-semibold tracking-tight">Privacy at Linkeh</h1>
+      <h1 className="mt-5 text-balance text-3xl font-semibold tracking-[-.04em] sm:mt-8 sm:text-4xl">
+        Privacy at Linkeh
+      </h1>
       <p className="mt-4 text-sm text-muted-foreground">Last updated November 24, 2026</p>
-      <div className="mt-8 space-y-8 text-sm leading-7 text-muted-foreground">
+      <div className="mt-8 space-y-8 divide-y divide-line [&>section:not(:first-child)]:pt-8 text-pretty text-base leading-7 text-muted-foreground">
         <section>
           <h2 className="text-lg font-semibold text-ink">Who we are</h2>
           <p className="mt-2">
             Linkeh is operated by {privacy.operator}. For privacy questions, access or correction
             requests, or help deleting information, contact{" "}
-            <a className="text-ink underline" href={`mailto:${privacy.email}`}>
+            <a
+              className="text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink"
+              href={`mailto:${privacy.email}`}
+            >
               {privacy.email}
             </a>
             .
@@ -71,18 +79,17 @@ export default function PrivacyPage() {
           <p className="mt-2">
             We use Cloudflare for hosting, storage, security and domain services, and Nightmail for
             recovery email delivery. Hark receives a new account’s name and internal account
-            identifier for operator signup notifications; the recovery email address is not sent
-            to Hark. Stripe processes subscription payments and receives your
-            verified recovery email and billing information. Stripe retains customer and transaction
-            records under its own retention practices; free trial grants are recorded with their
-            dates and the administrator who granted or revoked them. A customer record may be reused
-            if you return and verify the same email after deleting your account. When you import a
-            Linktree page, we retrieve the page you request. Linkeh may request a website’s favicon
-            through DuckDuckGo and, if unavailable, Google. Linkeh sends the website’s hostname
-            without the link’s path or query parameters. When a Google Font is
-            first used, Linkeh retrieves and caches its files from Google; visitors load those files
-            from Linkeh. Providers process information to deliver these services and may handle it
-            outside your jurisdiction.
+            identifier for operator signup notifications; the recovery email address is not sent to
+            Hark. Stripe processes subscription payments and receives your verified recovery email
+            and billing information. Stripe retains customer and transaction records under its own
+            retention practices; free trial grants are recorded with their dates and the
+            administrator who granted or revoked them. A customer record may be reused if you return
+            and verify the same email after deleting your account. When you import a Linktree page,
+            we retrieve the page you request. Linkeh may request a website’s favicon through
+            DuckDuckGo and, if unavailable, Google. Linkeh sends the website’s hostname without the
+            link’s path or query parameters. When a Google Font is first used, Linkeh retrieves and
+            caches its files from Google; visitors load those files from Linkeh. Providers process
+            information to deliver these services and may handle it outside your jurisdiction.
           </p>
           <p className="mt-2">
             Your published content is shared with visitors. We may also disclose information when

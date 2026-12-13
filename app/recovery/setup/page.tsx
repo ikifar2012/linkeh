@@ -22,8 +22,8 @@ export default async function RecoverySetup({
   if (recoveryConfigured() && !(await recoverySetupRequired(session.user.id)))
     redirect(destination);
   return (
-    <main className="mx-auto flex min-h-[100svh] max-w-xl items-center px-5 py-12">
-      <div className="w-full">
+    <main className="mx-auto flex min-h-[100svh] max-w-xl items-center px-4 py-6 sm:px-5 sm:py-12">
+      <div className="min-w-0 w-full">
         <p className="text-sm text-muted-foreground">Account setup</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Protect your account</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">

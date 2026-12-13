@@ -230,9 +230,12 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
           },
           { title: "REST API setup", value: restInstructions, label: "Copy REST API instructions" },
         ].map((item) => (
-          <section key={item.title} className="min-w-0 rounded-xl border border-line p-4">
+          <section
+            key={item.title}
+            className="flex min-w-0 flex-col rounded-xl border border-line p-4"
+          >
             <h3 className="text-sm font-medium">{item.title}</h3>
-            <pre className="mt-3 max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
+            <pre className="mt-3 max-h-44 flex-1 overflow-auto overscroll-contain whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface-raised p-3 text-xs leading-5 text-muted-foreground">
               {item.value}
             </pre>
             <div className="mt-3">
