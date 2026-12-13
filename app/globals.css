@@ -1078,6 +1078,7 @@ body {
 }
 .design-option + .design-option { margin-top: 0; }
 .design-option summary {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1088,6 +1089,7 @@ body {
 }
 .design-option summary::-webkit-details-marker { display:none; }
 .design-option summary::after {
+  flex-shrink: 0;
   content:"";
   width: 8px;
   height: 8px;
@@ -1097,7 +1099,7 @@ body {
   transform: rotate(45deg);
   color: var(--muted);
 }
-.design-option[open] summary::after { transform: rotate(225deg); }
+.design-option[open] > summary::after { transform: rotate(225deg); }
 
 .editor-canvas {
   background-color: var(--canvas);

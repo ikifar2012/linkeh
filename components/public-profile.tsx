@@ -7,7 +7,8 @@ import {
   fontFamilyFor,
   hasLightBackground,
   profileGlassStyle,
-  resolveGlassSettings,
+  resolveLinkStyle,
+  groupLinkStyle,
 } from "@/lib/profile/theme";
 import { ProfileLinkGlass } from "@/components/profile-link-glass";
 import { LinkIcon } from "@/components/link-icon";
@@ -26,12 +27,16 @@ export function PublicProfile({
   profileUrl,
   preview = false,
   onEdit,
+  activeGroup,
+  onGroupChange,
 }: {
   profile: PublishedProfile;
   marketingHref: string;
   profileUrl?: string;
   preview?: boolean;
   onEdit?: EditProfileItem;
+  activeGroup?: string;
+  onGroupChange?: (id: string) => void;
 }) {
   const { document } = profile;
   const buttons = document.theme.buttons;
@@ -182,33 +187,34 @@ export function PublicProfile({
                   theme={document.theme}
                 />
               )}
-              <ProfileLinkGroups groups={document.linkGroups ?? []} delay={contentStart}>
+              <ProfileLinkGroups
+                activeGroup={activeGroup}
+                onGroupChange={onGroupChange}
+                groups={document.linkGroups ?? []}
+                delay={contentStart}
+              >
                 <div className="profile-blocks text-center">
                   {blocks.map(({ block, delay }) => {
                     if (block.type === "link") {
-                      const glass = resolveGlassSettings(document.theme, block.style.glass);
-                      const finish = block.style.finish ?? buttons?.finish ?? "glass";
+                      const link = resolveLinkStyle(
+                        document.theme,
+                        groupLinkStyle(document, block.data.groupId),
+                        block.style,
+                      );
+                      const { glass, finish } = link;
                       const className = `profile-link profile-finish-${finish}`;
-                      const style: CSSProperties = {
-                        borderRadius: borderRadiusFor(
-                          block.style.radius ?? document.theme.buttonStyle,
-                        ),
+                      const style: CSSProperties &
+                        Record<"--button-height" | "--button-size", string> = {
+                        borderRadius: borderRadiusFor(link.radius ?? document.theme.buttonStyle),
                         ...profileGlassStyle(glass),
-                        backgroundColor: block.style.background,
-                        color:
-                          block.style.foreground ??
-                          (finish === "solid"
-                            ? block.style.background &&
-                              /^#[0-9a-f]{6}$/i.test(block.style.background)
-                              ? hasLightBackground(block.style.background)
-                                ? "#111111"
-                                : "#ffffff"
-                              : document.theme.background
-                            : document.theme.foreground),
-                        borderColor: block.style.accent
-                          ? `color-mix(in srgb, ${block.style.accent} 45%, transparent)`
+                        backgroundColor: link.background,
+                        color: link.foreground,
+                        "--button-height": `${link.height}px`,
+                        "--button-size": `${link.fontSize}px`,
+                        borderColor: link.accent
+                          ? `color-mix(in srgb, ${link.accent} 45%, transparent)`
                           : undefined,
-                        textAlign: block.style.alignment ?? "center",
+                        textAlign: link.alignment ?? "center",
                       };
                       const content = (
                         <>
@@ -216,11 +222,11 @@ export function PublicProfile({
                             <ProfileLinkGlass
                               key={style.borderRadius}
                               glass={glass}
-                              background={block.style.background}
-                              accent={block.style.accent}
+                              background={link.background}
+                              accent={link.accent}
                             />
                           )}
-                          {buttons?.icons !== false && <LinkIcon url={block.data.url} />}
+                          {link.icons && <LinkIcon url={block.data.url} />}
                           <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">
                             <span className="profile-button-title block font-semibold tracking-[-.01em]">
                               {block.data.title || (preview ? "Add a link title" : "")}
@@ -231,7 +237,7 @@ export function PublicProfile({
                               </span>
                             )}
                           </span>
-                          {buttons?.arrows !== false && (
+                          {link.arrows && (
                             <span
                               className="profile-arrow-cell grid shrink-0 place-items-center"
                               aria-hidden="true"

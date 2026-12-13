@@ -112,3 +112,34 @@ export function profileGlassStyle(glass: GlassSettings) {
     "--glass-response": glass.swell ? 1 : 0,
   };
 }
+
+export type LinkStyle = NonNullable<ProfileDocument["mainLinkStyle"]>;
+
+export function groupLinkStyle(
+  document: Pick<ProfileDocument, "linkGroups" | "mainLinkStyle">,
+  id?: string,
+) {
+  return id ? document.linkGroups?.find((group) => group.id === id)?.style : document.mainLinkStyle;
+}
+
+// Page colors describe the canvas. A solid button reverses foreground and background.
+export function resolveLinkStyle(theme: Theme, group?: LinkStyle, overrides?: LinkStyle) {
+  const style = { ...theme.buttons, ...group, ...overrides };
+  const finish = style.finish ?? "glass";
+  const solidText =
+    style.background && /^#[0-9a-f]{6}$/i.test(style.background)
+      ? hasLightBackground(style.background)
+        ? "#111111"
+        : "#ffffff"
+      : theme.background;
+  return {
+    ...style,
+    finish,
+    foreground: style.foreground ?? (finish === "solid" ? solidText : theme.foreground),
+    glass: resolveGlassSettings(theme, style.glass),
+    height: style.height ?? 64,
+    fontSize: style.fontSize ?? 15,
+    icons: style.icons ?? true,
+    arrows: style.arrows ?? true,
+  };
+}

@@ -7,10 +7,14 @@ import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 const GroupContext = createContext({ selected: "", switched: false });
 
 export function ProfileLinkGroups({
+  activeGroup,
+  onGroupChange,
   groups,
   delay,
   children,
 }: {
+  activeGroup?: string;
+  onGroupChange?: (id: string) => void;
   groups: { id: string; name: string }[];
   delay: number;
   children: ReactNode;
@@ -28,7 +32,8 @@ export function ProfileLinkGroups({
     observer.observe(tabs);
     return () => observer.disconnect();
   }, [hasGroups]);
-  const [selected, setSelected] = useState("");
+  const [local, setSelected] = useState("");
+  const selected = activeGroup ?? local;
   const [switched, setSwitched] = useState(false);
   const current = selected === "" || groups.some((group) => group.id === selected) ? selected : "";
   return (
@@ -48,6 +53,7 @@ export function ProfileLinkGroups({
               onValueChange={(value) => {
                 setSwitched(true);
                 setSelected(value.slice(6));
+                onGroupChange?.(value.slice(6));
               }}
               options={[
                 { value: "group:", label: "Main" },

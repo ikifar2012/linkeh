@@ -24,11 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VisualChoices } from "@/components/ui/visual-choices";
 import { ColorField } from "@/components/ui/color-field";
-import {
-  finishChoices,
-  blockShapeChoices,
-  alignmentChoices,
-} from "@/components/editor-choice-previews";
+import { blockShapeChoices, alignmentChoices } from "@/components/editor-choice-previews";
 import { LinkIcon } from "@/components/link-icon";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
 import { SOCIAL_PLATFORMS } from "@/lib/profile/social-platforms";
@@ -43,7 +39,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { normalizeWebAddress } from "@/lib/profile/url";
 import { useLinkTitle } from "@/lib/client/use-link-title";
-import { resolveGlassSettings } from "@/lib/profile/theme";
+import { LinkStyleControls } from "./link-style-controls";
+import { groupLinkStyle, resolveGlassSettings } from "@/lib/profile/theme";
 import { GlassSettingsControls } from "@/components/glass-settings";
 
 export function SortableBlock({
@@ -61,11 +58,13 @@ export function SortableBlock({
   total,
   onMove,
   onDuplicate,
+  mainLinkStyle,
   linkGroups,
 }: {
   block: ProfileBlock;
   setSelection: (value: null) => void;
   selection: { id: string; field: string } | null;
+  mainLinkStyle?: ProfileDocument["mainLinkStyle"];
   linkGroups: NonNullable<ProfileDocument["linkGroups"]>;
   onChange: (next: ProfileBlock) => void;
   onDelete: (restoreFocus: boolean) => void;
@@ -698,149 +697,130 @@ export function SortableBlock({
                 Save your page to unlock block styling.
               </p>
             )}
-            <fieldset disabled={!advancedCustomization} className="space-y-5">
-              <div
-                className={`grid grid-cols-1 gap-3 ${hasAccent ? "min-[480px]:grid-cols-3" : "min-[480px]:grid-cols-2"}`}
-              >
-                <ColorField
-                  label="Background"
-                  value={block.style.background ?? theme.background}
-                  disabled={!advancedCustomization}
-                  onChange={(color) =>
-                    onChange({ ...block, style: { ...block.style, background: color } })
-                  }
-                />
-                <ColorField
-                  label="Text"
-                  value={block.style.foreground ?? theme.foreground}
-                  disabled={!advancedCustomization}
-                  onChange={(color) =>
-                    onChange({ ...block, style: { ...block.style, foreground: color } })
-                  }
-                />
-                {hasAccent && (
+            {block.type === "link" ? (
+              <LinkStyleControls
+                theme={theme}
+                value={block.style}
+                inherited={groupLinkStyle({ linkGroups, mainLinkStyle }, block.data.groupId)}
+                disabled={busy || !advancedCustomization}
+                onChange={(style) => onChange({ ...block, style })}
+              />
+            ) : (
+              <fieldset disabled={!advancedCustomization} className="space-y-5">
+                <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))]">
                   <ColorField
-                    label="Accent"
-                    value={block.style.accent ?? theme.accent}
+                    label="Background"
+                    value={block.style.background ?? theme.background}
                     disabled={!advancedCustomization}
                     onChange={(color) =>
-                      onChange({ ...block, style: { ...block.style, accent: color } })
+                      onChange({ ...block, style: { ...block.style, background: color } })
                     }
                   />
-                )}
-              </div>
-              {block.type === "link" && (
-                <div className="space-y-3">
-                  <h4 className="text-sm font-medium">Button style</h4>
-                  <VisualChoices
-                    label="Button finish"
-                    options={[
-                      {
-                        value: "",
-                        label: "Page default",
-                        preview: finishChoices.find(
-                          ({ value }) => value === (theme.buttons?.finish ?? "glass"),
-                        )?.preview,
-                      },
-                      ...finishChoices,
-                    ]}
-                    value={block.style.finish ?? ""}
+                  <ColorField
+                    label="Text"
+                    value={block.style.foreground ?? theme.foreground}
                     disabled={!advancedCustomization}
-                    onValueChange={(value) => {
-                      const style = { ...block.style };
-                      if (value)
-                        style.finish = value as NonNullable<ProfileBlock["style"]["finish"]>;
-                      else delete style.finish;
-                      onChange({ ...block, style });
-                    }}
+                    onChange={(color) =>
+                      onChange({ ...block, style: { ...block.style, foreground: color } })
+                    }
                   />
-                </div>
-              )}
-              {hasShape && (
-                <div className="space-y-3">
-                  <h4 className="text-sm font-medium">
-                    {block.type === "image"
-                      ? "Image corners"
-                      : block.type === "socials"
-                        ? "Icon shape"
-                        : "Link shape"}
-                  </h4>
-                  <VisualChoices
-                    label="Block shape"
-                    options={blockShapeChoices(theme.buttonStyle)}
-                    value={block.style.radius ?? ""}
-                    disabled={!advancedCustomization}
-                    onValueChange={(value) => {
-                      const style = { ...block.style };
-                      if (value)
-                        style.radius = value as NonNullable<ProfileBlock["style"]["radius"]>;
-                      else delete style.radius;
-                      onChange({ ...block, style });
-                    }}
-                  />
-                </div>
-              )}
-              {((block.type === "link" &&
-                (block.style.finish ?? theme.buttons?.finish ?? "glass") === "glass") ||
-                block.type === "socials") && (
-                <div className="space-y-3 border-t border-line pt-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h4 className="text-sm font-medium">Liquid glass</h4>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Override the page settings for this block.
-                      </p>
-                    </div>
-                    <Switch
-                      aria-label="Override page glass settings"
-                      checked={Boolean(block.style.glass)}
+                  {hasAccent && (
+                    <ColorField
+                      label="Accent"
+                      value={block.style.accent ?? theme.accent}
                       disabled={!advancedCustomization}
-                      onCheckedChange={(checked) => {
+                      onChange={(color) =>
+                        onChange({ ...block, style: { ...block.style, accent: color } })
+                      }
+                    />
+                  )}
+                </div>
+                {hasShape && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-medium">
+                      {block.type === "image"
+                        ? "Image corners"
+                        : block.type === "socials"
+                          ? "Icon shape"
+                          : "Link shape"}
+                    </h4>
+                    <VisualChoices
+                      label="Block shape"
+                      options={blockShapeChoices(theme.buttonStyle)}
+                      value={block.style.radius ?? ""}
+                      disabled={!advancedCustomization}
+                      onValueChange={(value) => {
                         const style = { ...block.style };
-                        if (checked) style.glass = { ...resolveGlassSettings(theme) };
-                        else delete style.glass;
+                        if (value)
+                          style.radius = value as NonNullable<ProfileBlock["style"]["radius"]>;
+                        else delete style.radius;
                         onChange({ ...block, style });
                       }}
                     />
                   </div>
-                  {block.style.glass && (
-                    <GlassSettingsControls
-                      value={block.style.glass}
-                      disabled={!advancedCustomization}
-                      onChange={(glass) => onChange({ ...block, style: { ...block.style, glass } })}
-                    />
-                  )}
+                )}
+                {block.type === "socials" && (
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <h4 className="text-sm font-medium">Liquid glass</h4>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Override the page settings for this block.
+                        </p>
+                      </div>
+                      <Switch
+                        aria-label="Override page glass settings"
+                        checked={Boolean(block.style.glass)}
+                        disabled={!advancedCustomization}
+                        onCheckedChange={(checked) => {
+                          const style = { ...block.style };
+                          if (checked) style.glass = { ...resolveGlassSettings(theme) };
+                          else delete style.glass;
+                          onChange({ ...block, style });
+                        }}
+                      />
+                    </div>
+                    {block.style.glass && (
+                      <GlassSettingsControls
+                        value={block.style.glass}
+                        disabled={!advancedCustomization}
+                        onChange={(glass) =>
+                          onChange({ ...block, style: { ...block.style, glass } })
+                        }
+                      />
+                    )}
+                  </div>
+                )}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-medium">
+                    {block.type === "image" ? "Caption alignment" : "Alignment"}
+                  </h4>
+                  <VisualChoices
+                    label="Block alignment"
+                    options={alignmentChoices}
+                    columns={4}
+                    value={block.style.alignment ?? ""}
+                    disabled={!advancedCustomization}
+                    onValueChange={(value) => {
+                      const style = { ...block.style };
+                      if (value)
+                        style.alignment = value as NonNullable<ProfileBlock["style"]["alignment"]>;
+                      else delete style.alignment;
+                      onChange({ ...block, style });
+                    }}
+                  />
                 </div>
-              )}
-              <div className="space-y-3">
-                <h4 className="text-sm font-medium">
-                  {block.type === "image" ? "Caption alignment" : "Alignment"}
-                </h4>
-                <VisualChoices
-                  label="Block alignment"
-                  options={alignmentChoices}
-                  columns={4}
-                  value={block.style.alignment ?? ""}
-                  disabled={!advancedCustomization}
-                  onValueChange={(value) => {
-                    const style = { ...block.style };
-                    if (value)
-                      style.alignment = value as NonNullable<ProfileBlock["style"]["alignment"]>;
-                    else delete style.alignment;
-                    onChange({ ...block, style });
-                  }}
-                />
-              </div>
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={Object.keys(block.style).length === 0}
-                className="text-xs text-muted-foreground"
-                onClick={() => onChange({ ...block, style: {} })}
-              >
-                Reset to page appearance
-              </Button>
-            </fieldset>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  disabled={Object.keys(block.style).length === 0}
+                  className="text-xs text-muted-foreground"
+                  onClick={() => onChange({ ...block, style: {} })}
+                >
+                  Reset to page appearance
+                </Button>
+              </fieldset>
+            )}
           </TabsContent>
         </Tabs>
       </div>
