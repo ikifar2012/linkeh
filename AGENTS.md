@@ -55,4 +55,6 @@ Keep generated pull request descriptions and comments descriptive, professional,
 
 Format pull request descriptions and comments with GitHub-flavored Markdown for readability: use short paragraphs, lists, headings, links, and code formatting where useful, without adding unnecessary structure.
 
+Whenever possible, agents should attach real screenshots of the changes to the pull request description.
+
 Have agents babysit pull requests through code review, address feedback, and continue until the required approvals are in place and the pull requests are merged.
