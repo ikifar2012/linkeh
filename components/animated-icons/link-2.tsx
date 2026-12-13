@@ -54,7 +54,7 @@ const Link2Icon = forwardRef<Link2IconHandle, Link2IconProps>(
 
     const handleMouseEnter = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseEnter?.(e);
         } else {
           controls.start("animate");
@@ -65,7 +65,7 @@ const Link2Icon = forwardRef<Link2IconHandle, Link2IconProps>(
 
     const handleMouseLeave = useCallback(
       (e: React.MouseEvent<HTMLDivElement>) => {
-        if (isControlledRef.current) {
+        if (isControlledRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           onMouseLeave?.(e);
         } else {
           controls.start("normal");

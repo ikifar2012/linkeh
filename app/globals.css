@@ -824,3 +824,101 @@ body {
     clip-path: inset(0);
   }
 }
+
+.studio-nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.studio-nav-link,
+.studio-tab {
+  color: var(--muted);
+  touch-action: manipulation;
+  transition: color 110ms ease-out, background-color 110ms ease-out, scale 130ms cubic-bezier(.2,.8,.2,1);
+}
+
+.studio-nav-link[aria-current],
+.studio-filters [aria-current],
+.studio-indicator,
+.studio-tabs:not(:has(.studio-indicator)) [data-active] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 3px #0002;
+}
+
+.studio-nav-link[aria-current]::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.studio-tab[data-active] {
+  color: var(--ink);
+}
+
+.studio-indicator {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  border-radius: 8px;
+  transform: translate(var(--active-tab-left),var(--active-tab-top));
+}
+
+.studio-tab:focus-visible,
+.studio-nav-link:focus-visible {
+  outline-offset: -2px;
+  transition: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-nav-link:not([aria-current]):hover,
+  .studio-tab:not([data-active],[aria-current],[disabled]):hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-tabs:not(:has(:focus-visible)) .studio-indicator {
+    transition: transform 170ms cubic-bezier(.2,.8,.2,1), width 170ms cubic-bezier(.2,.8,.2,1);
+  }
+
+  .studio-nav-link:active:not(:focus-visible),
+  .studio-tab:active:not(:focus-visible) {
+    scale: .98;
+    transition-duration: 70ms;
+  }
+
+  .studio-drawer {
+    transition: transform 220ms cubic-bezier(.22,1,.36,1);
+  }
+
+  .studio-backdrop {
+    transition: opacity 180ms ease-out;
+  }
+
+  .studio-drawer:is([data-starting-style],[data-ending-style]) {
+    transform: translateX(-100%);
+  }
+
+  .studio-backdrop:is([data-starting-style],[data-ending-style]) {
+    opacity: 0;
+  }
+
+  :is(.studio-drawer,.studio-backdrop)[data-ending-style] {
+    transition-duration: 150ms;
+  }
+}

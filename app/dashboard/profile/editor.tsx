@@ -47,9 +47,9 @@ import Type from "lucide-react/icons/type";
 import AlignLeft from "lucide-react/icons/text-align-start";
 import ImageIcon from "lucide-react/icons/image";
 import Share2 from "lucide-react/icons/share-2";
-import UserRound from "lucide-react/icons/user-round";
-import Palette from "lucide-react/icons/palette";
-import Layers from "lucide-react/icons/layers";
+import { UserIcon } from "@/components/animated-icons/user";
+import { PaletteIcon } from "@/components/animated-icons/palette";
+import { Link2Icon } from "@/components/animated-icons/link-2";
 import ExternalLink from "lucide-react/icons/external-link";
 import { publishProfile, saveProfile, validateImportedProfile } from "./actions";
 import { optimizeImageForUpload } from "@/lib/client/image-optimizer";
@@ -125,7 +125,14 @@ export default function ProfileEditor({
   }, []);
   const selectSection = (next: string) => {
     setSection(next);
-    if (window.location.hash !== `#${next}`) window.location.hash = next;
+    if (window.location.hash !== `#${next}`) {
+      // Keep the tab strip in place while preserving Back/Forward and sidebar state.
+      const oldURL = window.location.href;
+      window.history.pushState(window.history.state, "", `#${next}`);
+      window.dispatchEvent(
+        new HashChangeEvent("hashchange", { oldURL, newURL: window.location.href }),
+      );
+    }
   };
   const blockIcons = {
     link: Link2,
@@ -668,19 +675,20 @@ export default function ProfileEditor({
             aria-label="Page settings"
             className="min-w-0 space-y-4"
           >
-            <TabsList
-              aria-label="Editor sections"
-              className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1"
-            >
+            <TabsList aria-label="Editor sections" className="!grid grid-cols-3">
               {(
                 [
-                  ["details", "Profile", UserRound],
-                  ["blocks", "Content", Layers],
-                  ["appearance", "Design", Palette],
+                  ["details", "Profile", UserIcon],
+                  ["blocks", "Content", Link2Icon],
+                  ["appearance", "Design", PaletteIcon],
                 ] as const
               ).map(([id, label, Icon]) => (
-                <TabsTrigger key={id} value={id} className="!gap-1.5 !px-2 sm:!gap-2 sm:!px-3">
-                  <Icon size={16} aria-hidden="true" />
+                <TabsTrigger
+                  key={id}
+                  value={id}
+                  className="min-w-0 !gap-1.5 !px-1 sm:!gap-2 sm:!px-3"
+                >
+                  <Icon size={16} aria-hidden="true" className="hidden min-[370px]:inline-flex" />
                   {label}
                 </TabsTrigger>
               ))}

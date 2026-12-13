@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+
 import { LayoutPanelTopIcon } from "@/components/animated-icons/layout-panel-top";
 import { UserIcon } from "@/components/animated-icons/user";
 import { Link2Icon } from "@/components/animated-icons/link-2";
@@ -39,22 +39,25 @@ function DashboardNavItem({
   href,
   Icon,
   active,
+  sameDocument,
   onNavigate,
 }: {
   label: string;
   href: string;
   Icon: AnimatedIcon;
   active: boolean;
+  sameDocument: boolean;
   onNavigate?: () => void;
 }) {
   const icon = useRef<IconHandle>(null);
   const canAnimate = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const Anchor = sameDocument ? "a" : Link;
   return (
-    <Button
-      render={href.includes("#") ? <a href={href} /> : <Link href={href} />}
-      nativeButton={false}
-      onClick={onNavigate}
-      variant="ghost"
+    <Anchor
+      href={href}
+      onClick={(event) => {
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigate?.();
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse" && canAnimate()) icon.current?.startAnimation();
       }}
@@ -67,21 +70,19 @@ function DashboardNavItem({
       }}
       onPointerCancel={() => icon.current?.stopAnimation()}
       aria-current={active ? "page" : undefined}
-      className={`group !justify-start min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm whitespace-nowrap transition-colors md:min-w-0 md:gap-2.5 ${href.includes("#") ? "md:ml-3 md:border-l md:border-line md:rounded-l-none" : ""} ${href === "/dashboard/settings" ? "md:mt-auto md:pt-3" : ""} ${active ? "bg-surface-raised font-medium !text-ink" : "text-muted-foreground hover:bg-surface-raised hover:text-ink"}`}
+      className="studio-nav-link"
     >
-      <Icon ref={icon} size={17} aria-hidden="true" className="inline-flex shrink-0" />
+      <Icon ref={icon} size={18} aria-hidden="true" className="inline-flex shrink-0" />
       <span className="truncate">{label}</span>
-    </Button>
+    </Anchor>
   );
 }
 
 export function DashboardNav({
   admin = false,
-  mobile = false,
   onNavigate,
 }: {
   admin?: boolean;
-  mobile?: boolean;
   onNavigate?: () => void;
 }) {
   const navItems = admin
@@ -105,22 +106,20 @@ export function DashboardNav({
   useEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    if (!nav || !current || nav.scrollHeight <= nav.clientHeight) return;
     const bounds = nav.getBoundingClientRect();
     const selected = current.getBoundingClientRect();
-    if (selected.left < bounds.left) nav.scrollLeft += selected.left - bounds.left;
-    else if (selected.right > bounds.right) nav.scrollLeft += selected.right - bounds.right;
+    if (selected.top < bounds.top + 8) nav.scrollTop += selected.top - bounds.top - 8;
+    else if (selected.bottom > bounds.bottom - 8)
+      nav.scrollTop += selected.bottom - bounds.bottom + 8;
   }, [pathname, hash]);
 
+  const profileSection = hash === "#blocks" || hash === "#appearance" ? hash.slice(1) : "details";
   return (
     <nav
       ref={navRef}
       aria-label="Dashboard"
-      className={
-        mobile
-          ? "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 py-4"
-          : "flex gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:px-3 md:py-4"
-      }
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]"
     >
       {navItems.map(([label, href, Icon]) => {
         const [path, fragment] = href.split("#");
@@ -128,25 +127,31 @@ export function DashboardNav({
           path === "/dashboard"
             ? pathname === path
             : pathname === path || pathname.startsWith(`${path}/`);
-        const hashMatches = navItems.some((item) => {
-          const [itemPath, itemFragment] = item[1].split("#");
-          return itemPath === path && itemFragment && `#${itemFragment}` === hash;
-        });
-        const active =
-          pathMatches &&
-          (fragment
-            ? hash === `#${fragment}` || (fragment === "details" && !hashMatches)
-            : !hashMatches);
-
+        const active = pathMatches && (!fragment || fragment === profileSection);
+        const heading =
+          href === "/dashboard/profile#details"
+            ? "Your page"
+            : href === "/dashboard/shortlinks"
+              ? "Tools"
+              : href === "/dashboard/billing"
+                ? "Account"
+                : null;
         return (
-          <DashboardNavItem
-            key={href}
-            label={label}
-            href={href}
-            Icon={Icon}
-            active={active}
-            onNavigate={onNavigate}
-          />
+          <div key={href} className={href === "/dashboard/billing" ? "mt-auto" : undefined}>
+            {heading && (
+              <p className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
+                {heading}
+              </p>
+            )}
+            <DashboardNavItem
+              label={label}
+              href={href}
+              Icon={Icon}
+              active={active}
+              sameDocument={Boolean(fragment) && pathname === path}
+              onNavigate={onNavigate}
+            />
+          </div>
         );
       })}
     </nav>

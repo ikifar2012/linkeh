@@ -231,39 +231,54 @@ function DashboardShell({ children, label }: { children: React.ReactNode; label:
   );
 }
 
+function TrafficLoading() {
+  return (
+    <Panel>
+      <Bar className="h-5 w-24" />
+      <Bar className="mx-auto my-6 aspect-[2/1] max-w-64 rounded-t-full rounded-b-none" />
+      <div className="grid gap-6 py-3">
+        {[0, 1, 2].map((row) => (
+          <Bar key={row} className="h-5 w-full" />
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 function OverviewLoading() {
   return (
     <DashboardShell label="creator studio">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-5">
         <div>
           <Bar className="h-4 w-28" />
-          <Bar className="mt-3 h-9 w-80 max-w-full rounded-md" />
+          <Bar className="mt-3 h-9 w-40 max-w-full rounded-md" />
         </div>
         <Bar className="h-11 w-28 rounded-lg" />
       </header>
-      <section className="grid overflow-hidden rounded-[1.75rem] bg-ink text-canvas lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="flex min-h-[240px] flex-col items-start justify-between gap-7 p-6 sm:p-9">
-          <div>
-            <Bar className="h-4 w-28 bg-canvas/20" />
-            <Bar className="mt-7 h-10 w-full max-w-sm rounded-md bg-canvas/20" />
-            <Bar className="mt-3 h-4 w-full max-w-md bg-canvas/20" />
-          </div>
-          <Bar className="h-10 w-36 rounded-lg bg-canvas/20" />
+      <div className="grid gap-5 xl:grid-cols-[minmax(320px,1fr)_2fr]">
+        <div className="grid content-start gap-3">
+          <TrafficLoading />
+          <Bar className="h-11 rounded-lg" />
         </div>
-        <div className="flex min-h-[220px] items-center justify-center bg-accent px-6 py-8 sm:px-9">
-          <div className="w-full max-w-sm rounded-2xl border border-ink/10 bg-canvas p-5">
-            <Bar className="h-3 w-24" />
-            <Bar className="mt-4 h-6 w-40" />
-            <Bar className="mt-4 h-12 w-full rounded-xl" />
-            <Bar className="mt-3 h-12 w-full rounded-xl" />
+        <section className="grid min-w-0 overflow-hidden rounded-2xl bg-ink text-canvas lg:grid-cols-2">
+          <div className="flex min-h-[240px] flex-col items-start justify-between gap-7 p-6 sm:p-9">
+            <div>
+              <Bar className="h-4 w-28 bg-canvas/20" />
+              <Bar className="mt-7 h-10 w-full max-w-sm rounded-md bg-canvas/20" />
+              <Bar className="mt-3 h-4 w-full max-w-md bg-canvas/20" />
+            </div>
+            <Bar className="h-10 w-36 rounded-lg bg-canvas/20" />
           </div>
-        </div>
-      </section>
-      <section className="mt-6 grid gap-4 sm:grid-cols-3" aria-hidden="true">
-        <Panel className="h-24" />
-        <Panel className="h-24" />
-        <Panel className="h-24" />
-      </section>
+          <div className="flex min-h-[220px] items-center justify-center bg-accent px-6 py-8 sm:px-9">
+            <div className="w-full max-w-sm rounded-2xl border border-ink/10 bg-canvas p-5">
+              <Bar className="h-3 w-24" />
+              <Bar className="mt-4 h-6 w-40" />
+              <Bar className="mt-4 h-12 w-full rounded-xl" />
+              <Bar className="mt-3 h-12 w-full rounded-xl" />
+            </div>
+          </div>
+        </section>
+      </div>
     </DashboardShell>
   );
 }
@@ -277,20 +292,15 @@ function AnalyticsLoading() {
         <Bar className="h-10 w-32 rounded-lg" />
         <Bar className="h-10 w-28 rounded-lg" />
       </div>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Panel key={i} className="h-28">
-            <Bar className="h-3 w-24" />
-            <Bar className="mt-4 h-7 w-28" />
-            <Bar className="mt-2 h-3 w-32" />
-          </Panel>
-        ))}
-      </div>
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(300px,1fr)_minmax(0,2fr)]">
+        <TrafficLoading />
         <Panel>
           <Bar className="h-5 w-40" />
           <Bar className="mt-2 h-3 w-64 max-w-full" />
           <Bar className="mt-6 h-64 w-full rounded-xl" />
+        </Panel>
+        <Panel>
+          <Bar className="h-64 w-full rounded-xl" />
         </Panel>
         <Panel>
           <Bar className="h-5 w-36" />
