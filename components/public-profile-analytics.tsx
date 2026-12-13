@@ -58,7 +58,6 @@ export function TrackedLink({
   target,
   ariaLabel,
   socialTarget,
-  "data-glass-host": glassHost,
 }: {
   username: string;
   blockId: string;
@@ -69,7 +68,6 @@ export function TrackedLink({
   target?: "_blank";
   ariaLabel?: string;
   socialTarget?: { platform: string; url: string };
-  "data-glass-host"?: string;
 }) {
   async function trackClick() {
     let socialKey: string | undefined;
@@ -85,7 +83,6 @@ export function TrackedLink({
   return (
     <a
       href={href}
-      data-glass-host={glassHost}
       style={style}
       className={className}
       target={target}

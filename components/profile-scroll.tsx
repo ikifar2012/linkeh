@@ -17,6 +17,37 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
   const progress = useMotionValue(0);
   const reducedMotion = useReducedMotion();
 
+  // One listener for all links. Never capture the pointer or suppress native link previews.
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    let pressed: HTMLElement | null = null;
+    function release() {
+      pressed?.removeAttribute("data-pressed");
+      pressed = null;
+    }
+    function press(event: PointerEvent) {
+      release();
+      if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+      pressed = event.target.closest<HTMLElement>(
+        "a.profile-link, button.profile-link, a.profile-social",
+      );
+      pressed?.setAttribute("data-pressed", "");
+    }
+    const controller = new AbortController();
+    const options = { signal: controller.signal, capture: true, passive: true };
+    node.addEventListener("pointerdown", press, options);
+    for (const event of ["pointerup", "pointercancel", "contextmenu", "dragstart", "pagehide"]) {
+      window.addEventListener(event, release, options);
+    }
+    window.addEventListener("blur", release, { signal: controller.signal });
+    document.addEventListener("visibilitychange", release, options);
+    return () => {
+      controller.abort();
+      release();
+    };
+  }, []);
+
   useEffect(() => {
     const node = ref.current;
     const hero = node?.querySelector<HTMLElement>(".profile-hero");

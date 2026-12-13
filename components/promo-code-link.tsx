@@ -64,7 +64,6 @@ export function PromoCodeLink({
     <>
       <button
         type="button"
-        data-glass-host=""
         className={className}
         style={style}
         onClick={openDialog}
@@ -116,7 +115,11 @@ export function PromoCodeLink({
               onClick={copyCode}
               className="w-full"
             >
-              {copied ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
+              {copied ? (
+                <CheckIcon size={16} aria-hidden="true" />
+              ) : (
+                <CopyIcon size={16} aria-hidden="true" />
+              )}
               {copied ? "Copied" : "Copy code"}
             </Button>
             {copyError && (
