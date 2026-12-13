@@ -17,10 +17,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 import { CopyLink } from "@/components/copy-link";
-import { createShortLink, loadShortLinks, setShortLinkActive, updateShortLink } from "./actions";
-import { ShortLinkEnding } from "./short-link-ending";
+import { loadShortLinks, setShortLinkActive } from "./actions";
+import { ShortLinkEditor } from "./short-link-editor";
 
 export default async function ShortLinksPage({
   searchParams,
@@ -143,67 +143,8 @@ export default async function ShortLinksPage({
         </div>
       ) : (
         <>
-          <section className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
-            {domain && profile.status === "active" && (
-              <div className="min-w-0 xl:order-2">
-                <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-raised">
-                      <Link2 size={18} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <h2 className="font-semibold">Create a short link</h2>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {domain
-                          ? `Your links will use ${domain.hostname}.`
-                          : "Connect a domain to create links."}
-                      </p>
-                    </div>
-                  </div>
-                  <form action={createShortLink} className="mt-5 grid gap-4">
-                    <fieldset
-                      disabled={profile.status !== "active" || !domain}
-                      className="grid min-w-0 gap-4 disabled:opacity-60"
-                    >
-                      <label className="grid gap-1.5 text-sm font-medium">
-                        Destination
-                        <Input
-                          name="destination"
-                          type="url"
-                          placeholder="https://example.com/your-link"
-                          required
-                          maxLength={2048}
-                          className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                        />
-                      </label>
-                      <label className="grid gap-1.5 text-sm font-medium">
-                        Title{" "}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          Optional, only visible to you
-                        </span>
-                        <Input
-                          name="title"
-                          maxLength={100}
-                          placeholder="e.g. Latest video"
-                          className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base"
-                        />
-                      </label>
-                      <ShortLinkEnding hostname={domain?.hostname} />
-                      <SubmitButton
-                        pendingLabel="Creating link…"
-                        type="submit"
-                        disabled={profile.status !== "active" || !domain}
-                      >
-                        Create short link
-                      </SubmitButton>
-                    </fieldset>
-                  </form>
-                </div>
-              </div>
-            )}
-            <div
-              className={`min-w-0 xl:order-1 ${!domain || profile.status !== "active" ? "xl:col-span-2" : ""}`}
-            >
+          <section className="mt-6">
+            <div className="min-w-0">
               {profile.status !== "active" && (
                 <p className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
                   This page is paused.{" "}
@@ -213,11 +154,16 @@ export default async function ShortLinksPage({
                   before creating links.
                 </p>
               )}
-              <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold">Your links</h2>
-                <span className="text-xs text-muted-foreground">
-                  {links.length} {links.length === 1 ? "link" : "links"}
-                </span>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-lg font-semibold">Your links</h2>
+                  <span className="text-xs text-muted-foreground">
+                    {links.length} {links.length === 1 ? "link" : "links"}
+                  </span>
+                </div>
+                {domain && profile.status === "active" && (
+                  <ShortLinkEditor profileId={profile.id} hostname={domain.hostname} />
+                )}
               </div>
               {links.length === 0 ? (
                 !domain || profile.status !== "active" ? null : (
@@ -276,7 +222,31 @@ export default async function ShortLinksPage({
                                 {link.destination}
                               </p>
                             </div>
-                            {url && <CopyLink url={url} compact />}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {url && <CopyLink url={url} compact />}
+                              <form action={setShortLinkActive}>
+                                <input type="hidden" name="id" value={link.id} />
+                                <input type="hidden" name="active" value={String(!link.active)} />
+                                <SubmitButton
+                                  pendingLabel={link.active ? "Pausing…" : "Resuming…"}
+                                  variant="ghost"
+                                  type="submit"
+                                >
+                                  {link.active ? "Pause link" : "Resume link"}
+                                </SubmitButton>
+                              </form>
+                              <ShortLinkEditor
+                                profileId={profile.id}
+                                hostname={domain?.hostname}
+                                link={{
+                                  id: link.id,
+                                  slug: link.slug,
+                                  title: link.title,
+                                  destination: link.destination,
+                                  updatedAt: link.updatedAt,
+                                }}
+                              />
+                            </div>
                           </div>
                           <Accordion className="mt-4 border-t border-line">
                             <AccordionItem value="details" className="border-b-0">
@@ -285,7 +255,7 @@ export default async function ShortLinksPage({
                                   <DashboardNumber value={clicks} />{" "}
                                   {clicks === 1 ? "click" : "clicks"}{" "}
                                   <span className="font-normal text-muted-foreground">
-                                    in the last 30 days · Manage link
+                                    in the last 30 days · Traffic sources
                                   </span>
                                 </span>
                               </AccordionTrigger>
@@ -317,45 +287,6 @@ export default async function ShortLinksPage({
                                       </p>
                                     )}
                                   </div>
-                                  <form action={updateShortLink} className="grid gap-3">
-                                    <input type="hidden" name="id" value={link.id} />
-                                    <label className="grid gap-1 text-xs">
-                                      Title
-                                      <Input
-                                        name="title"
-                                        defaultValue={link.title}
-                                        maxLength={100}
-                                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base text-ink"
-                                      />
-                                    </label>
-                                    <label className="grid gap-1 text-xs">
-                                      Destination
-                                      <Input
-                                        name="destination"
-                                        type="url"
-                                        required
-                                        maxLength={2048}
-                                        defaultValue={link.destination}
-                                        className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-base text-ink"
-                                      />
-                                    </label>
-                                    <div>
-                                      <SubmitButton variant="secondary" type="submit">
-                                        Save changes
-                                      </SubmitButton>
-                                    </div>
-                                  </form>
-                                  <form action={setShortLinkActive}>
-                                    <input type="hidden" name="id" value={link.id} />
-                                    <input
-                                      type="hidden"
-                                      name="active"
-                                      value={String(!link.active)}
-                                    />
-                                    <SubmitButton variant="ghost" type="submit">
-                                      {link.active ? "Pause link" : "Resume link"}
-                                    </SubmitButton>
-                                  </form>
                                 </div>
                               </AccordionContent>
                             </AccordionItem>

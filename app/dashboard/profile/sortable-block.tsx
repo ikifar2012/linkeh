@@ -44,6 +44,8 @@ import { GlassSettingsControls } from "@/components/glass-settings";
 
 export function SortableBlock({
   block,
+  selection,
+  setSelection,
   onChange,
   onDelete,
   onUpload,
@@ -58,6 +60,8 @@ export function SortableBlock({
   linkGroups,
 }: {
   block: ProfileBlock;
+  setSelection: (value: null) => void;
+  selection: { id: string; field: string } | null;
   linkGroups: NonNullable<ProfileDocument["linkGroups"]>;
   onChange: (next: ProfileBlock) => void;
   onDelete: (restoreFocus: boolean) => void;
@@ -108,6 +112,25 @@ export function SortableBlock({
           ? !block.data.src
           : block.data.items.some((item) => !item.url),
   );
+  useEffect(() => {
+    if (!selection) return;
+    setBlockTab("content");
+    setExpanded(true);
+    const frame = requestAnimationFrame(() => {
+      const row = window.document.querySelector<HTMLElement>(
+        `[data-block-id="${window.CSS.escape(selection.id)}"]`,
+      );
+      const target = row?.querySelector<HTMLElement>(
+        `[data-editor-field="${window.CSS.escape(selection.field)}"]`,
+      );
+      (target || row?.querySelector<HTMLElement>('[data-editor-field="toggle"]'))?.focus({
+        preventScroll: true,
+      });
+      (target || row)?.scrollIntoView({ block: "center" });
+      setSelection(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selection, setSelection]);
   useEffect(() => {
     if (!fieldError) return;
     setBlockTab("content");

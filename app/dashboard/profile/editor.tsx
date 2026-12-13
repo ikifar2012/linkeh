@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useEditorHistory } from "./use-editor-history";
 import { useDashboardSection } from "@/lib/client/use-dashboard-section";
 import { useUnsavedChangesWarning } from "../use-unsaved-changes-warning";
 import {
@@ -108,7 +109,38 @@ export default function ProfileEditor({
     socials: Share2,
   };
   const [showLibrary, setShowLibrary] = useState(initial.document.blocks.length === 0);
-  const [document, setDocument] = useState<ProfileDocument>(initial.document);
+  const { document, setDocument, checkpoint, travel, canUndo, canRedo } = useEditorHistory(
+    initial.document,
+  );
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [selection, setSelection] = useState<{ id: string; field: string } | null>(null);
+  const deferredDocument = useDeferredValue(document);
+  const editItem = useMemo(
+    () => (id?: string, field?: string) => {
+      setPreviewOpen(false);
+      setFieldError(null);
+      if (!id) {
+        setSelection(null);
+        selectSection("details");
+        requestAnimationFrame(() => {
+          const input = window.document.querySelector<HTMLElement>(
+            '[data-profile-field="displayName"]',
+          );
+          input?.focus({ preventScroll: true });
+          input?.scrollIntoView({ block: "center" });
+        });
+        return;
+      }
+      const block = deferredDocument.blocks.find((item) => item.id === id);
+      if (!block) return;
+      selectSection("blocks");
+      if (block.type === "link" || block.type === "heading")
+        setSelectedGroup(block.data.groupId ?? "");
+      setShowLibrary(false);
+      setSelection({ id, field: field ?? "toggle" });
+    },
+    [deferredDocument.blocks, selectSection],
+  );
   const [selectedGroup, setSelectedGroup] = useState("");
   const activeGroup =
     selectedGroup && document.linkGroups?.some((group) => group.id === selectedGroup)
@@ -141,7 +173,7 @@ export default function ProfileEditor({
   const undoButton = useRef<HTMLButtonElement>(null);
   const snapshot = useMemo(() => JSON.stringify({ username, document }), [username, document]);
   const hasUnsavedChanges = snapshot !== savedSnapshot;
-  const deferredDocument = useDeferredValue(document);
+
   const [widePreview, setWidePreview] = useState(false);
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 80rem)");
@@ -155,6 +187,7 @@ export default function ProfileEditor({
       widePreview ? (
         <PublicProfile
           preview
+          onEdit={editItem}
           profile={{
             username,
             document: deferredDocument,
@@ -164,7 +197,7 @@ export default function ProfileEditor({
           marketingHref="#"
         />
       ) : null,
-    [widePreview, username, deferredDocument],
+    [widePreview, username, deferredDocument, editItem],
   );
   useEffect(() => {
     const list = groupTabsRef.current;
@@ -295,6 +328,7 @@ export default function ProfileEditor({
       return;
     }
     setFieldError(null);
+    checkpoint();
     setBusy(publish ? "publish" : "save");
     setNotice("");
     setNoticeIsError(false);
@@ -344,6 +378,17 @@ export default function ProfileEditor({
       setBusy(null);
     }
   };
+  const moveHistory = (redo: boolean) => {
+    if (busy || (redo ? !canRedo : !canUndo)) return;
+    travel(redo);
+    setSelection(null);
+    setRemovedBlocks([]);
+    setPreviousTheme(null);
+    setFieldError(null);
+    setNotice("");
+    setReorderMessage(redo ? "Change redone" : "Change undone");
+  };
+  const historyShortcut = useEffectEvent(moveHistory);
   const saveShortcut = useEffectEvent(() => {
     if (!busy && hasUnsavedChanges) void save(false);
   });
@@ -353,14 +398,24 @@ export default function ProfileEditor({
         event.defaultPrevented ||
         event.isComposing ||
         !(event.metaKey || event.ctrlKey) ||
-        event.shiftKey ||
         event.altKey ||
-        event.key.toLowerCase() !== "s" ||
         window.document.querySelector('[role="dialog"],[role="alertdialog"]')
       )
         return;
-      event.preventDefault();
-      if (!event.repeat) saveShortcut();
+      const key = event.key.toLowerCase();
+      if (
+        key === "z" &&
+        !(
+          event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest("input,textarea,select"))
+        )
+      ) {
+        event.preventDefault();
+        if (!event.repeat) historyShortcut(event.shiftKey);
+      } else if (key === "s" && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) saveShortcut();
+      }
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
@@ -471,6 +526,8 @@ export default function ProfileEditor({
             <BlockList
               {...{
                 group,
+                selection,
+                setSelection,
                 document,
                 blocks,
                 setDocument,
@@ -519,8 +576,8 @@ export default function ProfileEditor({
     );
   };
   return (
-    <Dialog>
-      <main className="mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+    <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+      <main className="mx-auto w-full max-w-[1520px] px-4 pb-8 sm:px-6 lg:px-8">
         <header className="profile-editor-header sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-4 sm:-mx-6 sm:px-6 md:top-0 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             {document.profile.avatar ? (
@@ -638,13 +695,36 @@ export default function ProfileEditor({
             </Button>
           </div>
         )}
-        <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px] xl:gap-6">
+        <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(370px,1fr)_minmax(520px,1.1fr)] xl:gap-6">
           <Tabs
             value={section}
             onValueChange={(value) => selectSection(String(value))}
             aria-label="Page settings"
-            className="min-w-0 space-y-4"
+            className="min-w-0 space-y-4 xl:col-start-2 xl:row-start-1"
           >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-muted-foreground">Page editor</h2>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  className="!px-3 text-xs"
+                  title="Undo (⌘Z / Ctrl+Z)"
+                  disabled={!!busy || !canUndo}
+                  onClick={() => moveHistory(false)}
+                >
+                  Undo
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="!px-3 text-xs"
+                  title="Redo (⌘⇧Z / Ctrl+Shift+Z)"
+                  disabled={!!busy || !canRedo}
+                  onClick={() => moveHistory(true)}
+                >
+                  Redo
+                </Button>
+              </div>
+            </div>
             <TabsList aria-label="Editor sections" className="!grid grid-cols-3">
               {(
                 [
@@ -670,7 +750,7 @@ export default function ProfileEditor({
               value="details"
               keepMounted
               id="details"
-              className="scroll-mt-80 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-48 bg-surface p-5 sm:p-6"
+              className="scroll-mt-96 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
             >
               <h2 className="text-lg font-semibold tracking-tight">Profile</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -742,7 +822,7 @@ export default function ProfileEditor({
               render={<section />}
               value="blocks"
               id="blocks"
-              className="min-w-0 scroll-mt-80 space-y-4 sm:scroll-mt-72 lg:scroll-mt-48"
+              className="min-w-0 scroll-mt-96 space-y-4 sm:scroll-mt-72 lg:scroll-mt-64"
             >
               <div className="space-y-4">
                 <div className="hidden sm:block">
@@ -1018,7 +1098,7 @@ export default function ProfileEditor({
               render={<article />}
               value="appearance"
               id="appearance"
-              className="scroll-mt-80 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-48 bg-surface p-5 sm:p-6"
+              className="scroll-mt-96 rounded-xl border border-line sm:scroll-mt-72 lg:scroll-mt-64 bg-surface p-5 sm:p-6"
             >
               <Suspense
                 fallback={
@@ -1035,14 +1115,15 @@ export default function ProfileEditor({
               </Suspense>
             </TabsContent>
           </Tabs>
-          <aside aria-label="Live page preview" className="hidden xl:sticky xl:top-28 xl:block">
+          <aside
+            aria-label="Live page preview"
+            className="hidden xl:sticky xl:top-24 xl:col-start-1 xl:row-start-1 xl:block"
+          >
             <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_16px_48px_-24px_rgba(0,0,0,0.8)]">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
                   <h2 className="text-sm font-medium">Draft preview</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Links are inactive in preview
-                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Select an item to edit it</p>
                 </div>
                 <DialogTrigger
                   render={<Button variant="secondary" />}
@@ -1051,8 +1132,8 @@ export default function ProfileEditor({
                   Expand
                 </DialogTrigger>
               </div>
-              <div className="bg-surface-raised p-4 sm:p-5">
-                <div className="max-h-[calc(100dvh-16rem)] min-h-72 overflow-y-auto overscroll-contain rounded-xl border border-white/10 shadow-xl [scrollbar-gutter:stable]">
+              <div className="editor-canvas p-5">
+                <div className="mx-auto max-h-[calc(100dvh-17rem)] min-h-72 max-w-[390px] overflow-y-auto overscroll-contain rounded-[1.75rem] border border-white/10 shadow-xl [scrollbar-width:thin]">
                   {preview}
                 </div>
               </div>
@@ -1128,12 +1209,15 @@ export default function ProfileEditor({
             setNotice("Profile JSON imported. Save your draft to keep the changes.");
           }}
         />
-        <DialogContent variant="fullscreen">
+        <DialogContent
+          variant="fullscreen"
+          finalFocus={() => (window.document.activeElement?.closest("main") ? false : true)}
+        >
           <div className="flex shrink-0 items-center justify-between border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <div>
               <DialogTitle className="text-sm font-medium">Draft preview</DialogTitle>
               <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
-                Your current edits, before publishing. Links are inactive in this preview.
+                Tap an item to edit it. Links won’t open.
               </DialogDescription>
             </div>
             <DialogClose
@@ -1148,6 +1232,7 @@ export default function ProfileEditor({
             <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
               <PublicProfile
                 preview
+                onEdit={editItem}
                 profile={{ username, document, publishedAt: null, analyticsEnabled: false }}
                 marketingHref="#"
               />

@@ -24,38 +24,45 @@ async function selected(requirePaid = true) {
 function fail(message: string): never {
   redirect(`/dashboard/shortlinks?error=${encodeURIComponent(message)}`);
 }
-function parse(form: FormData) {
+export async function saveShortLink(form: FormData) {
+  const profile = await selected();
+  if (!profile || form.get("profileId") !== profile.id)
+    return { error: "The selected page changed. Reopen the editor on the right page." } as const;
   const destination = webLinkSchema.safeParse(form.get("destination"));
-  if (!destination.success) fail("Enter a valid HTTP or HTTPS destination.");
+  if (!destination.success) return { error: "Enter a valid HTTP or HTTPS destination." } as const;
   const title = String(form.get("title") ?? "").trim();
-  if (title.length > 100) fail("Keep the title under 100 characters.");
-  return { destination: destination.data, title: title || new URL(destination.data).hostname };
-}
-export async function createShortLink(form: FormData) {
-  const profile = await selected();
-  if (!profile) fail("Create an active page before adding a short link.");
-  const values = parse(form);
-  const result = await createShortLinkForProfile(profile, {
-    ...values,
-    slug: String(form.get("slug") ?? ""),
-  });
-  if (!result.ok) fail(result.error);
-  revalidatePath("/dashboard/shortlinks");
-  redirect("/dashboard/shortlinks?created=1");
-}
-export async function updateShortLink(form: FormData) {
-  const profile = await selected();
-  if (!profile) fail("Page not found.");
+  if (title.length > 100) return { error: "Keep the title under 100 characters." } as const;
+  const values = {
+    destination: destination.data,
+    title: title || new URL(destination.data).hostname,
+  };
   const id = String(form.get("id") ?? "");
-  const values = parse(form);
+  if (!id) {
+    const result = await createShortLinkForProfile(profile, {
+      ...values,
+      slug: String(form.get("slug") ?? ""),
+    });
+    if (!result.ok) return { error: result.error } as const;
+    revalidatePath("/dashboard/shortlinks");
+    return { url: `https://${result.hostname}/${result.slug}` } as const;
+  }
   const updated = await db
     .update(shortLinks)
     .set({ ...values, updatedAt: Date.now() })
-    .where(and(eq(shortLinks.id, id), eq(shortLinks.profileId, profile.id)))
+    .where(
+      and(
+        eq(shortLinks.id, id),
+        eq(shortLinks.profileId, profile.id),
+        eq(shortLinks.updatedAt, Number(form.get("version"))),
+      ),
+    )
     .returning({ id: shortLinks.id });
-  if (!updated.length) fail("Short link not found.");
+  if (!updated.length)
+    return {
+      error: "This link changed elsewhere. Copy your edits and reload before saving.",
+    } as const;
   revalidatePath("/dashboard/shortlinks");
-  redirect("/dashboard/shortlinks?saved=1");
+  return { url: null } as const;
 }
 export async function setShortLinkActive(form: FormData) {
   const active = form.get("active") === "true";
