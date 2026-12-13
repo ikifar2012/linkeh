@@ -11,7 +11,7 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 - Nightmail's HTTP API for verification and account recovery emails.
 - React Email for recovery email templates, rendered as HTML alongside plain text.
 - Drizzle ORM and Drizzle Kit for database access and migrations.
-- shadcn/ui with Base UI primitives, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
+- shadcn/ui with Base UI primitives, `cmdk` for the dashboard command palette, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
 - Liquid Glass UI components for glass effects, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
 - dnd-kit for drag and drop and Number Flow for animated numbers.
 - Domain SDK (`@opencoredev/domain-sdk`) for custom domains and Cloudflare for SaaS.
