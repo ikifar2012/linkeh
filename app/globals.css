@@ -288,7 +288,7 @@ body {
 
 @media (hover: hover) and (pointer: fine) {
   .public-profile-social:hover {
-    background: color-mix(in srgb, currentColor 8%, transparent);
+    border-color: color-mix(in srgb, currentColor 38%, transparent);
   }
 }
 
@@ -359,9 +359,9 @@ body {
   .public-profile:focus-within .profile-entrance-overlay {
     visibility: hidden !important;
   }
-  /* Start before hydration; Motion continues from the current opacity. */
+  /* Release filter and transform layers once the entrance finishes. */
   .public-profile:not([data-preview]) .motion-profile-item:not([data-motion-ready]) {
-    animation: profile-arrival 850ms cubic-bezier(0.23, 1, 0.32, 1) var(--profile-enter-delay) both;
+    animation: profile-arrival 850ms cubic-bezier(0.23, 1, 0.32, 1) var(--profile-enter-delay) backwards;
   }
   .public-profile:not([data-preview]) .motion-profile-item:not([data-motion-ready]):focus-within {
     animation: none;
@@ -399,14 +399,10 @@ body {
   min-height: 64px;
   align-items: center;
   gap: 14px;
-  padding: 11px 16px;
+  padding: 12px 16px;
   white-space: normal;
   text-decoration: none;
   border: 1px solid color-mix(in srgb, var(--profile-fg) 15%, transparent);
-  background: color-mix(in srgb, var(--profile-bg) 75%, var(--profile-fg) 7%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--profile-highlight) 14%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   transition:
     transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
     border-color 160ms ease;
@@ -417,16 +413,14 @@ body {
   text-align: left;
   cursor: pointer;
 }
-.profile-glass .profile-link[data-glass-ready]::before {
-  content: "";
-  position: absolute;
-  z-index: -2;
-  inset: 0;
-  border-radius: inherit;
-  border: 1px solid color-mix(in srgb, var(--profile-fg) 15%, transparent);
-  background: var(--profile-link-fill);
-  backdrop-filter: blur(16px) saturate(125%);
-  -webkit-backdrop-filter: blur(16px) saturate(125%);
+.profile-link > * {
+  /* A long press anywhere on the row belongs to the link, including over its favicon. */
+  pointer-events: none;
+}
+.profile-link .profile-link-arrow {
+  width: 18px;
+  height: 18px;
+  opacity: .7;
 }
 .profile-link-mark {
   display: grid;
@@ -435,7 +429,8 @@ body {
   flex-shrink: 0;
   place-items: center;
   border-radius: 10px;
-  background: color-mix(in srgb, currentColor 7%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -451,7 +446,7 @@ body {
     animation: none;
   }
   .profile-group-entry {
-    animation: profile-group-entry 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation: profile-group-entry 180ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
 }
 @keyframes profile-group-entry {
@@ -496,13 +491,32 @@ body {
     0 1px 4px rgb(0 0 0 / 8%);
 }
 .profile-social {
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-  background: color-mix(in srgb, var(--profile-bg) 30%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+}
+.profile-glass :is(.profile-link, .profile-social) {
+  background-color: color-mix(in srgb, var(--profile-bg) 76%, transparent);
+  --glass-wash: color-mix(in srgb, var(--glass-color) var(--glass-tint), transparent);
+  background-image:
+    radial-gradient(ellipse at 12% -60%, rgb(255 255 255 / var(--glass-light)), transparent 72%),
+    radial-gradient(ellipse at 96% 130%, rgb(255 255 255 / var(--glass-reflection)), transparent 52%),
+    linear-gradient(var(--glass-wash), var(--glass-wash));
+  -webkit-backdrop-filter: blur(var(--glass-frost)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-frost)) saturate(var(--glass-saturation));
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, currentColor 8%, transparent),
-    0 4px 16px -8px rgb(0 0 0 / 25%);
+    inset 0 1px 0 rgb(255 255 255 / var(--glass-rim)),
+    inset 0 -1px var(--glass-edge) rgb(255 255 255 / var(--glass-reflection)),
+    0 6px 14px -6px rgb(0 0 0 / var(--glass-shadow));
+}
+.profile-glass :is(.profile-link, .profile-social):focus-visible {
+  outline: 2px solid var(--profile-fg);
+  outline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .profile-glass a.profile-social:hover {
+    transform: translateY(calc(-2px * var(--glass-response)));
+  }
 }
 /* The editor's narrow preview follows the same rules as a narrow public page. */
 .profile-viewport {
@@ -701,26 +715,26 @@ body {
 }
 @media (hover: hover) and (pointer: fine) {
   .profile-glass a.profile-link:hover {
-    transform: translateY(-2px);
+    transform: translateY(calc(-2px * var(--glass-response)));
     border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
   }
   .profile-glass button.profile-link:hover {
-    transform: translateY(-2px);
+    transform: translateY(calc(-2px * var(--glass-response)));
     border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
   }
 }
-.profile-glass a.profile-link:active,
-.profile-glass button.profile-link:active {
-  transform: scale(0.99);
+.profile-glass a.profile-link[data-pressed],
+.profile-glass button.profile-link[data-pressed] {
+  transform: scale(calc(1 - .01 * var(--glass-response)));
 }
 @media (prefers-reduced-transparency: reduce) {
   .profile-viewport .profile-hero-edge-blur {
     display: none;
   }
-  .profile-glass .profile-link,
-  .profile-social,
+  .profile-glass :is(.profile-link, .profile-social),
   .profile-scroll-bar {
     background-color: var(--profile-bg);
+    background-image: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -737,15 +751,16 @@ body {
     transform: none !important;
   }
   .profile-glass a.profile-link:hover,
-  .profile-glass a.profile-link:active,
+  .profile-glass a.profile-link[data-pressed],
   .profile-glass button.profile-link:hover,
-  .profile-glass button.profile-link:active {
+  .profile-glass button.profile-link[data-pressed] {
     transform: none;
   }
 }
 
-.profile-glass a.profile-link,
-.profile-glass a.profile-social {
+.profile-glass :is(a.profile-link, button.profile-link, a.profile-social) {
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -754,12 +769,12 @@ body {
     transform 140ms ease,
     opacity 140ms ease;
 }
-.profile-glass a.profile-social:active {
+.profile-glass a.profile-social[data-pressed] {
   opacity: 1;
-  transform: scale(0.94);
+  transform: scale(calc(1 - .06 * var(--glass-response)));
 }
 @media (prefers-reduced-motion: reduce) {
-  .profile-glass a.profile-social:active {
+  .profile-glass a.profile-social[data-pressed] {
     transform: none;
   }
 }

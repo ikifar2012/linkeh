@@ -96,3 +96,19 @@ export function sameTheme(left: Theme, right: Theme): boolean {
 export function isBasicTheme(theme: Theme): boolean {
   return basicThemes.some((preset) => sameTheme(theme, preset.theme));
 }
+
+// Native materials for repeated surfaces. Approximate refraction with a curved inner edge.
+export function profileGlassStyle(glass: GlassSettings) {
+  return {
+    "--glass-color": glass.tintColor ?? "var(--profile-highlight)",
+    "--glass-tint": `${glass.tint * 100}%`,
+    "--glass-frost": `${glass.blur}px`,
+    "--glass-saturation": glass.saturation ?? 1,
+    "--glass-light": `${(glass.light ?? 0.8) * 12}%`,
+    "--glass-rim": `${(glass.rim ?? 0.8) * 36}%`,
+    "--glass-edge": `${glass.refraction * 5}px`,
+    "--glass-reflection": `${(glass.reflection ?? 0.5) * 22}%`,
+    "--glass-shadow": (glass.shadow ?? 0.25) * 0.5,
+    "--glass-response": glass.swell ? 1 : 0,
+  };
+}
