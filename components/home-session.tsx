@@ -70,7 +70,7 @@ export function HomeBrand() {
     return (
       <a
         href="/"
-        className="home-logo inline-flex min-w-0 items-center gap-2 text-2xl font-semibold tracking-[-.07em]"
+        className="home-logo inline-flex min-h-11 min-w-0 items-center gap-2 text-xl sm:text-2xl font-semibold tracking-[-.07em]"
       >
         <BrandMark />
         <span>
@@ -108,7 +108,7 @@ export function HomeNavAction() {
   if (loading)
     return (
       <>
-        <span aria-hidden="true" className="h-10 w-24 rounded-full bg-white/10" />
+        <span aria-hidden="true" className="h-11 w-16 sm:w-24 rounded-full bg-white/10" />
         <noscript>
           <a href="/login">Log in</a>
         </noscript>
@@ -117,7 +117,7 @@ export function HomeNavAction() {
   return (
     <a
       href={signedIn ? dashboardUrl : "/login"}
-      className="home-nav-button rounded-full bg-white px-3 sm:px-5 py-2.5 text-sm font-medium text-black"
+      className="home-nav-button inline-flex min-h-11 items-center rounded-full bg-white px-3 sm:px-5 py-2.5 text-sm font-medium text-black"
     >
       {signedIn ? "Dashboard" : "Log in"}
     </a>

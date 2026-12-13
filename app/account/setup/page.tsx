@@ -18,8 +18,8 @@ export default async function AccountSetup({
   const name = await accountName(session.user.id);
   if (name?.firstName?.trim() && name.lastName?.trim()) redirect(destination);
   return (
-    <main className="mx-auto flex min-h-[100svh] max-w-xl items-center px-5 py-12">
-      <div className="w-full">
+    <main className="mx-auto flex min-h-[100svh] max-w-xl items-center px-4 py-6 sm:px-5 sm:py-12">
+      <div className="min-w-0 w-full">
         <p className="text-sm text-muted-foreground">Account setup</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">What’s your name?</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">

@@ -23,13 +23,13 @@ export default async function NotFound() {
       <p className="mt-14 text-xs font-medium uppercase tracking-[.2em] text-muted-foreground">
         Page not found
       </p>
-      <h1 className="mt-4 max-w-lg text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
+      <h1 className="mt-4 max-w-lg text-balance text-4xl font-semibold tracking-[-.05em] sm:text-5xl">
         There’s nothing here yet.
       </h1>
-      <p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground sm:text-base">
+      <p className="mt-5 max-w-sm text-pretty text-sm leading-6 text-muted-foreground sm:text-base">
         This page may have moved or may not be available right now.
       </p>
-      <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
+      <p className="mt-3 max-w-sm text-pretty text-sm leading-6 text-muted-foreground">
         Check the{" "}
         <a className="underline" href="/sitemap.xml">
           sitemap

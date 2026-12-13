@@ -601,7 +601,7 @@ export default function ProfileEditor({
               </h1>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="editor-actions flex flex-wrap items-center gap-2">
             {isPublished && (
               <a
                 href={
@@ -1338,11 +1338,11 @@ export default function ProfileEditor({
           <Button
             variant="ghost"
             onClick={exportJson}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink"
+            className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink"
           >
             <Download size={15} /> Export
           </Button>
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-surface-raised hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
             <Upload size={15} /> Import backup
             <input
               type="file"

@@ -189,7 +189,7 @@ export default async function BillingPage({
           {canSubscribe && (
             <>
               <h2 className="text-lg font-semibold">Choose how to pay</h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
                 <form
                   action={checkout}
                   className="flex flex-col rounded-xl border border-line bg-surface p-5"
@@ -199,7 +199,7 @@ export default async function BillingPage({
                     <strong className="text-3xl font-semibold tracking-tight">CA$3.50</strong>
                     <span className="text-sm text-muted-foreground"> / month</span>
                   </p>
-                  <p className="mt-2 text-sm text-muted-foreground">Billed monthly</p>
+                  <p className="mt-2 flex-1 text-sm text-muted-foreground">Billed monthly</p>
                   <button
                     name="interval"
                     value="month"
@@ -221,7 +221,7 @@ export default async function BillingPage({
                     <strong className="text-3xl font-semibold tracking-tight">CA$30</strong>
                     <span className="text-sm text-muted-foreground"> / year</span>
                   </p>
-                  <p className="mt-2 text-sm text-muted-foreground">Billed yearly</p>
+                  <p className="mt-2 flex-1 text-sm text-muted-foreground">Billed yearly</p>
                   <button
                     name="interval"
                     value="year"

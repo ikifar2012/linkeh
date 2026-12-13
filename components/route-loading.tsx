@@ -22,7 +22,7 @@ function Bar({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`rounded-full bg-ink/10 motion-safe:animate-pulse ${className}`}
+      className={`max-w-full rounded-full bg-ink/10 motion-safe:animate-pulse ${className}`}
     />
   );
 }
@@ -59,7 +59,7 @@ function ArticleLoading() {
     <main
       aria-label="Loading page"
       aria-busy="true"
-      className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16"
+      className="mx-auto max-w-3xl px-5 pt-5 pb-12 sm:px-8 sm:py-12"
     >
       <Bar className="h-4 w-24" />
       <Bar className="mt-8 h-10 w-72 max-w-full rounded-md" />
@@ -90,16 +90,16 @@ function AuthSplitLoading() {
     <main
       aria-label="Loading sign-in page"
       aria-busy="true"
-      className="min-h-[100svh] bg-canvas px-5 py-6 text-ink sm:px-8 sm:py-8"
+      className="min-h-[100svh] bg-canvas px-4 py-4 text-ink sm:px-8 sm:py-8"
     >
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-line pb-4">
         <Bar className="h-7 w-28" />
         <Bar className="h-3 w-36" />
       </header>
-      <section className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-6xl items-center gap-10 py-12 lg:grid-cols-[1fr_0.8fr] lg:gap-20">
+      <section className="mx-auto grid max-w-md items-center gap-7 py-8 sm:gap-10 sm:py-12 lg:min-h-[calc(100svh-9rem)] lg:max-w-6xl lg:grid-cols-[1fr_0.8fr] lg:gap-16">
         <div className="max-w-xl">
           <Bar className="h-3 w-40" />
-          <Bar className="mt-7 h-28 w-full max-w-lg rounded-xl sm:h-36" />
+          <Bar className="mt-4 h-16 w-full max-w-lg rounded-xl sm:h-28" />
           <Bar className="mt-5 h-4 w-full max-w-md" />
           <Bar className="mt-3 h-4 w-4/5 max-w-sm" />
           <Bar className="mt-8 h-4 w-48" />
@@ -107,7 +107,7 @@ function AuthSplitLoading() {
         <Panel className="w-full max-w-md lg:justify-self-end">
           <div className="flex items-center gap-3 border-b border-line pb-5">
             <Bar className="size-10 shrink-0 rounded-full" />
-            <div className="flex-1 space-y-2">
+            <div className="min-w-0 flex-1 space-y-2">
               <Bar className="h-4 w-40" />
               <Bar className="h-3 w-52 max-w-full" />
             </div>
@@ -376,7 +376,7 @@ function SettingsLoading() {
     <main
       aria-label="Loading account settings"
       aria-busy="true"
-      className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pt-12"
+      className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8"
     >
       <header className="border-b border-line pb-8">
         <Bar className="h-9 w-64 max-w-full rounded-md" />
@@ -519,7 +519,7 @@ function ShortLinksLoading() {
           </div>
         </Panel>
       </header>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(290px,360px)]">
         <div className="min-w-0 space-y-4">
           <Panel>
             <Bar className="h-5 w-36" />
@@ -533,7 +533,7 @@ function ShortLinksLoading() {
             </div>
           </Panel>
         </div>
-        <div className="min-w-0 lg:order-2">
+        <div className="min-w-0 order-first xl:order-2">
           <Panel>
             <div className="flex items-center gap-3">
               <Bar className="size-10 rounded-lg" />
@@ -646,7 +646,7 @@ function AdminLoading({ detail = false }: { detail?: boolean }) {
             </div>
             <Bar className="h-10 w-32 rounded-lg" />
           </header>
-          <section className="mt-7 grid gap-3 sm:grid-cols-3">
+          <section className="mt-7 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
             {[0, 1, 2].map((i) => (
               <Panel key={i} className="h-28">
                 <Bar className="h-3 w-28" />

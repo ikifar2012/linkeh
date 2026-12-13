@@ -55,8 +55,8 @@ export function RestorePasskey() {
     }
   }
   return (
-    <main className="mx-auto flex min-h-[100svh] max-w-lg items-center px-5 py-12">
-      <div className="w-full rounded-xl border border-line bg-surface p-6 sm:p-8">
+    <main className="mx-auto flex min-h-[100svh] max-w-lg items-center px-4 py-6 sm:px-5 sm:py-12">
+      <div className="min-w-0 w-full rounded-2xl border border-line bg-surface p-5 [overflow-wrap:anywhere] sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight">Create a new passkey</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           Save a new passkey on this device or in your password manager to regain access. Your
@@ -84,7 +84,7 @@ export function RestorePasskey() {
         )}
         <Link
           href="/recovery"
-          className="mt-6 inline-block text-sm text-muted-foreground hover:text-ink"
+          className="mt-3 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-ink"
         >
           Request another link
         </Link>

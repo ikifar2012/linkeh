@@ -106,7 +106,7 @@ export default async function AnalyticsPage({
                 key={range}
                 href={`/dashboard/analytics?range=${range}`}
                 aria-current={!custom && summary.range === range ? "page" : undefined}
-                className="studio-tab inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium"
+                className="studio-tab inline-flex min-h-11 items-center justify-center rounded-lg px-2 sm:px-3 text-sm font-medium"
               >
                 {range} days
               </Link>
@@ -224,15 +224,6 @@ export default async function AnalyticsPage({
                     strokeWidth="2"
                     vectorEffect="non-scaling-stroke"
                   />
-                  {summary.days.length === 1 && (
-                    <circle
-                      cx="500"
-                      cy={195 - (summary.days[0].views / peak) * 190}
-                      r="5"
-                      fill="var(--accent)"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
                   <polyline
                     points={linePoints("views")}
                     fill="none"
@@ -241,6 +232,21 @@ export default async function AnalyticsPage({
                     vectorEffect="non-scaling-stroke"
                   />
                 </svg>
+                {summary.days.length === 1 && (
+                  <div className="absolute inset-0 flex items-end justify-center gap-8">
+                    {(["views", "clicks"] as const).map((kind) => (
+                      <span
+                        key={kind}
+                        className={`relative w-10 rounded-t-md ${kind === "views" ? "bg-accent" : "bg-ink/45"}`}
+                        style={{ height: `${(summary.days[0][kind] / peak) * 100}%` }}
+                      >
+                        <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs tabular-nums">
+                          {number(summary.days[0][kind])}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="absolute inset-0 flex">
                   {summary.days.map((day) => (
                     <div
@@ -252,7 +258,7 @@ export default async function AnalyticsPage({
                 </div>
               </div>
               <div
-                className="mt-3 ml-10 flex justify-between text-xs text-muted-foreground"
+                className="mt-3 ml-10 flex justify-between text-xs text-muted-foreground [&>span:only-child]:mx-auto"
                 aria-hidden="true"
               >
                 <span>

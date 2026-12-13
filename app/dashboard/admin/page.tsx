@@ -77,14 +77,14 @@ export default async function AdminPage({
     <input key={name} type="hidden" name={name} value={value} />
   ));
   const button =
-    "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pt-10">
+    <main className="mx-auto w-full max-w-7xl px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-7">
         <div>
           <p className="text-sm text-muted-foreground">Administration</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">
+          <h1 className="mt-1 text-balance text-3xl font-semibold tracking-[-.04em]">
             Subscribers &amp; support
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
@@ -97,7 +97,10 @@ export default async function AdminPage({
           {messages[params.result]}
         </p>
       )}
-      <section aria-label="Account overview" className="mt-7 grid gap-3 sm:grid-cols-3">
+      <section
+        aria-label="Account overview"
+        className="mt-7 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]"
+      >
         {[
           {
             label: "Accounts",

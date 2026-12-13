@@ -14,12 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
-      <Link href="/" className="text-sm text-muted-foreground hover:text-ink">
+    <main className="mx-auto max-w-3xl px-5 pt-5 pb-12 [overflow-wrap:anywhere] sm:px-8 sm:py-12">
+      <Link
+        href="/"
+        className="inline-flex min-h-11 items-center rounded-md text-sm text-muted-foreground transition-colors hover:text-ink"
+      >
         ← Back home
       </Link>
-      <h1 className="mt-8 text-4xl font-semibold tracking-tight">About Linkeh</h1>
-      <div className="mt-6 space-y-5 text-sm leading-7 text-muted-foreground sm:text-base">
+      <h1 className="mt-5 text-balance text-3xl font-semibold tracking-[-.04em] sm:mt-8 sm:text-4xl">
+        About Linkeh
+      </h1>
+      <div className="mt-6 space-y-5 text-pretty text-base leading-7 text-muted-foreground">
         <p>
           Linkeh is a creator-first profile platform operated by Matheson Steplock in Toronto,
           Ontario. It gives people one public page for the links, short descriptions, images, and
@@ -43,11 +48,17 @@ export default function AboutPage() {
         </p>
         <p>
           Read the{" "}
-          <Link className="text-ink underline" href="/privacy">
+          <Link
+            className="text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink"
+            href="/privacy"
+          >
             privacy notice
           </Link>{" "}
           or use the{" "}
-          <Link className="text-ink underline" href="/contact">
+          <Link
+            className="text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink"
+            href="/contact"
+          >
             contact page
           </Link>{" "}
           for questions about the service.
