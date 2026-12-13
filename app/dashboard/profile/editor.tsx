@@ -1206,8 +1206,8 @@ export default function ProfileEditor({
               <X size={18} aria-hidden="true" />
             </DialogClose>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-            <div className="mx-auto max-w-[390px] overflow-clip rounded-xl border border-line">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised sm:p-4">
+            <div className="mx-auto w-full max-w-[960px] overflow-clip sm:rounded-xl sm:border sm:border-line">
               <PublicProfile
                 preview
                 onEdit={editItem}

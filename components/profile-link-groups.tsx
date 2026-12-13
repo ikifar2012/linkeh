@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionProfileItem } from "@/components/motion-profile-link";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 
@@ -15,6 +15,19 @@ export function ProfileLinkGroups({
   delay: number;
   children: ReactNode;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const hasGroups = groups.length > 0;
+  useEffect(() => {
+    const node = strip.current;
+    const tabs = node?.querySelector(".profile-link-tabs");
+    if (!node || !tabs) return;
+    const observer = new ResizeObserver(() => {
+      node.toggleAttribute("data-overflow", node.scrollWidth > node.clientWidth);
+    });
+    observer.observe(node);
+    observer.observe(tabs);
+    return () => observer.disconnect();
+  }, [hasGroups]);
   const [selected, setSelected] = useState("");
   const [switched, setSwitched] = useState(false);
   const current = selected === "" || groups.some((group) => group.id === selected) ? selected : "";
@@ -22,7 +35,10 @@ export function ProfileLinkGroups({
     <GroupContext.Provider value={{ selected: current, switched }}>
       {groups.length > 0 && (
         <MotionProfileItem delay={delay}>
-          <div className="profile-link-tabs-wrap flex overflow-x-auto overflow-y-hidden">
+          <div
+            ref={strip}
+            className="profile-link-tabs-wrap flex overflow-x-auto overflow-y-hidden"
+          >
             <GlassTabs
               aria-label="Link groups"
               className="profile-link-tabs mx-auto"

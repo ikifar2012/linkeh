@@ -12,7 +12,7 @@ Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_
 - React Email for recovery email templates, rendered as HTML alongside plain text.
 - Drizzle ORM and Drizzle Kit for database access and migrations.
 - shadcn/ui with Base UI primitives, `cmdk` for the dashboard command palette, Tailwind CSS, and UI SDK (`@ui-sdk/core` and `@ui-sdk/react`) for UI components and styling.
-- Native CSS glass for profile links and social icons, Liquid Glass UI for the draggable group lens, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
+- Liquid Glass UI for nearby public links and the draggable group lens, native CSS glass for social icons and fallback surfaces, Motion for animation, and Lucide Animated components sourced from its registry for app icons.
 - dnd-kit for drag and drop and Number Flow for animated numbers.
 - Domain SDK (`@opencoredev/domain-sdk`) for custom domains and Cloudflare for SaaS.
 - Stripe SDK (`stripe`) for billing and webhooks.

@@ -367,6 +367,11 @@ body {
     animation: none;
   }
 }
+/* A history restore must never resume the blackout or a partially staggered list. */
+.public-profile[data-return] :is(.profile-entrance-overlay, .motion-profile-item) {
+  animation: none !important;
+}
+.public-profile[data-return] .profile-entrance-overlay { display: none; }
 @keyframes profile-black-reveal {
   from {
     opacity: 1;
@@ -396,22 +401,73 @@ body {
   display: flex;
   width: 100%;
   height: auto;
-  min-height: 64px;
+  min-height: var(--button-height, 64px);
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
+  gap: clamp(8px, 3.5cqw, 14px);
+  padding: clamp(5px, calc((var(--button-height, 64px) - 38px) / 2), 16px) clamp(10px, 4cqw, 16px);
   white-space: normal;
   text-decoration: none;
   border: 1px solid color-mix(in srgb, var(--profile-fg) 15%, transparent);
   transition:
     transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
     border-color 160ms ease;
+}
+.profile-blocks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--block-gap, 12px);
+}
+.profile-glass :is(.profile-content, .profile-hero-copy, .profile-scroll-identity) {
+  max-width: var(--profile-width, 576px);
+}
+.profile-button-title {
+  font-size: var(--button-size, 15px);
+  line-height: 1.34;
+  text-wrap: balance;
+}
+.profile-arrow-cell { width: 36px; }
+@container profile (max-width: 360px) {
+  .profile-link .profile-link-mark, .profile-arrow-cell { width: 30px; height: 30px; }
+  .profile-viewport .profile-content { padding-inline: 14px; }
+  .profile-content .profile-link-tabs-wrap { margin-inline: -14px; padding-inline: 14px; }
+}
+.profile-glass .profile-finish-solid {
+  background: var(--profile-fg);
+  border-color: transparent;
+}
+.profile-glass .profile-finish-outline {
+  background: transparent;
+  border: 1.5px solid currentColor;
+}
+.profile-glass .profile-finish-soft {
+  background: color-mix(in srgb, var(--profile-fg) 10%, var(--profile-bg));
+  border-color: transparent;
+}
+.profile-glass .profile-finish-raised {
+  background: var(--profile-bg);
+  border: 1.5px solid currentColor;
+  box-shadow: 0 4px 0 currentColor;
 }
 .profile-glass button.profile-link {
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.profile-link-glass {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.profile-glass .profile-link:has(> .profile-link-glass[data-glass-ready]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .profile-link > * {
   /* A long press anywhere on the row belongs to the link, including over its favicon. */
@@ -436,9 +492,10 @@ body {
 }
 .profile-link-tabs-wrap {
   /* Reserve the glass lens canvas outside the bar without moving adjacent links. */
-  padding: 20px 20px 60px;
-  margin: -20px -20px -40px;
-  pointer-events: none;
+  padding: 16px 20px 20px;
+  margin: -16px -20px 0;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 20px;
   scrollbar-width: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -456,8 +513,13 @@ body {
 .profile-link-tabs-wrap::-webkit-scrollbar {
   display: none;
 }
+/* The lens sets pan-y inline. Give horizontal swipes to the browser
+   when the tab strip extends beyond the viewport. */
+.profile-link-tabs-wrap[data-overflow] .profile-link-tabs {
+  touch-action: manipulation !important;
+}
 .profile-glass .profile-link-tabs {
-  pointer-events: auto;
+  flex: none;
   max-width: none;
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--profile-fg) 12%, transparent);
@@ -495,9 +557,9 @@ body {
   min-height: 44px;
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
 }
-.profile-glass :is(.profile-link, .profile-social) {
-  background-color: color-mix(in srgb, var(--profile-bg) 76%, transparent);
-  --glass-wash: color-mix(in srgb, var(--glass-color) var(--glass-tint), transparent);
+.profile-glass :is(.profile-finish-glass, .profile-social) {
+  background-color: color-mix(in srgb, var(--profile-bg) 42%, transparent);
+  --glass-wash: color-mix(in srgb, var(--glass-color) var(--profile-glass-tint), transparent);
   background-image:
     radial-gradient(ellipse at 12% -60%, rgb(255 255 255 / var(--glass-light)), transparent 72%),
     radial-gradient(ellipse at 96% 130%, rgb(255 255 255 / var(--glass-reflection)), transparent 52%),
@@ -588,7 +650,7 @@ body {
 }
 .profile-hero[data-image="true"] {
   --profile-image-height: clamp(300px, 100cqw, 440px);
-  min-height: 440px;
+  min-height: var(--profile-image-height);
 }
 .profile-hero-art {
   height: var(--profile-image-height);
@@ -700,7 +762,7 @@ body {
   }
   .profile-hero[data-image="true"] {
     --profile-image-height: 400px;
-    min-height: 500px;
+    min-height: var(--profile-image-height);
   }
   .profile-hero-copy {
     padding-left: 24px;
@@ -714,24 +776,25 @@ body {
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .profile-glass a.profile-link:hover {
-    transform: translateY(calc(-2px * var(--glass-response)));
-    border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
-  }
-  .profile-glass button.profile-link:hover {
+  .profile-glass :is(a, button).profile-link:hover {
     transform: translateY(calc(-2px * var(--glass-response)));
     border-color: color-mix(in srgb, var(--profile-fg) 40%, transparent);
   }
 }
 .profile-glass a.profile-link[data-pressed],
 .profile-glass button.profile-link[data-pressed] {
-  transform: scale(calc(1 - .01 * var(--glass-response)));
+  transform: scale(calc(1 - .025 * var(--glass-response)));
+}
+.profile-glass .profile-finish-raised[data-pressed] {
+  translate: 0 calc(3px * var(--glass-response));
+  box-shadow: 0 calc(4px - 3px * var(--glass-response)) 0 currentColor;
 }
 @media (prefers-reduced-transparency: reduce) {
-  .profile-viewport .profile-hero-edge-blur {
+  .profile-viewport .profile-hero-edge-blur,
+  .profile-link-glass {
     display: none;
   }
-  .profile-glass :is(.profile-link, .profile-social),
+  .profile-glass :is(.profile-finish-glass, .profile-social),
   .profile-scroll-bar {
     background-color: var(--profile-bg);
     background-image: none;
@@ -745,6 +808,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .profile-glass .profile-finish-raised[data-pressed] { translate: none; box-shadow: 0 4px 0 currentColor; }
   .motion-profile-page,
   .motion-profile-item {
     opacity: 1 !important;

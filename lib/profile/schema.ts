@@ -42,6 +42,19 @@ const glassSettings = z
   })
   .strict();
 
+const buttonFinish = z.enum(["glass", "solid", "soft", "outline", "raised"]);
+const buttonLayout = z
+  .object({
+    finish: buttonFinish.optional(),
+    width: z.number().int().min(360).max(800).optional(),
+    height: z.number().int().min(48).max(96).optional(),
+    gap: z.number().int().min(6).max(32).optional(),
+    fontSize: z.number().int().min(14).max(22).optional(),
+    icons: z.boolean().optional(),
+    arrows: z.boolean().optional(),
+  })
+  .strict();
+
 const blockBase = {
   id: z
     .string()
@@ -56,6 +69,7 @@ const blockBase = {
       accent: z.string().max(32).optional(),
       radius: z.enum(["none", "small", "medium", "large", "pill"]).optional(),
       alignment: z.enum(["left", "center", "right"]).optional(),
+      finish: buttonFinish.optional(),
       glass: glassSettings.optional(),
     })
     .strict()
@@ -174,6 +188,7 @@ export const profileDocumentV1Schema = z
           ])
           .or(z.string().regex(/^google:[\p{L}\p{N} .-]{1,100}$/u))
           .default("system"),
+        buttons: buttonLayout.optional(),
         buttonStyle: z.enum(["square", "rounded", "pill"]).default("rounded"),
         glass: glassSettings.optional(),
         ambient: z

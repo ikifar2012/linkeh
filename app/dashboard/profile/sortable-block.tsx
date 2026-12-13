@@ -24,7 +24,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VisualChoices } from "@/components/ui/visual-choices";
 import { ColorField } from "@/components/ui/color-field";
-import { blockShapeChoices, alignmentChoices } from "@/components/editor-choice-previews";
+import {
+  finishChoices,
+  blockShapeChoices,
+  alignmentChoices,
+} from "@/components/editor-choice-previews";
 import { LinkIcon } from "@/components/link-icon";
 import { SocialIcon, socialPlatformNames } from "@/components/social-icon";
 import { SOCIAL_PLATFORMS } from "@/lib/profile/social-platforms";
@@ -725,6 +729,33 @@ export function SortableBlock({
                   />
                 )}
               </div>
+              {block.type === "link" && (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-medium">Button style</h4>
+                  <VisualChoices
+                    label="Button finish"
+                    options={[
+                      {
+                        value: "",
+                        label: "Page default",
+                        preview: finishChoices.find(
+                          ({ value }) => value === (theme.buttons?.finish ?? "glass"),
+                        )?.preview,
+                      },
+                      ...finishChoices,
+                    ]}
+                    value={block.style.finish ?? ""}
+                    disabled={!advancedCustomization}
+                    onValueChange={(value) => {
+                      const style = { ...block.style };
+                      if (value)
+                        style.finish = value as NonNullable<ProfileBlock["style"]["finish"]>;
+                      else delete style.finish;
+                      onChange({ ...block, style });
+                    }}
+                  />
+                </div>
+              )}
               {hasShape && (
                 <div className="space-y-3">
                   <h4 className="text-sm font-medium">
@@ -749,7 +780,9 @@ export function SortableBlock({
                   />
                 </div>
               )}
-              {(block.type === "link" || block.type === "socials") && (
+              {((block.type === "link" &&
+                (block.style.finish ?? theme.buttons?.finish ?? "glass") === "glass") ||
+                block.type === "socials") && (
                 <div className="space-y-3 border-t border-line pt-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
