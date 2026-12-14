@@ -13,6 +13,7 @@ import {
   HomeHeroAction,
   HomeFooterActions,
 } from "@/components/home-session";
+import { HomeFeatures, homeDescription } from "@/components/home-features";
 import { HomeExample } from "@/components/home-example";
 import { HomeHero } from "@/components/home-hero";
 import { PublicProfile } from "@/components/public-profile";
@@ -36,6 +37,25 @@ export async function generateMetadata(): Promise<Metadata> {
   const host = (await headers()).get("host");
   const baseDomain = (env as unknown as CloudflareEnv).BASE_DOMAIN;
   const resolution = await resolveHostname(host, baseDomain);
+  if (resolution.kind === "marketing") {
+    const title = "Linkeh | Free Link in Bio Pages, Custom Domains & Analytics";
+    const url = "https://linkeh.ca/";
+    const images = ["https://linkeh.ca/linkeh-icon.png"];
+    return {
+      title,
+      description: homeDescription,
+      alternates: { canonical: url },
+      openGraph: {
+        title,
+        description: homeDescription,
+        type: "website",
+        siteName: "Linkeh",
+        url,
+        images,
+      },
+      twitter: { card: "summary", title, description: homeDescription, images },
+    };
+  }
   if (resolution.kind !== "profile") return {};
   const profile = await getPublishedProfile(resolution.username);
   return profile
@@ -73,6 +93,18 @@ export default async function Home() {
             <HomeBrand />
             <nav aria-label="Main navigation" className="flex items-center shrink-0 gap-1 sm:gap-6">
               <a
+                href="#features"
+                className="hidden min-h-11 items-center text-sm text-white/75 hover:text-white md:inline-flex"
+              >
+                Features
+              </a>
+              <a
+                href="#pricing"
+                className="hidden min-h-11 items-center text-sm text-white/75 hover:text-white md:inline-flex"
+              >
+                Pricing
+              </a>
+              <a
                 href="https://github.com/ikifar2012/linkeh"
                 aria-label="Linkeh on GitHub"
                 title="Linkeh on GitHub"
@@ -87,22 +119,23 @@ export default async function Home() {
         <HomeHero>
           <div className="mx-auto grid w-full max-w-6xl items-center gap-14 lg:grid-cols-[1.18fr_1fr] lg:gap-16">
             <div className="mx-auto w-full min-w-0 max-w-xl text-center lg:ml-0 lg:text-left">
-              <h1 className="home-enter home-enter-heading text-[clamp(2.8rem,10.5vw,5.75rem)] font-semibold leading-[1.02] tracking-[-.065em]">
-                A little link.
+              <h1 className="home-enter home-enter-heading text-[clamp(2rem,10vw,4.65rem)] lg:text-[min(6vw,4.65rem)] font-semibold leading-[1.02] tracking-[-.065em]">
+                One link in bio.
                 <br />
-                <span className="text-[#a9cdf7]">A lot of you.</span>
+                <span className="text-[#a9cdf7]">All your work.</span>
               </h1>
               <p className="home-enter home-enter-copy mx-auto mt-5 max-w-md lg:ml-0 text-pretty text-base leading-6 sm:mt-6 sm:text-lg sm:leading-7 text-white/70">
-                Give your links, photos and writing a home. Make it yours with a custom domain and
-                see what people click.
+                Build a free page for your links, photos and social profiles. Publish on Linkeh
+                today and connect your own domain when you’re ready.
               </p>
-              <div className="home-enter home-enter-action">
+              <div id="start" className="home-enter home-enter-action scroll-mt-36">
                 <HomeHeroAction />
               </div>
             </div>
             <HomeExample />
           </div>
         </HomeHero>
+        <HomeFeatures />
         <footer className="border-t border-white/10 bg-canvas px-6 py-8">
           <div className="mx-auto flex max-w-6xl flex-col gap-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <div>

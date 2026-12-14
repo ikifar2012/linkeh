@@ -12,8 +12,7 @@ import { listCustomDomains } from "./domains/actions";
 import { loadProfile } from "./profile/actions";
 import { CopyLink } from "@/components/copy-link";
 import { buttonVariants } from "@/components/ui/button";
-import type { ProfileBlock } from "@/lib/profile/schema";
-import { borderRadiusFor, fontFamilyFor } from "@/lib/profile/theme";
+import { PublicProfile } from "@/components/public-profile";
 
 async function Activity({ data }: { data: ReturnType<typeof loadAnalyticsOverview> }) {
   const traffic = await data;
@@ -25,19 +24,6 @@ export default async function DashboardPage() {
   const [profile, domains] = await Promise.all([loadProfile(), listCustomDomains()]);
   const username = profile?.publishedUsername ?? profile?.username ?? "";
   const displayName = profile?.document.profile.displayName || "Your page";
-  const theme = profile?.document.theme;
-  const foreground = theme?.foreground ?? "#F5F5F7";
-  const background = theme?.background ?? "#101010";
-  const avatarPosition = `${profile?.document.profile.avatarPosition?.x ?? 50}% ${profile?.document.profile.avatarPosition?.y ?? 20}%`;
-  const mainLinks =
-    profile?.document.blocks.filter(
-      (block): block is Extract<ProfileBlock, { type: "link" }> =>
-        block.enabled && block.type === "link" && !block.data.groupId,
-    ) ?? [];
-  const hasOtherLinks =
-    profile?.document.blocks.some(
-      (block) => block.enabled && block.type === "link" && Boolean(block.data.groupId),
-    ) ?? false;
   const baseDomain = env.BASE_DOMAIN.toLowerCase();
   const host = (await headers()).get("host") ?? "";
   const localPort = /:(\d+)$/.exec(host)?.[1];
@@ -208,92 +194,36 @@ export default async function DashboardPage() {
           aria-label="Page preview"
           className="studio-preview min-w-0 rounded-3xl border border-line p-5 sm:p-8 xl:sticky xl:top-8"
         >
-          <div
-            className="relative mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 p-5 shadow-xl shadow-black/30"
-            style={{
-              background,
-              color: foreground,
-              fontFamily: theme ? fontFamilyFor(theme.font) : undefined,
-            }}
-          >
-            <p className="mb-4 text-xs font-medium opacity-70">
+          <div className="mx-auto w-full max-w-[390px]">
+            <h2 className="mb-3 text-sm font-medium">
               {profile?.draftRecovery ? "Preview unavailable" : "Draft preview"}
-            </p>
+            </h2>
             {profile?.draftRecovery ? (
-              <p className="text-sm leading-6 opacity-75">
+              <p className="text-sm leading-6 text-muted-foreground">
                 Your draft couldn’t be read. Review the recovery options to restore or import it.
               </p>
+            ) : profile?.username ? (
+              <div
+                className="max-h-[min(68dvh,680px)] overflow-y-auto overscroll-contain rounded-[1.75rem] border border-white/10 shadow-xl [scrollbar-width:thin]"
+                role="region"
+                aria-label="Scroll your draft page"
+                tabIndex={0}
+              >
+                <PublicProfile
+                  preview
+                  marketingHref="#"
+                  profile={{
+                    username: profile.username,
+                    document: profile.document,
+                    publishedAt: null,
+                    analyticsEnabled: false,
+                  }}
+                />
+              </div>
             ) : (
-              <>
-                <div className="flex items-center gap-3">
-                  {profile?.document.profile.avatar ? (
-                    <span className="size-12 shrink-0 overflow-hidden rounded-full">
-                      <img
-                        src={profile.document.profile.avatar}
-                        alt=""
-                        className="size-full object-cover"
-                        style={{
-                          objectPosition: avatarPosition,
-                          transformOrigin: avatarPosition,
-                          scale: profile.document.profile.avatarZoom ?? 1,
-                        }}
-                      />
-                    </span>
-                  ) : (
-                    <span
-                      className="grid size-12 shrink-0 place-items-center rounded-full text-lg font-semibold"
-                      style={{ background: `color-mix(in srgb, ${foreground} 10%, transparent)` }}
-                    >
-                      {displayName.slice(0, 1)}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold tracking-tight">{displayName}</p>
-                    <p className="truncate text-sm opacity-70">
-                      {profile?.username ? `@${profile.username}` : "Choose your address"}
-                    </p>
-                  </div>
-                </div>
-                {profile?.document.profile.bio ? (
-                  <p className="mt-4 line-clamp-2 whitespace-pre-wrap text-sm leading-5 opacity-75">
-                    {profile.document.profile.bio}
-                  </p>
-                ) : (
-                  <p className="mt-4 text-sm opacity-70">A little space for everything you are.</p>
-                )}
-                <div className="mt-5 space-y-2">
-                  {mainLinks.slice(0, 2).map((block) => (
-                    <div
-                      key={block.id}
-                      className="truncate border px-3 py-2 text-xs font-medium"
-                      style={{
-                        borderRadius: borderRadiusFor(block.style.radius ?? theme?.buttonStyle),
-                        borderColor: `color-mix(in srgb, ${block.style.accent ?? foreground} 25%, transparent)`,
-                        background:
-                          block.style.background ??
-                          `color-mix(in srgb, ${foreground} 7%, transparent)`,
-                        color: block.style.foreground ?? foreground,
-                        textAlign: block.style.alignment ?? "center",
-                      }}
-                    >
-                      {block.data.title || "Untitled link"}
-                    </div>
-                  ))}
-                  {mainLinks.length === 0 && (
-                    <div
-                      className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-3 text-center text-xs opacity-70"
-                      style={{
-                        borderColor: `color-mix(in srgb, ${foreground} 25%, transparent)`,
-                      }}
-                    >
-                      {hasOtherLinks ? "No links in Main yet" : "Your links will appear here"}
-                    </div>
-                  )}
-                </div>
-                <p className="mt-4 text-center text-[10px] font-medium tracking-[.16em] opacity-60">
-                  LINKEH
-                </p>
-              </>
+              <p className="text-sm text-muted-foreground">
+                Set up your page to see a preview here.
+              </p>
             )}
           </div>
         </aside>

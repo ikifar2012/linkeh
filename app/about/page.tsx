@@ -40,11 +40,14 @@ export default function AboutPage() {
           where their work already lives.
         </p>
         <p>
-          Matheson&apos;s own public profile brings together his technology and smart-home
-          interests, videos, and public social accounts. Linkeh is built for similar use cases: a
-          personal landing page, a compact portfolio, or a maintained list of public projects and
-          channels. The platform includes account and domain settings for page owners, plus a
-          privacy notice describing the data used to operate the service.
+          <a href="https://mstep.link/" className="text-ink underline underline-offset-4">
+            Matheson&apos;s own public profile
+          </a>{" "}
+          brings together his technology and smart-home interests, videos, and public social
+          accounts. Linkeh is built for similar use cases: a personal landing page, a compact
+          portfolio, or a maintained list of public projects and channels. The platform includes
+          account and domain settings for page owners, plus a privacy notice describing the data
+          used to operate the service.
         </p>
         <p>
           Read the{" "}

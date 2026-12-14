@@ -1009,68 +1009,15 @@ body {
   }
 }
 
-/* The sample is drawn locally, so it needs no embedded page or image request. */
-.example-page {
-  transition: background-color 180ms ease-out, color 180ms ease-out;
-}
-.example-landscape {
-  --sky: #355e9b;
-  --horizon: #ffc4a1;
-  --ridge: #354a77;
-  --shore: #142944;
-  position: relative;
-  isolation: isolate;
-  height: clamp(10rem, 25svh, 13rem);
-  overflow: hidden;
-  background: radial-gradient(ellipse at 65% 78%, #ffe1ab 0%, transparent 46%),
-    linear-gradient(165deg, var(--sky), var(--horizon));
-}
-.example-landscape[data-theme="night"] {
-  --sky: #130e2e;
-  --horizon: #8970c7;
-  --ridge: #443065;
-  --shore: #1c1731;
-}
-.example-landscape[data-theme="paper"] {
-  --sky: #83bcb5;
-  --horizon: #ffdda3;
-  --ridge: #648a7b;
-  --shore: #24524d;
-}
-.example-sun {
-  position: absolute;
-  left: 55%;
-  top: 24%;
-  width: 21%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(#fffceb, #ffdea3);
-  box-shadow: 0 0 48px #ffdeb8;
-}
-.example-landscape::before,
-.example-landscape::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--ridge);
-  clip-path: polygon(0 38%, 13% 46%, 24% 43%, 38% 52%, 52% 64%, 62% 70%, 79% 56%, 94% 47%, 100% 50%, 100% 100%, 0 100%);
-}
-.example-landscape::after {
-  background: var(--shore);
-  clip-path: polygon(0 62%, 15% 66%, 35% 78%, 54% 83%, 77% 70%, 87% 69%, 100% 60%, 100% 100%, 0 100%);
-}
-.example-link,
 .studio-shortcut {
   transition: background-color 120ms ease-out, scale 120ms ease-out;
 }
 @media (hover: hover) and (pointer: fine) {
-  .example-link:hover { box-shadow: inset 0 0 0 1px currentColor; }
   .studio-shortcut:hover { background-color: var(--surface-raised); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.example-link, .studio-shortcut):active:not(:focus-visible) { scale: .985; }
+  .studio-shortcut:active:not(:focus-visible) { scale: .985; }
 }
-.example-link:focus-visible { outline-color: currentColor; }
 .auth-panel {
   box-shadow: inset 0 1px #ffffff08, 0 28px 80px -32px #000a;
 }
