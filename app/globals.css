@@ -355,6 +355,12 @@ body {
   z-index: -10;
   background-color: var(--profile-bg);
 }
+/* Bleed past the toolbar edge without adding scrollable space to the page. */
+.public-profile:not([data-preview]) .profile-ambient {
+  --profile-bleed: calc(env(safe-area-inset-bottom, 0px) + 2px);
+  bottom: calc(-1 * var(--profile-bleed));
+  min-height: calc(100lvh + var(--profile-bleed));
+}
 .public-profile[data-preview] .profile-ambient {
   position: absolute;
   min-height: 0;

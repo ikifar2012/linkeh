@@ -111,6 +111,14 @@ export function PublicProfile({
           } as CSSProperties
         }
       >
+        {/* Match the document canvas exposed under mobile browser controls.
+            Only interpolate a validated hex literal into the stylesheet. */}
+        {!preview && /^#[0-9a-f]{6}$/i.test(document.theme.background) && (
+          <>
+            <meta name="theme-color" content={document.theme.background} />
+            <style>{`html:root, html body { background-color: ${document.theme.background}; }`}</style>
+          </>
+        )}
         {personData && (
           <script
             type="application/ld+json"
