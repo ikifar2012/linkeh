@@ -10,6 +10,9 @@ import {
 } from "motion/react";
 import type { ProfileDocument } from "@/lib/profile/schema";
 
+const MIN_PRESS_MS = 90;
+const MAX_PRESS_MS = 600;
+
 const HeroScrollContext = createContext<MotionValue<number> | null>(null);
 
 export function ProfileScrollProvider({ children }: { children: ReactNode }) {
@@ -22,18 +25,27 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
     const node = ref.current;
     if (!node) return;
     let pressed: HTMLElement | null = null;
+    let pointerId: number | null = null;
     let started = 0;
     let timer = 0;
     function release() {
       window.clearTimeout(timer);
+      pressed?.removeEventListener("pointerleave", leave);
+      pressed?.removeEventListener("lostpointercapture", leave);
+      pressed?.removeEventListener("focusout", finish);
       pressed?.removeAttribute("data-pressed");
+      pointerId = null;
       pressed = null;
+    }
+    function leave(event: PointerEvent) {
+      if (event.pointerId === pointerId) finish();
     }
     function finish() {
       if (!pressed) return;
+      pointerId = null;
       // Even a tap shorter than one frame should have a visible downstroke.
       window.clearTimeout(timer);
-      timer = window.setTimeout(release, Math.max(0, 90 - (performance.now() - started)));
+      timer = window.setTimeout(release, Math.max(0, MIN_PRESS_MS - (performance.now() - started)));
     }
     function press(event: PointerEvent | KeyboardEvent) {
       if (!(event.target instanceof Element)) return;
@@ -49,7 +61,18 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
       pressed = event.target.closest<HTMLElement>(
         "a.profile-link, button.profile-link, a.profile-social",
       );
-      pressed?.setAttribute("data-pressed", "");
+      if (!pressed) return;
+      pressed.setAttribute("data-pressed", "");
+      if (event instanceof KeyboardEvent) {
+        pressed.addEventListener("focusout", finish);
+      } else {
+        pointerId = event.pointerId;
+        pressed.addEventListener("pointerleave", leave);
+        pressed.addEventListener("lostpointercapture", leave);
+      }
+      // A native callout can consume the release event. Bound the visual
+      // feedback without cancelling the link, long press or keyboard action.
+      timer = window.setTimeout(release, MAX_PRESS_MS);
     }
     function suspend() {
       const target = pressed;
