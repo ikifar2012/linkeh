@@ -1,11 +1,10 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import { SubmitButton } from "@/components/ui/submit-button";
 import Globe from "lucide-react/icons/globe";
 import Link2 from "lucide-react/icons/link-2";
 import ChartLine from "lucide-react/icons/chart-line";
 import ShieldCheck from "lucide-react/icons/shield-check";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/server/auth";
 import { getAccess } from "@/lib/server/billing/paid-access";
 import { pendingOrder } from "@/lib/server/billing/checkout";
 import { cancelCheckout, checkout, portal } from "./actions";
@@ -21,7 +20,7 @@ export default async function BillingPage({
     error?: string;
   }>;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/billing");
   const [access, params, order] = await Promise.all([
     getAccess(session.user.id),

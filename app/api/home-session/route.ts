@@ -23,12 +23,12 @@ export async function GET(request: Request) {
   if (session) {
     const profile = await getSelectedProfile(session.user.id);
     if (profile) {
-      const { document, domain } = await getHomeProfileDetails(profile.id);
-      const published = Boolean(document?.publishedJson && profile.status === "active");
+      const details = await getHomeProfileDetails(profile.id);
+      const published = Boolean(details?.published);
       let name = profile.username;
       let avatar: string | null = null;
       try {
-        const raw = published ? document?.publishedJson : document?.draftJson;
+        const raw = details?.json;
         const parsed = safeMigrateProfileDocument(JSON.parse(raw ?? "null"));
         if (parsed.success) {
           name = parsed.data.profile.displayName || name;
@@ -44,8 +44,8 @@ export async function GET(request: Request) {
         avatar,
         published,
         url: published
-          ? domain
-            ? `https://${domain.hostname}`
+          ? details?.hostname
+            ? `https://${details.hostname}`
             : creatorAddress(profile.username, runtime.BASE_DOMAIN, appOrigin)
           : new URL("/dashboard/profile", appOrigin).toString(),
       };

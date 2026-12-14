@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -12,14 +13,14 @@ const nameSchema = z.object({
   lastName: z.string().trim().min(1).max(80),
 });
 
-export async function accountName(userId: string) {
+export const accountName = cache(async function accountName(userId: string) {
   const [account] = await db
     .select({ firstName: users.firstName, lastName: users.lastName })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
   return account ?? null;
-}
+});
 
 export async function saveAccountName(input: { firstName: string; lastName: string }) {
   const session = await auth.api.getSession({ headers: await headers() });

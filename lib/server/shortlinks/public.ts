@@ -2,7 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profiles, shortLinks } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { profileHasPaidAccess } from "@/lib/server/billing/paid-access";
 
 export async function findPublicShortLink(slug: string, host: string) {
   const [link] = await drizzle(env.DB)
@@ -10,7 +10,6 @@ export async function findPublicShortLink(slug: string, host: string) {
       id: shortLinks.id,
       destination: shortLinks.destination,
       analyticsEnabled: profiles.analyticsEnabled,
-      ownerId: profiles.ownerId,
     })
     .from(shortLinks)
     .innerJoin(profiles, eq(shortLinks.profileId, profiles.id))
@@ -20,13 +19,14 @@ export async function findPublicShortLink(slug: string, host: string) {
         eq(shortLinks.slug, slug),
         eq(shortLinks.active, true),
         eq(profiles.status, "active"),
+        profileHasPaidAccess(),
         eq(customDomains.hostname, host),
         eq(customDomains.status, "active"),
         isNotNull(customDomains.verifiedAt),
       ),
     )
     .limit(1);
-  if (!link || !(await hasPaidAccess(link.ownerId))) return undefined;
+  if (!link) return undefined;
   return { id: link.id, destination: link.destination, analyticsEnabled: link.analyticsEnabled };
 }
 

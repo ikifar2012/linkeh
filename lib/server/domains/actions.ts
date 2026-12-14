@@ -1,11 +1,10 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import { revalidatePath } from "next/cache";
 import { validateUsername } from "@/lib/username";
-import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
-import { auth } from "@/lib/server/auth";
 import { domainClient } from "@/lib/server/domains/domain-client";
 import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { hasDomainAccess } from "@/lib/server/domains/domain-access";
@@ -53,7 +52,7 @@ function normalizeCustomHostname(input: string): string | null {
 }
 
 async function ownedProfile(profileId?: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session?.user) return null;
   return profileId
     ? getOwnedProfile(session.user.id, profileId)

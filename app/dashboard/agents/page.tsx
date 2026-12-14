@@ -1,6 +1,6 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/server/auth";
 import { env } from "cloudflare:workers";
 import { listConnections } from "@/lib/server/agents/connections";
 import { listApiTokens } from "@/lib/server/agents/tokens";
@@ -8,7 +8,7 @@ import { AgentCenter } from "./agent-center";
 
 export default async function AgentsPage() {
   const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/agents");
   const [apps, tokens] = await Promise.all([
     listConnections(requestHeaders).catch(() => null),

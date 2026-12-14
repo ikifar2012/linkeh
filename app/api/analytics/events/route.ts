@@ -96,20 +96,19 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "Invalid event." }, { status: 400 });
   const username = validateUsername(body.data.username);
   if (!username.ok) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  const row = await findAnalyticsProfile(username.username);
-  if (!row?.document.publishedJson)
-    return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  if (!row.profile.analyticsEnabled)
+  const row = await findAnalyticsProfile(username.username, body.data.kind === "click");
+  if (!row) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
+  if (!row.analyticsEnabled)
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
-  let published;
-  try {
-    published = migrateProfileDocument(JSON.parse(row.document.publishedJson));
-  } catch {
-    return NextResponse.json({ error: "Profile not found." }, { status: 404 });
-  }
   let socialTarget: string | null = null;
   let socialLabel: string | null = null;
   if (body.data.kind === "click") {
+    let published;
+    try {
+      published = migrateProfileDocument(JSON.parse(row.publishedJson ?? "null"));
+    } catch {
+      return NextResponse.json({ error: "Profile not found." }, { status: 404 });
+    }
     const block = published.blocks.find((item) => item.id === body.data.blockId && item.enabled);
     if (
       !block ||
@@ -133,12 +132,12 @@ export async function POST(request: Request) {
   }
   const now = Date.now();
   const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
-  if (!(await allowAnalyticsClient(ip, row.profile.id, now)))
+  if (!(await allowAnalyticsClient(ip, row.id, now)))
     return NextResponse.json(
       { error: "Analytics event limit reached." },
       { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
     );
-  await pruneAnalytics(row.profile.id, now);
+  if (row.analyticsPrunedAt < now - 86_400_000) await pruneAnalytics(row.id, now);
   const referrerHost =
     body.data.kind === "view"
       ? normalizeReferrerHost(
@@ -148,7 +147,7 @@ export async function POST(request: Request) {
         )
       : null;
   const recorded = await recordAnalyticsEvent({
-    profileId: row.profile.id,
+    profileId: row.id,
     kind: body.data.kind,
     blockId: body.data.kind === "click" ? body.data.blockId : null,
     occurredAt: now,

@@ -1,3 +1,4 @@
+import { isPublicFaviconHost } from "./link-icons";
 import { z } from "zod";
 
 export const webLinkSchema = z
@@ -27,15 +28,7 @@ export const publicFaviconHostSchema = z
   .min(1)
   .max(253)
   .transform((value) => value.toLowerCase().replace(/\.$/, ""))
-  .refine((value) => {
-    if (!value || /[\s/?#:@\\]/.test(value) || !value.includes(".")) return false;
-    if (/^[\d.]+$/.test(value)) return false;
-    if (/\.(?:localhost|local|internal|test|invalid|example|onion)$/.test(value)) return false;
-    const labels = value.split(".");
-    if (labels.some((label) => label.length > 63 || !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(label)))
-      return false;
-    return /^[a-z][a-z\d-]+$/i.test(labels.at(-1) ?? "");
-  }, "Enter a public domain name.");
+  .refine(isPublicFaviconHost, "Enter a public domain name.");
 
 /** Add HTTPS to ordinary web addresses without rewriting unsupported schemes or local asset paths. */
 export function normalizeWebAddress(input: string): string {

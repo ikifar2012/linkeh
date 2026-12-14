@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { requestSession } from "@/lib/server/account/request-session";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
@@ -7,14 +7,13 @@ import { env } from "cloudflare:workers";
 import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
 import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
 import { webLinkSchema } from "@/lib/profile/url";
-import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
 import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/paid-access";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle(env.DB);
 async function selected(requirePaid = true) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/shortlinks");
   if (await recoverySetupRequired(session.user.id))
     redirect("/recovery/setup?next=%2Fdashboard%2Fshortlinks");
@@ -80,7 +79,7 @@ export async function setShortLinkActive(form: FormData) {
 export async function loadShortLinks() {
   const profile = await selected(false);
   if (!profile) return { profile: null, domain: null, links: [], stats: [] };
-  const [domain] = await db
+  const domainQuery = db
     .select({ hostname: customDomains.hostname })
     .from(customDomains)
     .where(
@@ -91,13 +90,16 @@ export async function loadShortLinks() {
       ),
     )
     .limit(1);
-  const links = await db
+  const linksQuery = db
     .select()
     .from(shortLinks)
     .where(eq(shortLinks.profileId, profile.id))
     .orderBy(desc(shortLinks.createdAt));
-  if (!(await hasPaidAccess(profile.ownerId)))
-    return { profile, domain: domain ?? null, links, stats: [] };
+  const [[[domain], links], paid] = await Promise.all([
+    db.batch([domainQuery, linksQuery]),
+    hasPaidAccess(profile.ownerId),
+  ]);
+  if (!paid || links.length === 0) return { profile, domain: domain ?? null, links, stats: [] };
   const since = new Date(Date.now() - 29 * 86400_000).toISOString().slice(0, 10);
   const stats = await db
     .select({

@@ -6,8 +6,11 @@ export async function findPublishedProfile(username: string) {
   const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [row] = await db
     .select({
-      profile: profiles,
-      document: profileDocuments,
+      profile: { username: profiles.username, analyticsEnabled: profiles.analyticsEnabled },
+      document: {
+        publishedJson: profileDocuments.publishedJson,
+        publishedAt: profileDocuments.publishedAt,
+      },
     })
     .from(profiles)
     .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))

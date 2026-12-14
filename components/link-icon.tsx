@@ -7,7 +7,7 @@ import {
   linkHostname,
   linkIconPath,
   publicFaviconHost,
-  socialPlatformForLink,
+  socialPlatformForHost,
 } from "@/lib/profile/link-icons";
 
 export function LinkIcon({
@@ -20,8 +20,8 @@ export function LinkIcon({
   const [failedHost, setFailedHost] = useState<string | null>(null);
   const [loadedHost, setLoadedHost] = useState<string | null>(null);
   const hostname = linkHostname(url);
-  const host = publicFaviconHost(hostname ?? "");
-  const platform = socialPlatformForLink(url);
+  const platform = socialPlatformForHost(hostname);
+  const host = platform ? undefined : publicFaviconHost(hostname ?? "");
   const attachImage = useCallback(
     (image: HTMLImageElement | null) => {
       if (!image || !host || !image.complete) return;

@@ -12,9 +12,12 @@ export default async function ProfilePage({
 }: {
   searchParams: Promise<{ username?: string | string[] }>;
 }) {
-  const initial = await loadProfile();
+  const [initial, customDomain, { username }] = await Promise.all([
+    loadProfile(),
+    activeCustomDomain(),
+    searchParams,
+  ]);
   if (!initial) redirect("/login?next=/dashboard/profile");
-  const { username } = await searchParams;
   const suggestedUsername = typeof username === "string" ? username : "";
   const candidate = validateUsername(suggestedUsername);
   if (initial.draftRecovery)
@@ -37,7 +40,7 @@ export default async function ProfilePage({
     <ProfileEditor
       key={initial.profileId}
       baseDomain={env.BASE_DOMAIN}
-      customDomain={await activeCustomDomain()}
+      customDomain={customDomain}
       initial={{
         ...initial,
         username:

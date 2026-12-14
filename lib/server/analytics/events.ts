@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { and, eq, like, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, like, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { analyticsEvents, profileDocuments, profiles, rateLimits } from "@/db/schema";
 import { recoveryDigest } from "@/lib/server/recovery/recovery-tokens";
@@ -34,12 +34,23 @@ export async function allowAnalyticsClient(ip: string, profileId: string, now: n
   if (!(await increment(`analytics:client:${digest}`, 120))) return false;
   return increment(`analytics:profile:${profileId}:${digest}`, 30);
 }
-export async function findAnalyticsProfile(username: string) {
+export async function findAnalyticsProfile(username: string, includeDocument: boolean) {
   const [row] = await db
-    .select({ profile: profiles, document: profileDocuments })
+    .select({
+      id: profiles.id,
+      analyticsEnabled: profiles.analyticsEnabled,
+      analyticsPrunedAt: profiles.analyticsPrunedAt,
+      publishedJson: includeDocument ? profileDocuments.publishedJson : sql<null>`null`,
+    })
     .from(profiles)
     .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.username, username), eq(profiles.status, "active")))
+    .where(
+      and(
+        eq(profiles.username, username),
+        eq(profiles.status, "active"),
+        isNotNull(profileDocuments.publishedJson),
+      ),
+    )
     .limit(1);
   return row;
 }

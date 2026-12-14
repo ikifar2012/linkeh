@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { findPublishedProfile } from "@/lib/server/profile/public";
 import { migrateProfileDocument } from "@/lib/profile/schema";
@@ -81,7 +82,7 @@ export function marketingUrl(host: string | null, baseDomain: string): string {
   return `http://localhost${port ? `:${port}` : ""}/`;
 }
 
-export async function getPublishedProfile(username: string) {
+export const getPublishedProfile = cache(async function getPublishedProfile(username: string) {
   const normalized = validateUsername(username);
   if (!normalized.ok) return null;
   const row = await findPublishedProfile(normalized.username);
@@ -96,4 +97,4 @@ export async function getPublishedProfile(username: string) {
   } catch {
     return null;
   }
-}
+});
