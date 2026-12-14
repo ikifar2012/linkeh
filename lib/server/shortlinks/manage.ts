@@ -1,3 +1,4 @@
+import { ownedProfileExists, writableProfileExists } from "@/lib/server/profile/ownership";
 import { requestSession } from "@/lib/server/account/request-session";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -8,7 +9,11 @@ import { customDomains, shortLinkClicks, shortLinks } from "@/db/schema";
 import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
 import { webLinkSchema } from "@/lib/profile/url";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
-import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/paid-access";
+import {
+  hasPaidAccess,
+  requirePaidAccess,
+  profileHasPaidAccess,
+} from "@/lib/server/billing/paid-access";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 
 const db = drizzle(env.DB);
@@ -53,6 +58,7 @@ export async function saveShortLink(form: FormData) {
         eq(shortLinks.id, id),
         eq(shortLinks.profileId, profile.id),
         eq(shortLinks.updatedAt, Number(form.get("version"))),
+        writableProfileExists(profile.ownerId, profile.id, profileHasPaidAccess()),
       ),
     )
     .returning({ id: shortLinks.id });
@@ -71,7 +77,15 @@ export async function setShortLinkActive(form: FormData) {
   const updated = await db
     .update(shortLinks)
     .set({ active, updatedAt: Date.now() })
-    .where(and(eq(shortLinks.id, id), eq(shortLinks.profileId, profile.id)))
+    .where(
+      and(
+        eq(shortLinks.id, id),
+        eq(shortLinks.profileId, profile.id),
+        active
+          ? writableProfileExists(profile.ownerId, profile.id, profileHasPaidAccess())
+          : ownedProfileExists(profile.ownerId, profile.id),
+      ),
+    )
     .returning({ id: shortLinks.id });
   if (!updated.length) fail("Short link not found.");
   revalidatePath("/dashboard/shortlinks");

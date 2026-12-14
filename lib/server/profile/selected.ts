@@ -30,7 +30,7 @@ export async function listOwnedProfiles(userId: string) {
     .where(eq(profiles.ownerId, userId))
     .orderBy(asc(profiles.createdAt), asc(profiles.id));
 }
-export async function getHomeProfileDetails(profileId: string) {
+export async function getHomeProfileDetails(userId: string, profileId: string) {
   const [row] = await db
     .select({
       published: sql<number>`${profiles.status} = 'active' and ${profileDocuments.publishedJson} is not null`,
@@ -48,7 +48,7 @@ export async function getHomeProfileDetails(profileId: string) {
         profileHasPaidAccess(),
       ),
     )
-    .where(eq(profiles.id, profileId))
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, userId)))
     .limit(1);
   return row;
 }

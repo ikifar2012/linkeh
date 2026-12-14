@@ -1,3 +1,4 @@
+import { ownedProfileExists, writableProfileExists } from "@/lib/server/profile/ownership";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
@@ -11,7 +12,7 @@ import {
   type ProfileDocument,
 } from "@/lib/profile/schema";
 import { webLinkSchema } from "@/lib/profile/url";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { hasPaidAccess, profileHasPaidAccess } from "@/lib/server/billing/paid-access";
 import { publishProfileForUser, saveProfileForUser } from "@/lib/server/profile/editor";
 import { createShortLinkForProfile } from "@/lib/server/shortlinks/create";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
@@ -811,7 +812,9 @@ export async function updateShortLink(
 ): Promise<AgentResult<unknown>> {
   const resolved = await resolvePage(userId, input.page);
   if (!resolved.ok) return resolved;
-  if (input.active === true && !(await hasPaidAccess(userId)))
+  const pauseOnly =
+    input.active === false && input.title === undefined && input.destination === undefined;
+  if (!pauseOnly && !(await hasPaidAccess(userId)))
     return fail("Short links need an active Linkeh subscription or trial.", 402);
   const values: Partial<typeof shortLinks.$inferInsert> = { updatedAt: Date.now() };
   if (input.destination !== undefined) {
@@ -829,7 +832,15 @@ export async function updateShortLink(
   const updated = await db
     .update(shortLinks)
     .set(values)
-    .where(and(eq(shortLinks.id, input.id), eq(shortLinks.profileId, resolved.page.id)))
+    .where(
+      and(
+        eq(shortLinks.id, input.id),
+        eq(shortLinks.profileId, resolved.page.id),
+        pauseOnly
+          ? ownedProfileExists(userId, resolved.page.id)
+          : writableProfileExists(userId, resolved.page.id, profileHasPaidAccess()),
+      ),
+    )
     .returning({ id: shortLinks.id, slug: shortLinks.slug });
   if (!updated.length) return fail("Short link not found on this page.", 404);
   return { ok: true, data: { ...updated[0], ...values } };

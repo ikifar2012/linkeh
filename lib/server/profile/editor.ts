@@ -1,3 +1,4 @@
+import { ownedProfileExists, writableProfile, writableProfileExists } from "./ownership";
 import { requestSession } from "@/lib/server/account/request-session";
 import { redirect } from "next/navigation";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
@@ -63,7 +64,7 @@ export async function loadProfile(): Promise<{
       published: sql<number>`${profileDocuments.publishedJson} is not null`,
     })
     .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, profile.id))
+    .where(and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(user.id, profile.id)))
     .limit(1);
   if (!document)
     return {
@@ -87,7 +88,9 @@ export async function loadProfile(): Promise<{
       const [snapshot] = await db
         .select({ publishedJson: profileDocuments.publishedJson })
         .from(profileDocuments)
-        .where(eq(profileDocuments.profileId, profile.id))
+        .where(
+          and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(user.id, profile.id)),
+        )
         .limit(1);
       if (snapshot?.publishedJson) {
         const published = safeMigrateProfileDocument(JSON.parse(snapshot.publishedJson));
@@ -143,7 +146,7 @@ export async function restorePublishedDraftForUser(
   const [doc] = await db
     .select()
     .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, profile.id))
+    .where(and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(userId, profile.id)))
     .limit(1);
   if (!doc?.publishedJson) return { ok: false, error: "No published version is available." };
   try {
@@ -176,18 +179,7 @@ export async function restorePublishedDraftForUser(
         eq(profileDocuments.profileId, profile.id),
         eq(profileDocuments.draftRevision, expectedRevision),
         eq(profileDocuments.publishedJson, doc.publishedJson),
-        exists(
-          db
-            .select({ id: profiles.id })
-            .from(profiles)
-            .where(
-              and(
-                eq(profiles.id, profile.id),
-                eq(profiles.status, "active"),
-                eq(profiles.username, profile.username),
-              ),
-            ),
-        ),
+        writableProfileExists(userId, profile.id, eq(profiles.username, profile.username)),
       ),
     )
     .returning({ id: profileDocuments.profileId });
@@ -326,6 +318,7 @@ export async function saveProfileForUser(
         and(
           eq(profileDocuments.profileId, existingOwner.id),
           eq(profileDocuments.draftRevision, input.revision),
+          writableProfileExists(userId, existingOwner.id),
         ),
       )
       .returning({ profileId: profileDocuments.profileId });
@@ -404,8 +397,7 @@ export async function publishProfileForUser(
         .set({ username: draftUsername, updatedAt: Date.now() })
         .where(
           and(
-            eq(profiles.id, profile.id),
-            eq(profiles.status, "active"),
+            writableProfile(userId, profile.id),
             exists(
               db
                 .select({ id: profileDocuments.profileId })
@@ -431,12 +423,7 @@ export async function publishProfileForUser(
           and(
             eq(profileDocuments.profileId, profile.id),
             eq(profileDocuments.draftRevision, expectedRevision),
-            exists(
-              db
-                .select({ id: profiles.id })
-                .from(profiles)
-                .where(and(eq(profiles.id, profile.id), eq(profiles.status, "active"))),
-            ),
+            writableProfileExists(userId, profile.id),
           ),
         )
         .returning({ publishedRevision: profileDocuments.publishedRevision }),

@@ -1,3 +1,5 @@
+import { writableProfile } from "@/lib/server/profile/ownership";
+import { profileHasPaidAccess } from "@/lib/server/billing/paid-access";
 import { and, eq, exists, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
@@ -66,9 +68,8 @@ export async function createShortLinkForProfile(
           .from(profiles)
           .where(
             and(
-              eq(profiles.id, profile.id),
-              eq(profiles.ownerId, profile.ownerId),
-              eq(profiles.status, "active"),
+              writableProfile(profile.ownerId, profile.id),
+              profileHasPaidAccess(),
               exists(
                 db
                   .select({ id: customDomains.id })

@@ -1,13 +1,18 @@
+import {
+  ownedProfileExists,
+  writableProfile,
+  writableProfileExists,
+} from "@/lib/server/profile/ownership";
 import { requestSession } from "@/lib/server/account/request-session";
 import { revalidatePath } from "next/cache";
 import { validateUsername } from "@/lib/username";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { accountDeletions, customDomains, profileDocuments, profiles } from "@/db/schema";
+import { customDomains, profileDocuments, profiles } from "@/db/schema";
 import { domainClient } from "@/lib/server/domains/domain-client";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
-import { hasDomainAccess } from "@/lib/server/domains/domain-access";
+import { hasPaidAccess, profileHasPaidAccess } from "@/lib/server/billing/paid-access";
+import { accessibleSetupDomain, domainSetupError } from "@/lib/server/domains/domain-access";
 import { ownershipRecordExists } from "@/lib/server/domains/ownership-record";
 import { domainConnectConfigured, ownershipConnectUrl } from "@/lib/server/domains/connect";
 import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
@@ -64,7 +69,15 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   if (!profile)
     return { ok: false as const, error: "Create a profile and sign in to manage domains." };
   const [rows, canAdd] = await Promise.all([
-    db.select().from(customDomains).where(eq(customDomains.profileId, profile.id)),
+    db
+      .select()
+      .from(customDomains)
+      .where(
+        and(
+          eq(customDomains.profileId, profile.id),
+          ownedProfileExists(profile.ownerId, profile.id),
+        ),
+      ),
     hasPaidAccess(profile.ownerId),
   ]);
   let initialDetails: {
@@ -77,15 +90,19 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
   } | null = null;
   let providerDetailsError: string | null = null;
   const domainWithProviderDetails = rows[0];
-  if (domainWithProviderDetails && options.includeProviderDetails) {
+  const includeDetails = canAdd && options?.includeProviderDetails === true;
+  const setupError = includeDetails
+    ? domainWithProviderDetails?.status === "disabled"
+      ? "This domain is disabled."
+      : await domainSetupError(profile)
+    : null;
+  if (domainWithProviderDetails && includeDetails && !setupError) {
     try {
       const client = domainClient();
       const request = { signal: AbortSignal.timeout(8000) };
-      // Older pending domains were saved before a Cloudflare hostname existed. Create it
-      // during the first DNS setup page load so certificate validation records are included.
-      const domain = domainWithProviderDetails.verifiedAt
-        ? await client.get(domainWithProviderDetails.hostname, request)
-        : await client.add(domainWithProviderDetails.hostname, request);
+      // Page loads are read-only. Legacy pending hostnames are provisioned
+      // by the verified refresh action after the owner publishes the TXT record.
+      const domain = await client.get(domainWithProviderDetails.hostname, request);
       initialDetails = {
         status: domain.status,
         records: domain.records,
@@ -93,8 +110,9 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
         certificate: domain.certificate.status,
       };
     } catch {
-      providerDetailsError =
-        "Could not load the complete DNS record list. Reload this page to try again before adding records.";
+      providerDetailsError = domainWithProviderDetails.verifiedAt
+        ? "Could not load provider records. Reload to try again."
+        : "Provider records are unavailable. Add the records below, then check verification.";
     }
   }
   return {
@@ -104,6 +122,7 @@ export async function listCustomDomains(options: { includeProviderDetails?: bool
     cnameTarget: runtimeEnv.CLOUDFLARE_CNAME_TARGET?.trim().replace(/\.$/, "") || null,
     initialDetails,
     providerDetailsError,
+    setupError,
     canAdd,
     profileActive: profile.status === "active",
     domains: rows.map((row) => ({
@@ -132,20 +151,8 @@ export async function addCustomDomainForUser(userId: string, input: string, prof
 }
 
 async function addCustomDomainForProfile(input: string, profile: typeof profiles.$inferSelect) {
-  if (await recoverySetupRequired(profile.ownerId))
-    return { ok: false as const, error: "Verify your recovery email before making changes." };
-  if (!(await hasDomainAccess(profile.id)))
-    return { ok: false as const, error: "Custom domains are not available on your plan." };
-  const [deletion] = await db
-    .select({ userId: accountDeletions.userId })
-    .from(accountDeletions)
-    .where(eq(accountDeletions.userId, profile.ownerId))
-    .limit(1);
-  if (deletion)
-    return {
-      ok: false as const,
-      error: "Cannot add a domain while account deletion is in progress.",
-    };
+  const denied = await domainSetupError(profile);
+  if (denied) return { ok: false as const, error: denied };
   const hostname = normalizeCustomHostname(input);
   if (!hostname)
     return {
@@ -164,9 +171,23 @@ async function addCustomDomainForProfile(input: string, profile: typeof profiles
     };
   const id = crypto.randomUUID();
   try {
-    await db
+    const [created] = await db
       .insert(customDomains)
-      .values({ id, profileId: profile.id, hostname, status: "pending", createdAt: Date.now() });
+      .select(
+        db
+          .select({
+            id: sql<string>`${id}`.as("id"),
+            profileId: profiles.id,
+            hostname: sql<string>`${hostname}`.as("hostname"),
+            verifiedAt: sql<null>`null`.as("verifiedAt"),
+            status: sql<"pending">`'pending'`.as("status"),
+            createdAt: sql<number>`${Date.now()}`.as("createdAt"),
+          })
+          .from(profiles)
+          .where(and(writableProfile(profile.ownerId, profile.id), profileHasPaidAccess())),
+      )
+      .returning({ id: customDomains.id });
+    if (!created) return { ok: false as const, error: "Domain setup is unavailable." };
   } catch {
     return {
       ok: false as const,
@@ -195,7 +216,13 @@ async function addCustomDomainForProfile(input: string, profile: typeof profiles
     console.error("Could not prepare custom domain DNS records", error);
     await db
       .delete(customDomains)
-      .where(and(eq(customDomains.id, id), eq(customDomains.profileId, profile.id)));
+      .where(
+        and(
+          eq(customDomains.id, id),
+          eq(customDomains.profileId, profile.id),
+          ownedProfileExists(profile.ownerId, profile.id),
+        ),
+      );
     return {
       ok: false as const,
       error: "Couldn’t prepare the complete DNS record list right now. Please try again shortly.",
@@ -234,7 +261,13 @@ async function removeCustomDomainForProfile(
   const [domain] = await db
     .select()
     .from(customDomains)
-    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .where(
+      and(
+        eq(customDomains.id, domainId),
+        eq(customDomains.profileId, profile.id),
+        ownedProfileExists(profile.ownerId, profile.id),
+      ),
+    )
     .limit(1);
   if (!domain) return { ok: false as const, error: "Domain not found." };
   try {
@@ -246,7 +279,13 @@ async function removeCustomDomainForProfile(
   }
   const removed = await db
     .delete(customDomains)
-    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .where(
+      and(
+        eq(customDomains.id, domainId),
+        eq(customDomains.profileId, profile.id),
+        ownedProfileExists(profile.ownerId, profile.id),
+      ),
+    )
     .returning({ id: customDomains.id });
   if (!removed.length) return { ok: false as const, error: "Domain not found." };
   return { ok: true as const };
@@ -254,25 +293,23 @@ async function removeCustomDomainForProfile(
 
 export async function connectDomainDns(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
-  if (!profile || !(await hasDomainAccess(profile.id)))
-    return { ok: false as const, error: "Custom domains are unavailable." };
+  if (!profile) return { ok: false as const, error: "Custom domains are unavailable." };
   return connectDomainDnsForProfile(domainId, profile);
 }
 
 export async function connectDomainDnsForUser(userId: string, domainId: string, profileId: string) {
   const profile = await getOwnedProfile(userId, profileId);
-  if (!profile || !(await hasDomainAccess(profile.id)))
-    return { ok: false as const, error: "Custom domains are unavailable." };
+  if (!profile) return { ok: false as const, error: "Custom domains are unavailable." };
   return connectDomainDnsForProfile(domainId, profile);
 }
 
 async function connectDomainDnsForProfile(domainId: string, profile: typeof profiles.$inferSelect) {
-  if (await recoverySetupRequired(profile.ownerId))
-    return { ok: false as const, error: "Verify your recovery email before making changes." };
+  const denied = await domainSetupError(profile);
+  if (denied) return { ok: false as const, error: denied };
   const [row] = await db
     .select()
     .from(customDomains)
-    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .where(accessibleSetupDomain(profile, domainId))
     .limit(1);
   if (!row || row.verifiedAt)
     return { ok: false as const, error: "Domain not found or already verified." };
@@ -303,12 +340,12 @@ export async function refreshCustomDomain(domainId: string, profileId: string) {
 export async function pollCustomDomain(domainId: string, profileId: string) {
   const profile = profileId ? await ownedProfile(profileId) : null;
   if (!profile) return { ok: false as const, error: "Sign in and create a page first." };
-  if (!(await hasDomainAccess(profile.id)))
-    return { ok: false as const, error: "Custom domains are not available on your plan." };
+  const denied = await domainSetupError(profile);
+  if (denied) return { ok: false as const, error: denied };
   const [row] = await db
     .select()
     .from(customDomains)
-    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .where(accessibleSetupDomain(profile, domainId))
     .limit(1);
   if (!row) return { ok: false as const, error: "Domain not found." };
   try {
@@ -346,14 +383,12 @@ async function refreshCustomDomainForProfile(
   domainId: string,
   profile: typeof profiles.$inferSelect,
 ) {
-  if (await recoverySetupRequired(profile.ownerId))
-    return { ok: false as const, error: "Verify your recovery email before making changes." };
-  if (!(await hasDomainAccess(profile.id)))
-    return { ok: false as const, error: "Custom domains are not available on your plan." };
+  const denied = await domainSetupError(profile);
+  if (denied) return { ok: false as const, error: denied };
   const [row] = await db
     .select()
     .from(customDomains)
-    .where(and(eq(customDomains.id, domainId), eq(customDomains.profileId, profile.id)))
+    .where(accessibleSetupDomain(profile, domainId))
     .limit(1);
   if (!row) return { ok: false as const, error: "Domain not found." };
   try {
@@ -365,18 +400,22 @@ async function refreshCustomDomainForProfile(
             "We couldn’t find your verification record yet. Check the name and value, then try again.",
         };
       // Persist ownership before provisioning so retries and removal can reconcile an interrupted request.
-      await db
+      const [verified] = await db
         .update(customDomains)
         .set({ verifiedAt: Date.now() })
-        .where(and(eq(customDomains.id, row.id), eq(customDomains.profileId, profile.id)));
+        .where(accessibleSetupDomain(profile, row.id))
+        .returning({ id: customDomains.id });
+      if (!verified) return { ok: false as const, error: "Domain setup is no longer available." };
     }
     const client = domainClient();
     await client.add(row.hostname);
     const domain = await client.refresh(row.hostname);
-    await db
+    const [updated] = await db
       .update(customDomains)
       .set({ status: domain.status === "active" ? "active" : "pending" })
-      .where(and(eq(customDomains.id, row.id), eq(customDomains.profileId, profile.id)));
+      .where(accessibleSetupDomain(profile, row.id))
+      .returning({ id: customDomains.id });
+    if (!updated) return { ok: false as const, error: "Domain setup is no longer available." };
     revalidatePath("/dashboard");
     return {
       ok: true as const,
@@ -420,7 +459,11 @@ export async function saveLinkehAddress(input: string, revision: number, profile
       updatedAt: Date.now(),
     })
     .where(
-      and(eq(profileDocuments.profileId, profile.id), eq(profileDocuments.draftRevision, revision)),
+      and(
+        eq(profileDocuments.profileId, profile.id),
+        eq(profileDocuments.draftRevision, revision),
+        writableProfileExists(profile.ownerId, profile.id),
+      ),
     )
     .returning({ id: profileDocuments.profileId });
   if (!updated.length)
