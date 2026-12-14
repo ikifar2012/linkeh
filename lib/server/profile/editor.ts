@@ -14,6 +14,7 @@ import {
   profileExceedsWriteLimit,
   migrateProfileDocument,
   safeMigrateProfileDocument,
+  serializeProfileDocument,
   PROFILE_SIZE_ERROR,
   type ProfileDocument,
 } from "@/lib/profile/schema";
@@ -142,10 +143,12 @@ export async function restorePublishedDraftForUser(
   } catch {
     // A malformed draft is eligible for recovery.
   }
+  let restoredJson: string;
   try {
     const published = migrateProfileDocument(JSON.parse(doc.publishedJson));
+    restoredJson = serializeProfileDocument(published);
     if (
-      profileExceedsWriteLimit(published) ||
+      new TextEncoder().encode(restoredJson).byteLength > MAX_PROFILE_BYTES ||
       new TextEncoder().encode(doc.publishedJson).byteLength > MAX_PROFILE_BYTES
     )
       return { ok: false, error: PROFILE_SIZE_ERROR };
@@ -155,7 +158,7 @@ export async function restorePublishedDraftForUser(
   const updated = await db
     .update(profileDocuments)
     .set({
-      draftJson: doc.publishedJson,
+      draftJson: restoredJson,
       draftUsername: profile.username,
       draftRevision: expectedRevision + 1,
       publishedRevision: expectedRevision + 1,
@@ -229,7 +232,9 @@ export async function saveProfileForUser(
       ok: false,
       error: parsed.error,
     };
-  if (profileExceedsWriteLimit(parsed.data)) return { ok: false, error: PROFILE_SIZE_ERROR };
+  const storedJson = serializeProfileDocument(parsed.data);
+  if (new TextEncoder().encode(storedJson).byteLength > MAX_PROFILE_BYTES)
+    return { ok: false, error: PROFILE_SIZE_ERROR };
   if (!Number.isSafeInteger(input.revision) || input.revision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
 
@@ -268,7 +273,7 @@ export async function saveProfileForUser(
         }),
         db.insert(profileDocuments).values({
           profileId,
-          draftJson: JSON.stringify(parsed.data),
+          draftJson: storedJson,
           draftUsername: usernameResult.username,
           draftRevision: 1,
           updatedAt: now,
@@ -298,8 +303,7 @@ export async function saveProfileForUser(
   if (!doc) return { ok: false, error: "Profile document is missing. Reload and try again." };
   const encoder = new TextEncoder();
   if (
-    encoder.encode(JSON.stringify(parsed.data)).byteLength +
-      encoder.encode(doc.publishedJson ?? "").byteLength >
+    encoder.encode(storedJson).byteLength + encoder.encode(doc.publishedJson ?? "").byteLength >
     1_950_000
   )
     return {
@@ -314,7 +318,7 @@ export async function saveProfileForUser(
     const updatedDocument = await db
       .update(profileDocuments)
       .set({
-        draftJson: JSON.stringify(parsed.data),
+        draftJson: storedJson,
         draftUsername: usernameResult.username,
         draftRevision: nextRevision,
         updatedAt: now,
@@ -384,7 +388,9 @@ export async function publishProfileForUser(
   const parsed = safeMigrateProfileDocument(draft);
   if (!parsed.success)
     return { ok: false, error: "Your draft is invalid. Fix it before publishing." };
-  if (profileExceedsWriteLimit(parsed.data)) return { ok: false, error: PROFILE_SIZE_ERROR };
+  const storedJson = serializeProfileDocument(parsed.data);
+  if (new TextEncoder().encode(storedJson).byteLength > MAX_PROFILE_BYTES)
+    return { ok: false, error: PROFILE_SIZE_ERROR };
   const draftUsername = doc.draftUsername ?? profile.username;
   try {
     const [updatedProfile, updatedDocument] = await db.batch([
@@ -412,7 +418,7 @@ export async function publishProfileForUser(
       db
         .update(profileDocuments)
         .set({
-          publishedJson: JSON.stringify(parsed.data),
+          publishedJson: storedJson,
           publishedRevision: doc.draftRevision,
           publishedAt: Date.now(),
         })

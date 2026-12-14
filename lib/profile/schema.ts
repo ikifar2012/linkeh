@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { webLinkSchema } from "./url";
+import { socialPlatformForLink } from "./link-icons";
 import { SOCIAL_PLATFORMS } from "./social-platforms";
 
 // Draft and published JSON share one D1 row. Leave room below D1's 2 MB row limit.
@@ -269,9 +270,25 @@ export type ProfileBlock = z.infer<typeof profileBlockSchema>;
 export type ProfileDocument = z.infer<typeof profileDocumentV1Schema>;
 export type ProfileBlockType = ProfileBlock["type"];
 
+// Older v1 readers reject the whole document for an unknown platform. Keep the
+// stored representation compatible while the editor and API use the named icon.
+export function serializeProfileDocument(document: ProfileDocument): string {
+  const blocks = document.blocks.map((block) => {
+    if (block.type !== "socials") return block;
+    const items = block.data.items.map((item) => {
+      if (item.platform !== "letterboxd") return item;
+      return { ...item, platform: "other", label: item.label || "Letterboxd" };
+    });
+    return { ...block, data: { items } };
+  });
+  return JSON.stringify({ ...document, blocks });
+}
+
 /** Storage limits apply on writes; older valid documents must remain readable. */
 export function profileExceedsWriteLimit(document: ProfileDocument): boolean {
-  return new TextEncoder().encode(JSON.stringify(document)).byteLength > MAX_PROFILE_BYTES;
+  return (
+    new TextEncoder().encode(serializeProfileDocument(document)).byteLength > MAX_PROFILE_BYTES
+  );
 }
 
 /** Upgrade older documents here before validating them against the current schema. */
@@ -294,7 +311,19 @@ export function migrateProfileDocument(input: unknown): ProfileDocument {
       throw new Error(`Invalid profile migration from schema version ${version}`);
     version = nextVersion;
   }
-  return profileDocumentV1Schema.parse(document);
+  const parsed = profileDocumentV1Schema.parse(document);
+  // Zod returns a new object, so normalization leaves the caller's input intact.
+  for (const block of parsed.blocks) {
+    if (block.type !== "socials") continue;
+    for (const item of block.data.items) {
+      if (item.platform !== "other") continue;
+      if (item.label === "Letterboxd" || socialPlatformForLink(item.url) === "letterboxd") {
+        item.platform = "letterboxd";
+        if (item.label === "Letterboxd") delete item.label;
+      }
+    }
+  }
+  return parsed;
 }
 
 export function safeMigrateProfileDocument(
