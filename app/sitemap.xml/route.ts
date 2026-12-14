@@ -1,8 +1,8 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { customDomains, profileDocuments, profiles } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { profileDocuments, profiles } from "@/db/schema";
+import { privacyDetails } from "@/lib/server/privacy";
 import { resolveHostname } from "@/lib/server/domains/resolve";
 import { publicOrigin } from "@/lib/server/seo/origin";
 import { renderSitemapXml, type SitemapEntry } from "@/lib/server/seo/sitemap";
@@ -16,10 +16,11 @@ export async function GET(request: Request) {
   const origin = publicOrigin(url.host);
   const baseDomain = (env as unknown as CloudflareEnv).BASE_DOMAIN;
   const resolution = await resolveHostname(url.host, baseDomain);
-  const staticPages: SitemapEntry[] = staticPaths.map((path) => ({
-    url: new URL(path, origin).href,
-    lastModified: new Date("2026-12-01T00:00:00.000Z"),
-  }));
+  // Each creator host serves its own sitemap. Do not mix unrelated origins
+  // or claim an invented modification date for static marketing pages.
+  const staticPages: SitemapEntry[] = staticPaths
+    .filter((path) => path !== "/privacy" || privacyDetails())
+    .map((path) => ({ url: new URL(path, origin).href }));
 
   if (resolution.kind === "profile") {
     const db = drizzle((env as unknown as CloudflareEnv).DB);
@@ -35,49 +36,12 @@ export async function GET(request: Request) {
         ),
       )
       .limit(1);
-    if (profile?.publishedAt) staticPages[0].lastModified = new Date(profile.publishedAt);
-    return xmlResponse(renderSitemapXml(staticPages));
+    if (!profile) return xmlResponse(renderSitemapXml([]));
+    const page: SitemapEntry = { url: new URL("/", origin).href };
+    if (profile.publishedAt) page.lastModified = new Date(profile.publishedAt);
+    return xmlResponse(renderSitemapXml([page]));
   }
-  if (resolution.kind !== "marketing") return xmlResponse(renderSitemapXml([]));
-
-  const db = drizzle((env as unknown as CloudflareEnv).DB);
-  const publicProfiles = await db
-    .select({ username: profiles.username, publishedAt: profileDocuments.publishedAt })
-    .from(profiles)
-    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.status, "active"), isNotNull(profileDocuments.publishedJson)));
-
-  const entries: SitemapEntry[] = publicProfiles.map((profile) => ({
-    url: `https://${profile.username}.${baseDomain}/`,
-    lastModified: profile.publishedAt ? new Date(profile.publishedAt) : undefined,
-  }));
-  const domains = await db
-    .select({
-      hostname: customDomains.hostname,
-      ownerId: profiles.ownerId,
-      publishedAt: profileDocuments.publishedAt,
-    })
-    .from(customDomains)
-    .innerJoin(profiles, eq(customDomains.profileId, profiles.id))
-    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(
-      and(
-        eq(customDomains.status, "active"),
-        isNotNull(customDomains.verifiedAt),
-        eq(profiles.status, "active"),
-        isNotNull(profileDocuments.publishedJson),
-      ),
-    );
-
-  for (const domain of domains) {
-    if (!(await hasPaidAccess(domain.ownerId))) continue;
-    entries.push({
-      url: `https://${domain.hostname}/`,
-      lastModified: domain.publishedAt ? new Date(domain.publishedAt) : undefined,
-    });
-  }
-
-  return xmlResponse(renderSitemapXml([...staticPages, ...entries]));
+  return xmlResponse(renderSitemapXml(resolution.kind === "marketing" ? staticPages : []));
 }
 
 function xmlResponse(body: string) {

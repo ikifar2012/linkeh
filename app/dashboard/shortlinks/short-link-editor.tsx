@@ -1,4 +1,5 @@
 "use client";
+import { ShortLinkDestination } from "@/components/short-link-destination";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -288,12 +289,7 @@ function LinkForm({
               )}
             </div>
           )}
-          <div className="grid gap-1 rounded-xl border border-line bg-canvas p-3 sm:p-4">
-            <span className="break-all font-medium text-accent">{address}</span>
-            <span className="break-all text-xs text-muted-foreground">
-              {target ? `Redirects to ${target}` : "Enter a destination to preview the redirect"}
-            </span>
-          </div>
+          <ShortLinkDestination address={address} target={target} />
           <label className="grid gap-2">
             Private title (optional)
             <Input

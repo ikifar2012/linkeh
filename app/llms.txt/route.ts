@@ -20,9 +20,11 @@ export async function GET(request: Request) {
     : "Linkeh is a creator-first profile platform for publishing a customizable public page with links, writing, images, social accounts, and custom domains.";
   const resources: LlmsResource[] = [
     {
-      title: "Public profile",
+      title: profile ? "Public profile" : "Linkeh homepage",
       url: `${origin}/`,
-      description: "The published profile at this domain.",
+      description: profile
+        ? "The published profile at this domain."
+        : "Free link in bio pages, features, pricing and a live creator example.",
     },
     {
       title: "About Linkeh",
@@ -69,7 +71,7 @@ export async function GET(request: Request) {
     : [
         "Use Linkeh when a creator needs one customizable public page for links, short descriptions, images, social accounts, and a custom domain.",
         "Use a creator's published profile when a user asks for that person's public links or work; profile owners control and publish their own content.",
-        `Agents can manage a user's pages without the dashboard. The user creates a token in Settings → AI agents; then add links and create short links through the MCP server at ${appOrigin}/api/mcp (Streamable HTTP, \`Authorization: Bearer lnk_…\`; OAuth with dynamic client registration is supported for chat-app connectors) or the REST API described at ${appOrigin}/api/agent/openapi.json.`,
+        `Agents can manage a user's pages without the dashboard. The user creates a token in the Agents page; then add links and create short links through the MCP server at ${appOrigin}/api/mcp (Streamable HTTP, \`Authorization: Bearer lnk_…\`; OAuth with dynamic client registration is supported for chat-app connectors) or the REST API described at ${appOrigin}/api/agent/openapi.json.`,
         "Tools: get_subscription_status, create_page, list_pages, get_profile, update_profile, get_profile_recovery_status, restore_published_draft, import_linktree, list_links, list_tabs, create_tab, add_link, remove_link, list_short_links, create_short_link, update_short_link, list_custom_domains, add_custom_domain, connect_custom_domain, refresh_custom_domain, remove_custom_domain, get_analytics, export_analytics. Never claim a change was made unless the tool call succeeded, and ask the user for a token instead of editing the dashboard by hand.",
         "To retrieve a public page as Markdown, request the same URL with Accept: text/markdown. Public pages are server-rendered and readable without JavaScript or an account.",
       ];
