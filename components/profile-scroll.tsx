@@ -8,7 +8,26 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
+import { HANDED_ON } from "@/components/liquid-glass/engine";
 import type { ProfileDocument } from "@/lib/profile/schema";
+
+const PROFILE_BUTTON = "a.profile-link, button.profile-link, a.profile-social";
+
+// The shared renderer installs window capture handlers on first mount and
+// keeps them across navigations. Register before that first mount, with the
+// same lifetime. Its skip set bypasses pull, beam and flash without cancelling
+// the event, so CSS owns the press and the browser still owns the gesture.
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.target instanceof Element && event.target.closest(PROFILE_BUTTON)) {
+        HANDED_ON.add(event);
+      }
+    },
+    { capture: true, passive: true },
+  );
+}
 
 const MIN_PRESS_MS = 90;
 const MAX_PRESS_MS = 600;
@@ -58,9 +77,7 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
       } else if (!event.isPrimary || event.button !== 0) return;
       release();
       started = performance.now();
-      pressed = event.target.closest<HTMLElement>(
-        "a.profile-link, button.profile-link, a.profile-social",
-      );
+      pressed = event.target.closest<HTMLElement>(PROFILE_BUTTON);
       if (!pressed) return;
       pressed.setAttribute("data-pressed", "");
       if (event instanceof KeyboardEvent) {
