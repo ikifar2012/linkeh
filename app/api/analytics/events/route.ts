@@ -1,3 +1,4 @@
+import { getRequestExecutionContext } from "vinext/shims/request-context";
 import {
   allowAnalyticsClient,
   findAnalyticsProfile,
@@ -137,7 +138,6 @@ export async function POST(request: Request) {
       { error: "Analytics event limit reached." },
       { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
     );
-  if (row.analyticsPrunedAt < now - 86_400_000) await pruneAnalytics(row.id, now);
   const referrerHost =
     body.data.kind === "view"
       ? normalizeReferrerHost(
@@ -155,6 +155,14 @@ export async function POST(request: Request) {
     socialTarget,
     socialLabel,
   });
+  if (row.analyticsPrunedAt < now - 86_400_000) {
+    const cleanup = pruneAnalytics(row.id, now).catch(() => {
+      console.error("Could not prune expired profile analytics.");
+    });
+    const context = getRequestExecutionContext();
+    if (context) context.waitUntil(cleanup);
+    else await cleanup;
+  }
   if (!recorded)
     return NextResponse.json(
       { error: "Analytics event limit reached." },

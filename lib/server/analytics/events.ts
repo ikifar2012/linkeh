@@ -62,15 +62,35 @@ export async function pruneAnalytics(profileId: string, now: number) {
       and(eq(profiles.id, profileId), lt(profiles.analyticsPrunedAt, now - 24 * 60 * 60 * 1000)),
     )
     .returning({ id: profiles.id });
-  if (claimed.length)
-    await db
-      .delete(analyticsEvents)
-      .where(
-        and(
-          eq(analyticsEvents.profileId, profileId),
-          lt(analyticsEvents.occurredAt, now - 90 * 24 * 60 * 60 * 1000),
-        ),
-      );
+  if (!claimed.length) return;
+  // Each deletion updates the hourly totals. Bound the time any one statement
+  // holds the database, and leave headroom for other operations on this request.
+  const batchSize = 2_000;
+  const cutoff = now - 90 * 86_400_000;
+  let finished = false;
+  try {
+    for (let batch = 0; batch < 24; batch++) {
+      const result = await db.run(sql`DELETE FROM analytics_events WHERE rowid IN (
+        SELECT rowid FROM analytics_events
+        WHERE profile_id = ${profileId} AND occurred_at < ${cutoff}
+        ORDER BY occurred_at LIMIT ${batchSize}
+      )`);
+      // Trigger writes can inflate the count. A count below the limit still
+      // guarantees that the delete exhausted its range.
+      if (result.meta.changes < batchSize) {
+        finished = true;
+        break;
+      }
+    }
+  } finally {
+    // Let the next event resume a backlog or retry a failed cleanup.
+    if (!finished) {
+      await db
+        .update(profiles)
+        .set({ analyticsPrunedAt: 0 })
+        .where(and(eq(profiles.id, profileId), eq(profiles.analyticsPrunedAt, now)));
+    }
+  }
 }
 export async function recordAnalyticsEvent(input: {
   profileId: string;
