@@ -89,6 +89,7 @@ export function PublicProfile({
         className={`public-profile profile-glass relative isolate ${preview ? "min-h-[500px]" : "min-h-dvh"}`}
         suppressHydrationWarning
         data-preview={preview || undefined}
+        data-ambient={document.profile.avatar ? "" : undefined}
         style={
           {
             "--profile-width": `${buttons?.width ?? 576}px`,
@@ -137,36 +138,29 @@ export function PublicProfile({
         )}
         {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
         {document.profile.avatar && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-            {/* Keep the background behind translucent browser toolbars. */}
+          <div aria-hidden="true" className="profile-ambient" data-glass-skip="">
+            <img
+              src={document.profile.avatar}
+              alt=""
+              className="absolute left-1/2 top-1/2 object-cover"
+              style={{
+                opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
+                width: `${100 / downsample}%`,
+                height: `${100 / downsample}%`,
+                transform: `translate(-50%, -50%) scale(${1.1 * downsample})`,
+                filter: `blur(${blur / downsample}px) saturate(1.5)`,
+              }}
+            />
             <div
-              className={
-                preview ? "absolute inset-0 overflow-hidden" : "sticky top-0 h-lvh overflow-clip"
-              }
-            >
-              <img
-                src={document.profile.avatar}
-                alt=""
-                className="absolute left-1/2 top-1/2 object-cover"
-                style={{
-                  opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
-                  width: `${100 / downsample}%`,
-                  height: `${100 / downsample}%`,
-                  transform: `translate(-50%, -50%) scale(${1.1 * downsample})`,
-                  filter: `blur(${blur / downsample}px) saturate(1.5)`,
-                }}
-              />
-              <div
-                className="absolute inset-0"
-                style={{
-                  background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-                }}
-              />
-            </div>
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
+              }}
+            />
           </div>
         )}
-        {/* Only the ambient artwork belongs behind the glass. Skip all interactive
-            content in the renderer's DOM snapshot, including sibling canvases. */}
+        {/* The browser composites the blurred photo. The glass renderer samples
+            only the theme base, never the raw photo or other buttons. */}
         <div className="profile-viewport" data-glass-skip="">
           <div className="profile-body" data-image={Boolean(document.profile.avatar)}>
             <ProfileScrollBar profile={document.profile} />
