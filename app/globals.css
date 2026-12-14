@@ -344,26 +344,36 @@ body {
   -webkit-text-size-adjust: 100%;
   padding-bottom: env(safe-area-inset-bottom);
 }
-/* Anchor public artwork to the viewport, independent of the height of the
-   scrolling content and the browser toolbar. Keep editor artwork inside its frame. */
+/* Safari can clip fixed layers above its floating toolbar. Paint the bottom
+   tint across the whole document, including the area behind the controls.
+   Clip without introducing a scroll container for the sticky artwork. */
 .profile-ambient {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  min-height: 100lvh;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
   z-index: -10;
+}
+.profile-ambient-art {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
   background-color: var(--profile-bg);
 }
-/* Bleed past the toolbar edge without adding scrollable space to the page. */
-.public-profile:not([data-preview]) .profile-ambient {
-  --profile-bleed: calc(env(safe-area-inset-bottom, 0px) + 2px);
-  bottom: calc(-1 * var(--profile-bleed));
-  min-height: calc(100lvh + var(--profile-bleed));
+/* End the photo gradually inside the smallest visible viewport. The page
+   tint then stays continuous as WebKit expands and retracts its controls. */
+@supports (-webkit-touch-callout: none) {
+  .public-profile:not([data-preview]) .profile-ambient-art {
+    -webkit-mask-image: linear-gradient(to bottom, #000 80svh, transparent 100svh);
+    mask-image: linear-gradient(to bottom, #000 80svh, transparent 100svh);
+  }
 }
-.public-profile[data-preview] .profile-ambient {
+.public-profile[data-preview] .profile-ambient-art {
   position: absolute;
-  min-height: 0;
+  inset: 0;
+  height: auto;
 }
 .profile-entrance-overlay {
   position: fixed;

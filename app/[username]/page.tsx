@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { env } from "cloudflare:workers";
@@ -12,6 +12,7 @@ import {
 
 // The permitted profile depends on the request host, so never cache by path alone.
 export const dynamic = "force-dynamic";
+export const viewport: Viewport = { viewportFit: "cover" };
 
 type ProfileParams = { params: Promise<{ username: string }> };
 
