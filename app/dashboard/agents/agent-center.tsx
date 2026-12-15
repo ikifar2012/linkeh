@@ -339,13 +339,24 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
               </div>
             </details>
           ))}
-          <a
-            href="/api/agent/openapi.json"
-            className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
-          >
-            <Link2Icon size={16} aria-hidden="true" />
-            OpenAPI specification
-          </a>
+          <div className="flex flex-wrap gap-x-5">
+            <a
+              href="/api/agent/docs"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
+            >
+              <Link2Icon size={16} aria-hidden="true" />
+              Swagger UI
+            </a>
+            <a
+              href="/api/agent/openapi.json"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
+            >
+              <Link2Icon size={16} aria-hidden="true" />
+              OpenAPI specification
+            </a>
+          </div>
         </TabsContent>
       </Tabs>
       <aside className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">

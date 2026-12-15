@@ -56,6 +56,11 @@ export async function GET(request: Request) {
           "Model Context Protocol endpoint for managing pages, profile content, links, and short links (token required).",
       },
       {
+        title: "Interactive API reference (Swagger UI)",
+        url: `${appOrigin}/api/agent/docs`,
+        description: "Explore the agent REST API and make live requests with a Linkeh token.",
+      },
+      {
         title: "Agent API (OpenAPI)",
         url: `${appOrigin}/api/agent/openapi.json`,
         description: "REST description of the same tools.",

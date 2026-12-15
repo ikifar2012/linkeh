@@ -13,3 +13,6 @@ tsconfig.tsbuildinfo
 .prod.secrets*
 
 .wrangler/
+
+# Swagger UI distribution copied by dev and build
+/public/swagger-ui/

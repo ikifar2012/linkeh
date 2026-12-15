@@ -260,6 +260,7 @@ Create a token under **Settings → AI agents**, then let an agent add links and
 
 - **MCP:** connect a client to `https://<app-origin>/api/mcp` (Streamable HTTP) with `Authorization: Bearer lnk_…`.
 - **Chat apps (Claude, ChatGPT):** add the MCP URL as a custom connector. The server is an OAuth 2.1 provider (`@better-auth/mcp`) with dynamic client registration, PKCE and a consent page at `/account/consent`. Discovery is at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server/api/auth`. ChatGPT limits custom MCP connectors to some plans. **Meta Muse** builds connectors in chat from the MCP URL and accepts a `lnk_` token as a bearer credential. OAuth connections made before consent-bound tokens existed need to reconnect.
+- **Swagger UI** is self-hosted at `/api/agent/docs` on the app origin. Browse without a token or choose Authorize and paste a Linkeh token without the Bearer prefix. Requests run against the live account. Reload to clear authorization.
 - **REST:** `POST /api/agent/<tool>` with a JSON body (`GET` for read-only tools). The spec is at `/api/agent/openapi.json`.
 - **Tools:** `list_pages`, `list_links`, `add_link`, `set_link_gate`, `remove_link`, `list_short_links`, `create_short_link`.
 
