@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { validateUsername } from "@/lib/username";
 import { sharedPost, shortPostPlatform, socialPost } from "@/lib/profile/social-post";
 import { profileForHost } from "@/lib/server/profile/view";
 import { readJsonBody } from "@/lib/server/read-json-body";
@@ -42,7 +43,10 @@ export async function POST(request: Request) {
   if (!body?.ok) return reply(400);
   const parsed = payload.safeParse(body.value);
   if (!parsed.success) return reply(400);
-  const { username, blockId, post } = parsed.data;
+  const normalized = validateUsername(parsed.data.username);
+  if (!normalized.ok) return reply(400);
+  const { username } = normalized;
+  const { blockId, post } = parsed.data;
   const pasted = sharedPost(post);
   if (!pasted) return reply(400);
   if (!pasted.share) return reply(412);

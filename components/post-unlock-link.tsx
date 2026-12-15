@@ -109,6 +109,11 @@ export function PostUnlockLink({
     }
   }
 
+  function continueToLink() {
+    if (trackClicks) trackProfileLinkClick(username, blockId);
+    changeOpen(false);
+  }
+
   function changeOpen(next: boolean) {
     if (!next) {
       request.current?.abort();
@@ -162,9 +167,9 @@ export function PostUnlockLink({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonVariants("primary", "w-full")}
-                onClick={() => {
-                  if (trackClicks) trackProfileLinkClick(username, blockId);
-                  changeOpen(false);
+                onClick={continueToLink}
+                onAuxClick={(event) => {
+                  if (event.button === 1) continueToLink();
                 }}
               >
                 <CheckIcon size={16} aria-hidden="true" />
