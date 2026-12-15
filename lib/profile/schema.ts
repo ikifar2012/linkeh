@@ -1,4 +1,4 @@
-import { socialPost } from "./social-post";
+import { postPath, socialPost } from "./social-post";
 import { z } from "zod";
 import { webLinkSchema } from "./url";
 import { socialPlatformForLink } from "./link-icons";
@@ -99,6 +99,7 @@ const linkBlock = z
             (url) => Boolean(socialPost(url)),
             "Use the full URL of an X, Instagram or TikTok post.",
           )
+          .transform((value) => postPath(value) ?? value)
           .optional(),
         promoCode: z.string().trim().min(1).max(100).optional(),
         groupId: z.string().min(1).max(80).optional(),

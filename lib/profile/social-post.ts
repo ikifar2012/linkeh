@@ -11,12 +11,12 @@ export function socialPost(value: string) {
   const host = url.hostname.replace(/^www\./, "");
   const path = url.pathname;
   if (["x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"].includes(host)) {
-    const id = /^\/(?:[\w]{1,15}|i\/web)\/status\/(\d{1,24})(?:\/(?:photo|video)\/\d+)?\/?$/.exec(
+    const id = /^\/(?:\w{1,15}|i\/web)\/status\/(\d{1,24})(?:\/(?:photo|video)\/\d+)?\/?$/.exec(
       path,
     )?.[1];
     if (id) return { platform: "X", id };
   }
-  if (host === "instagram.com") {
+  if (host === "instagram.com" && !path.startsWith("/share/")) {
     const id = /^\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]{5,64})\/?$/.exec(path)?.[1];
     if (id) return { platform: "Instagram", id };
   }
@@ -24,5 +24,37 @@ export function socialPost(value: string) {
     const id = /^\/@[\w.]+\/(?:video|photo)\/(\d{1,24})\/?$/.exec(path)?.[1];
     if (id) return { platform: "TikTok", id };
   }
+  return null;
+}
+
+// Only send a recognized post path to Linkeh. Strip private share parameters.
+export function postPath(input: string) {
+  try {
+    const url = new URL(input.trim());
+    if (url.protocol !== "https:" || url.port || url.username || url.password) return null;
+    if (socialPost(url.href) || shortPostPlatform(url)) return url.origin + url.pathname;
+  } catch {
+    /* Incomplete or unrelated clipboard content. */
+  }
+  return null;
+}
+
+export function shortPostPlatform(url: URL) {
+  if (url.protocol !== "https:" || url.port || url.username || url.password) return null;
+  if (
+    ["vm.tiktok.com", "vt.tiktok.com"].includes(url.hostname) &&
+    /^\/[\w-]{4,64}\/?$/.test(url.pathname)
+  )
+    return "TikTok";
+  if (
+    ["www.tiktok.com", "tiktok.com"].includes(url.hostname) &&
+    /^\/t\/[\w-]{4,64}\/?$/.test(url.pathname)
+  )
+    return "TikTok";
+  if (
+    ["www.instagram.com", "instagram.com"].includes(url.hostname) &&
+    /^\/share\/(?:reel\/|p\/)?[\w-]{4,64}\/?$/.test(url.pathname)
+  )
+    return "Instagram";
   return null;
 }

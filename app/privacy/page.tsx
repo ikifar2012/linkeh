@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       <h1 className="mt-5 text-balance text-3xl font-semibold tracking-[-.04em] sm:mt-8 sm:text-4xl">
         Privacy at Linkeh
       </h1>
-      <p className="mt-4 text-sm text-muted-foreground">Last updated November 24, 2026</p>
+      <p className="mt-4 text-sm text-muted-foreground">Last updated December 14, 2026</p>
       <div className="mt-8 space-y-8 divide-y divide-line [&>section:not(:first-child)]:pt-8 text-pretty text-base leading-7 text-muted-foreground">
         <section>
           <h2 className="text-lg font-semibold text-ink">Who we are</h2>
@@ -56,6 +56,12 @@ export default function PrivacyPage() {
             We store the pages, links, uploaded images, custom domains, short links and other
             information you choose to add. Published pages and images are public; anyone may view,
             copy or share them. Please avoid publishing information you do not want to make public.
+          </p>
+          <p className="mt-2">
+            Some creators ask you to paste a social post link to unlock a destination. Linkeh checks
+            the post address you paste, without its query string or fragment. We may request a short
+            link from Instagram or TikTok to identify the post. We don’t read your clipboard in the
+            background or save pasted links in analytics.
           </p>
         </section>
         <section>
