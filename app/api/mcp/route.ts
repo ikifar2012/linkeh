@@ -1,6 +1,6 @@
 import { outputSchema } from "@/lib/server/agents/contracts";
 import type { AgentIdentity } from "@/lib/server/agents/tokens";
-import { agentJson, readJsonBody, withAgent } from "@/lib/server/agents/http";
+import { agentJson, readJsonBody, withAgentIdentity } from "@/lib/server/agents/http";
 import { agentTools, runAgentTool, toolJsonSchema } from "@/lib/server/agents/tools";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ async function handle(identity: AgentIdentity, message: RpcRequest) {
     case "tools/list":
       return ok({
         tools: agentTools
-          .filter((tool) => !identity.readOnly || tool.readOnly)
+          .filter((tool) => identity.readOnly !== true || tool.readOnly)
           .map((tool) => ({
             name: tool.name,
             title: tool.title,
@@ -76,7 +76,7 @@ async function handle(identity: AgentIdentity, message: RpcRequest) {
 }
 
 export function POST(request: Request) {
-  return withAgent(request, (identity) => respond(request, identity));
+  return withAgentIdentity(request, (identity) => respond(request, identity));
 }
 
 async function respond(request: Request, identity: AgentIdentity) {

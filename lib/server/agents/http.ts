@@ -42,13 +42,23 @@ export async function requireAgent(request: Request): Promise<AgentIdentity | Re
  * client such as Claude or ChatGPT. Unauthenticated requests get the RFC 9728
  * challenge that starts the client's OAuth flow.
  */
-export async function withAgent(
+export function withAgent(
+  request: Request,
+  run: (userId: string) => Promise<Response>,
+): Promise<Response> {
+  return withAgentIdentity(request, ({ userId }) => run(userId));
+}
+
+/** Use this variant when the caller needs to enforce an API-token scope. */
+export async function withAgentIdentity(
   request: Request,
   run: (identity: AgentIdentity) => Promise<Response>,
 ): Promise<Response> {
   if (/^[Bb][Ee][Aa][Rr][Ee][Rr]\s+lnk_/.test(request.headers.get("Authorization") ?? "")) {
     const identity = await requireAgent(request);
-    return identity instanceof Response ? identity : run(identity);
+    return identity instanceof Response
+      ? identity
+      : run({ userId: identity.userId, readOnly: identity.readOnly ?? false });
   }
   return requireMcpAuth(
     auth,
@@ -73,7 +83,7 @@ export async function withAgent(
         ],
       });
       if (!consent) return invalidOAuthToken();
-      return run({ userId, readOnly: false });
+      return run({ userId });
     },
     { resource: MCP_RESOURCE, issuer: AUTH_ISSUER, requiredScopes: [MCP_SCOPE] },
   )(request);

@@ -6,8 +6,8 @@ const MAX_ACTIVE_TOKENS = 20;
 export async function createApiToken(
   headers: Headers,
   name: string,
-  scope: string,
-  lifetime: number,
+  scope: string = "full",
+  lifetime: number = 0,
 ): Promise<{ ok: true; token: string; id: string } | { ok: false; error: string }> {
   if ((scope !== "read" && scope !== "full") || ![3600, 86400, 2592000, 0].includes(lifetime))
     return { ok: false, error: "Choose a token permission and lifetime." };
@@ -54,9 +54,9 @@ export async function revokeApiToken(headers: Headers, keyId: string) {
   await auth.api.deleteApiKey({ headers, body: { keyId } });
 }
 
-export type AgentIdentity = { userId: string; readOnly: boolean };
+export type AgentIdentity = { userId: string; readOnly?: boolean };
 export type AgentAuth =
-  | ({ ok: true } & AgentIdentity)
+  | { ok: true; userId: string; readOnly?: boolean }
   | { ok: false; reason: "invalid" | "rate_limited"; retryAfterSeconds?: number };
 
 /** Verifies `Authorization: Bearer lnk_…` with Better Auth's API key plugin. */
@@ -80,7 +80,9 @@ export async function authenticateAgent(request: Request): Promise<AgentAuth> {
   if (await isAccountDeleting(userId)) return { ok: false, reason: "invalid" };
   // Only legacy keys have no permissions. Reject unknown scopes.
   const permissions = result.key.permissions;
-  const scope = permissions == null ? "full" : permissions.linkeh?.[0];
-  if (scope !== "read" && scope !== "full") return { ok: false, reason: "invalid" };
-  return { ok: true, userId, readOnly: scope === "read" };
+  if (permissions == null) return { ok: true, userId };
+  const scopes = permissions.linkeh;
+  if (!Array.isArray(scopes) || scopes.length !== 1 || !["read", "full"].includes(scopes[0]))
+    return { ok: false, reason: "invalid" };
+  return { ok: true, userId, ...(scopes[0] === "read" ? { readOnly: true } : {}) };
 }
