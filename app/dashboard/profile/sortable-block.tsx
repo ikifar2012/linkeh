@@ -37,6 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { socialPost } from "@/lib/profile/social-post";
 import { normalizeWebAddress } from "@/lib/profile/url";
 import { useLinkTitle } from "@/lib/client/use-link-title";
 import { LinkStyleControls } from "./link-style-controls";
@@ -370,25 +371,81 @@ export function SortableBlock({
                     }
                   />
                 </label>
-                <label className="grid gap-1.5 text-xs text-muted-foreground sm:col-span-2">
-                  Promo code (optional)
-                  <Input
-                    {...fieldProps("promoCode")}
-                    aria-label="Promo code (optional)"
-                    placeholder="Add a code visitors can copy before opening this link"
-                    maxLength={100}
-                    value={block.data.promoCode ?? ""}
-                    onChange={(e) =>
-                      onChange({
-                        ...block,
-                        data: { ...block.data, promoCode: e.target.value || undefined },
-                      })
-                    }
-                  />
-                  <span className="leading-5">
-                    Visitors will need to copy this code before they can continue to the link.
-                  </span>
-                </label>
+                <div className="grid gap-3 rounded-xl border border-line p-3 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="grid gap-1">
+                      <span className="text-sm font-medium">Copy a post link to unlock</span>
+                      <p className="text-xs leading-5 text-muted-foreground">
+                        {block.data.promoCode
+                          ? "Remove the promo code to use a post instead."
+                          : "Visitors open your post, copy its link and paste it here to continue."}
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Copy a post link to unlock"
+                      checked={block.data.unlockPost !== undefined}
+                      disabled={busy || !!block.data.promoCode}
+                      onCheckedChange={(checked) =>
+                        onChange({
+                          ...block,
+                          data: { ...block.data, unlockPost: checked ? "" : undefined },
+                        })
+                      }
+                    />
+                  </div>
+                  {block.data.unlockPost !== undefined && (
+                    <label className="grid gap-1.5 text-xs text-muted-foreground">
+                      Post URL
+                      <Input
+                        {...fieldProps("unlockPost")}
+                        type="url"
+                        placeholder="Full X, Instagram or TikTok post URL"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        maxLength={2048}
+                        value={block.data.unlockPost}
+                        onChange={(e) => updateText("unlockPost", e.target.value)}
+                        onBlur={(e) => {
+                          const url = normalizeWebAddress(e.target.value);
+                          if (url !== block.data.unlockPost) updateText("unlockPost", url);
+                        }}
+                      />
+                      {block.data.unlockPost &&
+                        !socialPost(normalizeWebAddress(block.data.unlockPost)) && (
+                          <span className="text-danger">
+                            Open the post in a browser and use its full address, not a short link or
+                            profile.
+                          </span>
+                        )}
+                      <span className="leading-5">
+                        Linkeh requires a matching post and a share indicator. Clean links won’t
+                        work. This can’t verify engagement or protect private content.
+                      </span>
+                    </label>
+                  )}
+                </div>
+                {block.data.unlockPost === undefined && (
+                  <label className="grid gap-1.5 text-xs text-muted-foreground sm:col-span-2">
+                    Promo code (optional)
+                    <Input
+                      {...fieldProps("promoCode")}
+                      aria-label="Promo code (optional)"
+                      placeholder="Add a code visitors can copy before opening this link"
+                      maxLength={100}
+                      value={block.data.promoCode ?? ""}
+                      onChange={(e) =>
+                        onChange({
+                          ...block,
+                          data: { ...block.data, promoCode: e.target.value || undefined },
+                        })
+                      }
+                    />
+                    <span className="leading-5">
+                      Visitors will need to copy this code before they can continue to the link.
+                    </span>
+                  </label>
+                )}
               </div>
             ) : null}
             {block.type === "heading" || block.type === "text" ? (

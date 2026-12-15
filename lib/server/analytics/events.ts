@@ -5,8 +5,13 @@ import { analyticsEvents, profileDocuments, profiles, rateLimits } from "@/db/sc
 import { recoveryDigest } from "@/lib/server/recovery/recovery-tokens";
 
 const db = drizzle(env.DB);
-export async function allowAnalyticsClient(ip: string, profileId: string, now: number) {
-  const digest = await recoveryDigest(`analytics:${Math.floor(now / 86_400_000)}:${ip}`);
+export async function allowAnalyticsClient(
+  ip: string,
+  profileId: string,
+  now: number,
+  purpose: "analytics" | "unlock" = "analytics",
+) {
+  const digest = await recoveryDigest(`${purpose}:${Math.floor(now / 86_400_000)}:${ip}`);
   const windowMs = 60_000;
   async function increment(key: string, limit: number) {
     const [row] = await db

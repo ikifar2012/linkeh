@@ -12,6 +12,8 @@ import {
 } from "@/lib/profile/theme";
 import { ProfileLinkGlass } from "@/components/profile-link-glass";
 import { LinkIcon } from "@/components/link-icon";
+import { PostUnlockLink } from "@/components/post-unlock-link";
+import { socialPost } from "@/lib/profile/social-post";
 import { PromoCodeLink } from "@/components/promo-code-link";
 import { ProfileHero } from "@/components/profile-hero";
 import { ProfileSocialLinks } from "@/components/profile-social-links";
@@ -215,6 +217,8 @@ export function PublicProfile({
                         block.style,
                       );
                       const { glass, finish } = link;
+                      const post = block.data.unlockPost;
+                      const platform = post !== undefined ? socialPost(post)?.platform : undefined;
                       const className = `profile-link profile-finish-${finish}`;
                       const style: CSSProperties &
                         Record<"--button-height" | "--button-size", string> = {
@@ -239,11 +243,18 @@ export function PublicProfile({
                               accent={link.accent}
                             />
                           )}
-                          {link.icons && <LinkIcon url={block.data.url} />}
+                          {link.icons && <LinkIcon url={post ?? block.data.url} />}
                           <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">
                             <span className="profile-button-title block font-semibold tracking-[-.01em]">
                               {block.data.title || (preview ? "Add a link title" : "")}
                             </span>
+                            {post !== undefined && (
+                              <span className="mt-1 block text-[13px] font-medium leading-5 opacity-80">
+                                {platform
+                                  ? "Copy " + platform + " post link to unlock"
+                                  : "Copy post link to unlock"}
+                              </span>
+                            )}
                             {block.data.description && (
                               <span className="mt-1 block whitespace-pre-wrap text-[13px] font-normal leading-5 opacity-70">
                                 {block.data.description}
@@ -276,6 +287,19 @@ export function PublicProfile({
                               >
                                 {content}
                               </span>
+                            ) : post ? (
+                              <PostUnlockLink
+                                key={post}
+                                post={post}
+                                username={profile.username}
+                                title={block.data.title}
+                                blockId={block.id}
+                                trackClicks={profile.analyticsEnabled}
+                                className={className}
+                                style={style}
+                              >
+                                {content}
+                              </PostUnlockLink>
                             ) : block.data.promoCode ? (
                               <PromoCodeLink
                                 href={block.data.url}
