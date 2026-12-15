@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { postPath, shortPostPlatform, socialPost } from "@/lib/profile/social-post";
+import { sharedPost, shortPostPlatform, socialPost } from "@/lib/profile/social-post";
 import { profileForHost } from "@/lib/server/profile/view";
 import { readJsonBody } from "@/lib/server/read-json-body";
 import { allowAnalyticsClient } from "@/lib/server/analytics/events";
@@ -43,8 +43,10 @@ export async function POST(request: Request) {
   const parsed = payload.safeParse(body.value);
   if (!parsed.success) return reply(400);
   const { username, blockId, post } = parsed.data;
-  const path = postPath(post);
-  if (!path) return reply(400);
+  const pasted = sharedPost(post);
+  if (!pasted) return reply(400);
+  if (!pasted.share) return reply(412);
+  const { path } = pasted;
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   if (!(await allowAnalyticsClient(ip, username, Date.now(), "unlock"))) return reply(429);
   const profile = await profileForHost(

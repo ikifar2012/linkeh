@@ -13,7 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { postPath, socialPost } from "@/lib/profile/social-post";
+import { sharedPost, socialPost } from "@/lib/profile/social-post";
 
 export function PostUnlockLink({
   post,
@@ -40,15 +40,31 @@ export function PostUnlockLink({
   const [error, setError] = useState("");
   const [href, setHref] = useState("");
   const request = useRef<AbortController | null>(null);
-  const platform = socialPost(post)?.platform;
-  const mismatch = "That link doesn’t match. Open the post above and copy its link again.";
+  const expected = socialPost(post);
+  const platform = expected?.platform;
+  const missing =
+    "This looks like a plain address. Use Share → Copy link on the post and paste the entire link, including anything after the question mark. If your app removes tracking, try another browser.";
+  const mismatch = "That’s a different post. Open the post above and choose Share → Copy link.";
 
   async function verify(value: string) {
     request.current?.abort();
     request.current = null;
     setBusy(false);
-    const path = postPath(value);
-    if (!path) return setError(mismatch);
+    const pasted = sharedPost(value.trim());
+    if (!pasted)
+      return setError(
+        "Paste only the link from Share → Copy link, without a caption or extra text.",
+      );
+    if (pasted.platform !== platform)
+      return setError(
+        "That link is from " +
+          pasted.platform +
+          ". Open the " +
+          platform +
+          " post above and copy its link.",
+      );
+    if ("id" in pasted && pasted.id !== expected?.id) return setError(mismatch);
+    if (!pasted.share) return setError(missing);
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -58,7 +74,7 @@ export function PostUnlockLink({
       const response = await fetch("/api/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, blockId, post: path }),
+        body: JSON.stringify({ username, blockId, post: pasted.share }),
         signal: controller.signal,
       });
       const data = await response.json();
@@ -73,9 +89,12 @@ export function PostUnlockLink({
       )
         setHref(data.href);
       else if (response.status === 429) setError("Too many attempts. Try again in a minute.");
+      else if (response.status === 412) setError(missing);
+      else if (response.status === 403)
+        setError("Open this profile directly in your browser and try again.");
       else if (response.status === 422)
         setError(
-          "We couldn’t check that short link. Open it in a browser and paste the full post address.",
+          "We couldn’t follow that short link. Open the post in a browser, then use its Share → Copy link menu and paste the new link.",
         );
       else if (response.status === 404)
         setError("This link has changed. Refresh the page and try again.");
@@ -166,6 +185,8 @@ export function PostUnlockLink({
                 <label className="grid gap-2 text-sm font-medium">
                   Paste the post link
                   <input
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "post-error-" + blockId : undefined}
                     disabled={!visited}
                     type="text"
                     autoComplete="off"
@@ -193,7 +214,7 @@ export function PostUnlockLink({
                   </p>
                 )}
                 {error && (
-                  <p role="alert" className="text-sm text-danger">
+                  <p id={"post-error-" + blockId} role="alert" className="text-sm text-danger">
                     {error}
                   </p>
                 )}

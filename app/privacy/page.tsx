@@ -59,9 +59,10 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-2">
             Some creators ask you to paste a social post link to unlock a destination. Linkeh checks
-            the post address you paste, without its query string or fragment. We may request a short
-            link from Instagram or TikTok to identify the post. We don’t read your clipboard in the
-            background or save pasted links in analytics.
+            the post address and up to one recognized share parameter, which may identify the person
+            who shared the post. Other parameters and fragments are removed before sending. We may
+            request a short link from Instagram or TikTok to identify the post. We don’t read your
+            clipboard in the background or save pasted links in analytics.
           </p>
         </section>
         <section>

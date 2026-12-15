@@ -10,7 +10,7 @@ Built with Vinext, React, TypeScript, Tailwind CSS v4, shadcn/ui (Base UI), Driz
 - Multiple pages per account, each with its own draft, published content, domains and analytics
 - A free subdomain such as `matheson.linkeh.ca`, or your own domain such as `mstep.link` through Cloudflare for SaaS
 - Short links
-- Optional copy-to-unlock prompts for individual links. In a link’s Content tab, enable **Copy a post link to unlock** and enter a full X, Instagram or TikTok post address. Visitors open the post and paste its share link back on the page. This checks the post ID, so it cannot verify engagement or restrict private content.
+- Optional copy-to-unlock prompts for individual links. In a link’s Content tab, enable **Copy a post link to unlock** and enter a full X, Instagram or TikTok post address. Visitors open the post and paste its share link back on the page. The post ID must match and the link must contain a recognized share parameter or short share path. Clean links won’t work. This cannot verify engagement or restrict private content.
 - Analytics with CSV and PDF export
 - Stripe billing and an admin dashboard
 - An MCP server and REST API so AI agents can manage links

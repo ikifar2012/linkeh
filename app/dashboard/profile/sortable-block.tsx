@@ -419,8 +419,8 @@ export function SortableBlock({
                           </span>
                         )}
                       <span className="leading-5">
-                        Linkeh checks the post URL. It can’t verify engagement or protect private
-                        content.
+                        Linkeh requires a matching post and a share indicator. Clean links won’t
+                        work. This can’t verify engagement or protect private content.
                       </span>
                     </label>
                   )}
