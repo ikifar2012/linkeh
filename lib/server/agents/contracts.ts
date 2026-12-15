@@ -19,6 +19,23 @@ const provider = z.object({
 });
 const short = { id: text, slug: text, destination: text, title: text };
 const traffic = { views: count, clicks: count };
+const exampleXPost = "https://x.com/MathesonStep/status/2054795122412331070";
+const exampleProfile = profileDocumentV1Schema.parse({
+  ...defaultProfileDocument,
+  blocks: [
+    {
+      id: "example-gated-link",
+      type: "link",
+      enabled: true,
+      style: {},
+      data: {
+        title: "My website",
+        url: "https://mathesonsteplock.ca",
+        unlockPost: exampleXPost,
+      },
+    },
+  ],
+});
 const sample = { page: "studio" };
 const draft = { ...sample, publish: false };
 const domainId = { ...sample, id: "ce3aef6b-e000-4cfd-a88b-56774875a32b" };
@@ -71,7 +88,7 @@ export const contracts = {
       customDomain: text.nullable().optional(),
       subdomainUrl: text.optional(),
     }),
-    { ...draft, document: defaultProfileDocument },
+    { ...draft, document: exampleProfile },
   ),
   get_profile_recovery_status: contract(
     "Pages",
@@ -131,13 +148,14 @@ export const contracts = {
   ),
   add_link: contract("Links and tabs", edit, {
     ...draft,
-    title: "Portfolio",
-    url: "https://example.com",
+    title: "My website",
+    url: "https://mathesonsteplock.ca",
+    unlockPost: exampleXPost,
   }),
   set_link_gate: contract("Links and tabs", edit, {
     ...draft,
     id: "link_1",
-    unlockPost: "https://x.com/studio/status/123456789",
+    unlockPost: exampleXPost,
   }),
   remove_link: contract("Links and tabs", edit, { ...draft, id: "link_1" }),
   list_custom_domains: contract(
