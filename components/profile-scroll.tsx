@@ -141,31 +141,49 @@ export function ProfileScrollProvider({ children }: { children: ReactNode }) {
     const scrollRoot = parent && parent !== document.body ? parent : null;
     const target = scrollRoot ?? window;
     let frame = 0;
+    let measure = true;
+    let origin = 0;
+    let distance = 1;
     const update = () => {
       frame = 0;
-      const top = scrollRoot?.getBoundingClientRect().top ?? 0;
-      const bounds = hero.getBoundingClientRect();
-      const value = Math.max(0, Math.min(1, (top - bounds.top) / Math.max(1, bounds.height - 72)));
-      progress.set(reducedMotion ? (value >= 0.75 ? 1 : 0) : value);
+      const offset = scrollRoot ? scrollRoot.scrollTop : window.scrollY;
+      // Hero geometry changes on layout, not on every scroll tick. Measure it in
+      // the containing scroller's coordinates, including nested editor previews.
+      if (measure) {
+        const top = scrollRoot?.getBoundingClientRect().top ?? 0;
+        const bounds = hero.getBoundingClientRect();
+        origin = offset + bounds.top - top;
+        distance = Math.max(1, bounds.height - 72);
+        measure = false;
+      }
+      const value = Math.max(0, Math.min(1, (offset - origin) / distance));
+      const next = reducedMotion ? (value >= 0.75 ? 1 : 0) : value;
+      if (progress.get() !== next) progress.set(next);
     };
     const schedule = () => {
       if (!frame && !document.hidden) frame = requestAnimationFrame(update);
     };
+    const invalidate = () => {
+      measure = true;
+      schedule();
+    };
     const refreshOnVisibility = () => {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      schedule();
+      invalidate();
     };
     update();
     target.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", invalidate);
     window.addEventListener("pageshow", refreshOnVisibility);
     document.addEventListener("visibilitychange", refreshOnVisibility);
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(invalidate);
     observer.observe(hero);
+    observer.observe(node);
+    if (scrollRoot) observer.observe(scrollRoot);
     return () => {
       target.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", invalidate);
       window.removeEventListener("pageshow", refreshOnVisibility);
       document.removeEventListener("visibilitychange", refreshOnVisibility);
       observer.disconnect();

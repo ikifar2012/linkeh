@@ -1,9 +1,9 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import { BrandMark } from "@/components/brand-mark";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/server/admin/authorization";
-import { auth } from "@/lib/server/auth";
 import { accountName } from "@/lib/server/account/name";
 import { SELECTED_PROFILE_COOKIE, listOwnedProfiles } from "@/lib/server/profile/selection";
 import { recoverySetupRequired, safeRecoveryReturn } from "@/lib/server/recovery/requirement";
@@ -18,7 +18,7 @@ export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard");
   const requested = safeRecoveryReturn(requestHeaders.get("x-linkeh-request-path"));
   const pathname = new URL(requested, "https://linkeh.invalid").pathname;

@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/server/auth";
+import { requestSession } from "@/lib/server/account/request-session";
 import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
@@ -25,7 +24,7 @@ export default async function AnalyticsPage({
 }: {
   searchParams: Promise<{ range?: string; from?: string; to?: string }>;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/analytics");
   if (!(await hasPaidAccess(session.user.id)))
     return (

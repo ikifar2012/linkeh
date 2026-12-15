@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { and, eq, like, lt, sql } from "drizzle-orm";
+import { and, eq, isNotNull, like, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { analyticsEvents, profileDocuments, profiles, rateLimits } from "@/db/schema";
 import { recoveryDigest } from "@/lib/server/recovery/recovery-tokens";
@@ -34,12 +34,23 @@ export async function allowAnalyticsClient(ip: string, profileId: string, now: n
   if (!(await increment(`analytics:client:${digest}`, 120))) return false;
   return increment(`analytics:profile:${profileId}:${digest}`, 30);
 }
-export async function findAnalyticsProfile(username: string) {
+export async function findAnalyticsProfile(username: string, includeDocument: boolean) {
   const [row] = await db
-    .select({ profile: profiles, document: profileDocuments })
+    .select({
+      id: profiles.id,
+      analyticsEnabled: profiles.analyticsEnabled,
+      analyticsPrunedAt: profiles.analyticsPrunedAt,
+      publishedJson: includeDocument ? profileDocuments.publishedJson : sql<null>`null`,
+    })
     .from(profiles)
     .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
-    .where(and(eq(profiles.username, username), eq(profiles.status, "active")))
+    .where(
+      and(
+        eq(profiles.username, username),
+        eq(profiles.status, "active"),
+        isNotNull(profileDocuments.publishedJson),
+      ),
+    )
     .limit(1);
   return row;
 }
@@ -51,15 +62,35 @@ export async function pruneAnalytics(profileId: string, now: number) {
       and(eq(profiles.id, profileId), lt(profiles.analyticsPrunedAt, now - 24 * 60 * 60 * 1000)),
     )
     .returning({ id: profiles.id });
-  if (claimed.length)
-    await db
-      .delete(analyticsEvents)
-      .where(
-        and(
-          eq(analyticsEvents.profileId, profileId),
-          lt(analyticsEvents.occurredAt, now - 90 * 24 * 60 * 60 * 1000),
-        ),
-      );
+  if (!claimed.length) return;
+  // Each deletion updates the hourly totals. Bound the time any one statement
+  // holds the database, and leave headroom for other operations on this request.
+  const batchSize = 2_000;
+  const cutoff = now - 90 * 86_400_000;
+  let finished = false;
+  try {
+    for (let batch = 0; batch < 24; batch++) {
+      const result = await db.run(sql`DELETE FROM analytics_events WHERE rowid IN (
+        SELECT rowid FROM analytics_events
+        WHERE profile_id = ${profileId} AND occurred_at < ${cutoff}
+        ORDER BY occurred_at LIMIT ${batchSize}
+      )`);
+      // Trigger writes can inflate the count. A count below the limit still
+      // guarantees that the delete exhausted its range.
+      if (result.meta.changes < batchSize) {
+        finished = true;
+        break;
+      }
+    }
+  } finally {
+    // Let the next event resume a backlog or retry a failed cleanup.
+    if (!finished) {
+      await db
+        .update(profiles)
+        .set({ analyticsPrunedAt: 0 })
+        .where(and(eq(profiles.id, profileId), eq(profiles.analyticsPrunedAt, now)));
+    }
+  }
 }
 export async function recordAnalyticsEvent(input: {
   profileId: string;

@@ -1,3 +1,4 @@
+import { ownedProfileExists } from "@/lib/server/profile/ownership";
 import { headers } from "next/headers";
 import { and, desc, eq, exists, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -329,18 +330,28 @@ export async function clearAnalyticsData() {
   if (!profile) return { ok: false };
   const db = drizzle(env.DB);
   await db.batch([
-    db.delete(analyticsEvents).where(eq(analyticsEvents.profileId, profile.id)),
     db
-      .delete(shortLinkClicks)
+      .delete(analyticsEvents)
       .where(
-        inArray(
-          shortLinkClicks.shortLinkId,
-          db
-            .select({ id: shortLinks.id })
-            .from(shortLinks)
-            .where(eq(shortLinks.profileId, profile.id)),
+        and(
+          eq(analyticsEvents.profileId, profile.id),
+          ownedProfileExists(session.user.id, profile.id),
         ),
       ),
+    db.delete(shortLinkClicks).where(
+      inArray(
+        shortLinkClicks.shortLinkId,
+        db
+          .select({ id: shortLinks.id })
+          .from(shortLinks)
+          .where(
+            and(
+              eq(shortLinks.profileId, profile.id),
+              ownedProfileExists(session.user.id, profile.id),
+            ),
+          ),
+      ),
+    ),
   ]);
   return { ok: true };
 }

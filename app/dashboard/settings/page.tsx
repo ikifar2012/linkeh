@@ -1,11 +1,10 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import SettingsForm from "./form";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/server/auth";
 import { accountName } from "@/lib/server/account/name";
 
 export default async function SettingsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/settings");
   const name = await accountName(session.user.id);
   return (

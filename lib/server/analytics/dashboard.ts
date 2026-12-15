@@ -1,5 +1,6 @@
-import { headers } from "next/headers";
-import { and, eq, gte, lt, lte, isNotNull, isNull, sql } from "drizzle-orm";
+import { trafficQuery } from "./hourly";
+import { requestSession } from "@/lib/server/account/request-session";
+import { and, eq, gte, lt, lte, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import {
@@ -11,7 +12,6 @@ import {
 } from "@/db/schema";
 import { safeMigrateProfileDocument } from "@/lib/profile/schema";
 import { hasPaidAccess, requirePaidAccess } from "@/lib/server/billing/paid-access";
-import { auth } from "@/lib/server/auth";
 import { getOwnedProfile, getSelectedProfile } from "@/lib/server/profile/selection";
 import {
   analyticsPeriod,
@@ -44,27 +44,19 @@ export async function loadAnalyticsOverview(): Promise<Pick<
   AnalyticsSummary,
   "enabled" | "views30d" | "clicks30d"
 > | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) return null;
-  if (!(await hasPaidAccess(session.user.id))) return { enabled: false, views30d: 0, clicks30d: 0 };
-  const profile = await getSelectedProfile(session.user.id);
-  if (!profile) return { enabled: false, views30d: 0, clicks30d: 0 };
+  const [paid, profile] = await Promise.all([
+    hasPaidAccess(session.user.id),
+    getSelectedProfile(session.user.id),
+  ]);
+  if (!paid || !profile) return { enabled: false, views30d: 0, clicks30d: 0 };
   const period = analyticsPeriod(30);
-  const counts = await drizzle(env.DB)
-    .select({ kind: analyticsEvents.kind, count: sql<number>`count(*)` })
-    .from(analyticsEvents)
-    .where(
-      and(
-        eq(analyticsEvents.profileId, profile.id),
-        gte(analyticsEvents.occurredAt, period.start),
-        lt(analyticsEvents.occurredAt, period.end),
-      ),
-    )
-    .groupBy(analyticsEvents.kind);
+  const [counts] = await trafficQuery(profile.id, period.start, period.end);
   return {
     enabled: profile.analyticsEnabled,
-    views30d: counts.find((item) => item.kind === "view")?.count ?? 0,
-    clicks30d: counts.find((item) => item.kind === "click")?.count ?? 0,
+    views30d: counts.views,
+    clicks30d: counts.clicks,
   };
 }
 
@@ -72,7 +64,7 @@ export async function loadAnalytics(
   range: AnalyticsRange = 30,
   dates?: { from: string; to: string },
 ): Promise<AnalyticsSummary | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) return null;
   await requirePaidAccess(session.user.id);
   const profile = await getSelectedProfile(session.user.id);
@@ -119,48 +111,10 @@ async function loadAnalyticsForProfile(
     };
   const now = period.end;
   const since = period.start;
-  const counts = await db
-    .select({ kind: analyticsEvents.kind, count: sql<number>`count(*)` })
-    .from(analyticsEvents)
-    .where(
-      and(
-        eq(analyticsEvents.profileId, profile.id),
-        gte(analyticsEvents.occurredAt, since),
-        lt(analyticsEvents.occurredAt, now),
-      ),
-    )
-    .groupBy(analyticsEvents.kind);
-  const previousCounts =
-    period.previousStart >= Date.now() - 90 * 86_400_000
-      ? await db
-          .select({ kind: analyticsEvents.kind, count: sql<number>`count(*)` })
-          .from(analyticsEvents)
-          .where(
-            and(
-              eq(analyticsEvents.profileId, profile.id),
-              gte(analyticsEvents.occurredAt, period.previousStart),
-              lt(analyticsEvents.occurredAt, since),
-            ),
-          )
-          .groupBy(analyticsEvents.kind)
-      : null;
-  const daily = await db
-    .select({
-      date: sql<string>`date(${analyticsEvents.occurredAt} / 1000, 'unixepoch')`,
-      kind: analyticsEvents.kind,
-      count: sql<number>`count(*)`,
-    })
-    .from(analyticsEvents)
-    .where(
-      and(
-        eq(analyticsEvents.profileId, profile.id),
-        gte(analyticsEvents.occurredAt, since),
-        lt(analyticsEvents.occurredAt, now),
-      ),
-    )
-    .groupBy(sql`date(${analyticsEvents.occurredAt} / 1000, 'unixepoch')`, analyticsEvents.kind)
-    .orderBy(sql`date(${analyticsEvents.occurredAt} / 1000, 'unixepoch')`);
-  const topLinks = await db
+  const compare = period.previousStart >= Date.now() - 90 * 86_400_000;
+  const dailyQuery = trafficQuery(profile.id, since, now, true);
+  const previousQuery = trafficQuery(profile.id, compare ? period.previousStart : since, since);
+  const linksQuery = db
     .select({
       blockId: analyticsEvents.blockId,
       socialTarget: analyticsEvents.socialTarget,
@@ -179,38 +133,12 @@ async function loadAnalyticsForProfile(
     .groupBy(analyticsEvents.blockId, analyticsEvents.socialTarget)
     .orderBy(sql`count(*) desc`)
     .limit(100);
-  const [published] = await db
+  const publishedQuery = db
     .select({ json: profileDocuments.publishedJson })
     .from(profileDocuments)
     .where(eq(profileDocuments.profileId, profile.id))
     .limit(1);
-  const titles = new Map<string, string>();
-  const socialTitles = new Map<string, string>();
-  let creatorName: string | null = null;
-  if (published?.json) {
-    try {
-      const parsed = safeMigrateProfileDocument(JSON.parse(published.json));
-      if (parsed.success) creatorName = parsed.data.profile.displayName;
-      if (parsed.success)
-        for (const block of parsed.data.blocks) {
-          if (block.type === "link") titles.set(block.id, block.data.title);
-          else if (block.type === "socials") {
-            titles.set(block.id, "Social links (earlier clicks)");
-            for (const item of block.data.items) {
-              const key = await socialTargetKey(item.platform, item.url);
-              socialTitles.set(
-                `${block.id}:${key}`,
-                item.label || socialPlatformNames[item.platform] || "Social link",
-              );
-            }
-          } else if (block.type === "image")
-            titles.set(block.id, block.data.caption || block.data.alt || "Image link");
-        }
-    } catch {
-      /* Keep historical clicks readable if the published document is unavailable. */
-    }
-  }
-  const referrers = await db
+  const referrersQuery = db
     .select({ host: analyticsEvents.referrerHost, views: sql<number>`count(*)` })
     .from(analyticsEvents)
     .where(
@@ -225,39 +153,13 @@ async function loadAnalyticsForProfile(
     .groupBy(analyticsEvents.referrerHost)
     .orderBy(sql`count(*) desc`)
     .limit(100);
-  const [unattributed] = await db
-    .select({ views: sql<number>`count(*)` })
-    .from(analyticsEvents)
-    .where(
-      and(
-        eq(analyticsEvents.profileId, profile.id),
-        eq(analyticsEvents.kind, "view"),
-        gte(analyticsEvents.occurredAt, since),
-        lt(analyticsEvents.occurredAt, now),
-        isNull(analyticsEvents.referrerHost),
-      ),
-    );
-  const days = new Map<string, { date: string; views: number; clicks: number }>();
-  const firstDay = new Date(since);
-  firstDay.setUTCHours(0, 0, 0, 0);
-  const lastDay = new Date(Math.max(since, now - 1));
-  lastDay.setUTCHours(0, 0, 0, 0);
-  for (let time = firstDay.getTime(); time <= lastDay.getTime(); time += 86_400_000) {
-    const date = new Date(time).toISOString().slice(0, 10);
-    days.set(date, { date, views: 0, clicks: 0 });
-  }
-  for (const item of daily) {
-    const entry = days.get(item.date) ?? { date: item.date, views: 0, clicks: 0 };
-    entry[item.kind === "view" ? "views" : "clicks"] = item.count;
-    days.set(item.date, entry);
-  }
-  const views30d = counts.find((item) => item.kind === "view")?.count ?? 0;
-  const shortLinkRows = await db
+  const shortQuery = db
     .select({
       id: shortLinks.id,
       title: shortLinks.title,
       slug: shortLinks.slug,
       clicks: sql<number>`sum(${shortLinkClicks.clicks})`,
+      total: sql<number>`sum(sum(${shortLinkClicks.clicks})) over ()`,
     })
     .from(shortLinkClicks)
     .innerJoin(shortLinks, eq(shortLinks.id, shortLinkClicks.shortLinkId))
@@ -271,23 +173,69 @@ async function loadAnalyticsForProfile(
     .groupBy(shortLinks.id, shortLinks.title, shortLinks.slug)
     .orderBy(sql`sum(${shortLinkClicks.clicks}) desc`)
     .limit(100);
-  const [shortLinkTotals] = await db
-    .select({ clicks: sql<number>`coalesce(sum(${shortLinkClicks.clicks}), 0)` })
-    .from(shortLinkClicks)
-    .innerJoin(shortLinks, eq(shortLinks.id, shortLinkClicks.shortLinkId))
-    .where(
-      and(
-        eq(shortLinks.profileId, profile.id),
-        gte(shortLinkClicks.day, new Date(since).toISOString().slice(0, 10)),
-        lte(shortLinkClicks.day, new Date(Math.max(since, now - 1)).toISOString().slice(0, 10)),
-      ),
-    );
-  const unattributedViews = unattributed?.views ?? 0;
+  const [daily, [previous], topLinks, [published], referrers, shortLinkRows] = await db.batch([
+    dailyQuery,
+    previousQuery,
+    linksQuery,
+    publishedQuery,
+    referrersQuery,
+    shortQuery,
+  ]);
+  const titles = new Map<string, string>();
+  const socialTitles = new Map<string, string>();
+  const clickedSocials = new Set(
+    topLinks.filter((row) => row.socialTarget).map((row) => row.blockId),
+  );
+  let creatorName: string | null = null;
+  if (published?.json) {
+    try {
+      const parsed = safeMigrateProfileDocument(JSON.parse(published.json));
+      if (parsed.success) creatorName = parsed.data.profile.displayName;
+      if (parsed.success)
+        for (const block of parsed.data.blocks) {
+          if (block.type === "link") titles.set(block.id, block.data.title);
+          else if (block.type === "socials") {
+            titles.set(block.id, "Social links (earlier clicks)");
+            if (!clickedSocials.has(block.id)) continue;
+            await Promise.all(
+              block.data.items.map(async (item) => {
+                const key = await socialTargetKey(item.platform, item.url);
+                socialTitles.set(
+                  `${block.id}:${key}`,
+                  item.label || socialPlatformNames[item.platform] || "Social link",
+                );
+              }),
+            );
+          } else if (block.type === "image")
+            titles.set(block.id, block.data.caption || block.data.alt || "Image link");
+        }
+    } catch {
+      /* Keep historical clicks readable if the published document is unavailable. */
+    }
+  }
+  const days = new Map<string, { date: string; views: number; clicks: number }>();
+  const firstDay = new Date(since);
+  firstDay.setUTCHours(0, 0, 0, 0);
+  const lastDay = new Date(Math.max(since, now - 1));
+  lastDay.setUTCHours(0, 0, 0, 0);
+  for (let time = firstDay.getTime(); time <= lastDay.getTime(); time += 86_400_000) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    days.set(date, { date, views: 0, clicks: 0 });
+  }
+  let views30d = 0;
+  let clicks30d = 0;
+  let unattributedViews = 0;
+  for (const { date, views, clicks, unattributed } of daily) {
+    days.set(date, { date, views, clicks });
+    views30d += views;
+    clicks30d += clicks;
+    unattributedViews += unattributed;
+  }
   const listedReferrerViews = referrers.reduce((total, item) => total + item.views, 0);
   return {
     enabled: profile.analyticsEnabled,
     views30d,
-    clicks30d: counts.find((item) => item.kind === "click")?.count ?? 0,
+    clicks30d,
     days: [...days.values()],
     topLinks: topLinks.flatMap((item) =>
       item.blockId
@@ -312,13 +260,8 @@ async function loadAnalyticsForProfile(
     periodEnd: now,
     username: profile.username,
     creatorName,
-    shortLinks: shortLinkRows,
-    shortLinkRedirects: shortLinkTotals?.clicks ?? 0,
-    previous: previousCounts
-      ? {
-          views: previousCounts.find((item) => item.kind === "view")?.count ?? 0,
-          clicks: previousCounts.find((item) => item.kind === "click")?.count ?? 0,
-        }
-      : null,
+    shortLinks: shortLinkRows.map(({ id, title, slug, clicks }) => ({ id, title, slug, clicks })),
+    shortLinkRedirects: shortLinkRows[0]?.total ?? 0,
+    previous: compare ? { views: previous.views, clicks: previous.clicks } : null,
   };
 }

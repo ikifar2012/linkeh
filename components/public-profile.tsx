@@ -49,6 +49,8 @@ export function PublicProfile({
   const tintTop = ambient?.tint === undefined ? (light ? 76 : 36) : ambient.tint * 100;
   const tintBottom =
     ambient?.tint === undefined ? (light ? 88 : 54) : Math.min(100, tintTop + (light ? 12 : 18));
+  const ambientWash = `color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`;
+  const ambientEnd = `color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)`;
   const Container = preview ? "div" : "main";
   const socialBlocks = document.blocks
     .filter((block) => block.type === "socials")
@@ -146,25 +148,34 @@ export function PublicProfile({
         )}
         {!preview && profile.analyticsEnabled && <ViewTracker username={profile.username} />}
         {document.profile.avatar && (
-          <div aria-hidden="true" className="profile-ambient" data-glass-skip="">
-            <img
-              src={document.profile.avatar}
-              alt=""
-              className="absolute left-1/2 top-1/2 object-cover"
-              style={{
-                opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
-                width: `${100 / downsample}%`,
-                height: `${100 / downsample}%`,
-                transform: `translate(-50%, -50%) scale(${1.1 * downsample})`,
-                filter: `blur(${blur / downsample}px) saturate(1.5)`,
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), color-mix(in srgb, ${tintColor} ${tintBottom}%, transparent)), color-mix(in srgb, ${document.theme.accent} ${light ? 2 : 8}%, transparent)`,
-              }}
-            />
+          <div
+            aria-hidden="true"
+            className="profile-ambient"
+            data-glass-skip=""
+            style={{
+              background: `linear-gradient(${ambientEnd}, ${ambientEnd}), ${ambientWash}`,
+            }}
+          >
+            <div className="profile-ambient-art">
+              <img
+                src={document.profile.avatar}
+                alt=""
+                className="absolute left-1/2 top-1/2 object-cover"
+                style={{
+                  opacity: ambient?.opacity ?? (light ? 0.25 : 0.08),
+                  width: `${100 / downsample}%`,
+                  height: `${100 / downsample}%`,
+                  transform: `translate(-50%, -50%) scale(${1.1 * downsample})`,
+                  filter: `blur(${blur / downsample}px) saturate(1.5)`,
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(to bottom, color-mix(in srgb, ${tintColor} ${tintTop}%, transparent), ${ambientEnd}), ${ambientWash}`,
+                }}
+              />
+            </div>
           </div>
         )}
         {/* The browser composites the blurred photo. The glass renderer samples

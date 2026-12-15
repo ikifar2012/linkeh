@@ -329,7 +329,13 @@ export default function DomainManager({
       // The next tick or a manual check will retry.
     }
   });
-  const canPoll = state.ok && state.canAdd && (!setup || !!details);
+  const canPoll =
+    state.ok &&
+    state.canAdd &&
+    state.profileActive &&
+    !state.setupError &&
+    state.domains[0]?.status !== "disabled" &&
+    (!setup || !!details);
   useEffect(() => {
     if (!pendingId || !canPoll) return;
     let checking = false;
@@ -466,11 +472,17 @@ export default function DomainManager({
       </section>
     );
   }
-  if (state.ok && !state.canAdd) {
+  if (state.ok && (!state.canAdd || state.setupError)) {
     const domain = state.domains[0];
     return (
       <section>
-        <PaidFeaturePreview feature="domains" />
+        {state.setupError ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {state.setupError}
+          </p>
+        ) : (
+          <PaidFeaturePreview feature="domains" />
+        )}
         {removeConfirmation}
         {domain && (
           <div className="mt-6 border-t border-line pt-5">
@@ -655,6 +667,13 @@ export default function DomainManager({
                           ? state.providerDetailsError
                           : "The complete DNS record list is not available yet. Reload to try again."}
                       </p>
+                      {!domain.verified && (
+                        <div className="mt-3 grid gap-3">
+                          {dnsRecords.map((record) => (
+                            <DnsRecord key={`${record.type}-${record.name}`} {...record} />
+                          ))}
+                        </div>
+                      )}
                       <Button
                         type="button"
                         variant="secondary"

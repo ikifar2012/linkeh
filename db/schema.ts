@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /** Account and content metadata live in relational columns; profile content stays versioned JSON. */
 export const users = sqliteTable(
@@ -181,6 +188,21 @@ export const analyticsEvents = sqliteTable(
     occurredAt: integer("occurred_at").notNull(),
   },
   (table) => [index("analytics_profile_time_idx").on(table.profileId, table.occurredAt)],
+);
+
+/** Maintained by the insert/delete triggers in migration 0023. */
+export const analyticsHourly = sqliteTable(
+  "analytics_hourly",
+  {
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    hourStart: integer("hour_start").notNull(),
+    views: integer("views").notNull(),
+    clicks: integer("clicks").notNull(),
+    unattributed: integer("unattributed").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.hourStart] })],
 );
 
 export const assetUploadLimits = sqliteTable("asset_upload_limits", {
