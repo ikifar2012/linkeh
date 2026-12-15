@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { findCustomDomainProfile } from "@/lib/server/domains/hostname";
 import { validateUsername } from "@/lib/username";
 
@@ -16,7 +17,7 @@ function normalizeHostname(hostHeader: string | null): string {
   return host.replace(/:\d+$/, "").replace(/\.$/, "");
 }
 
-export async function resolveHostname(
+export const resolveHostname = cache(async function resolveHostname(
   hostHeader: string | null,
   baseDomain: string,
 ): Promise<HostnameResolution> {
@@ -41,4 +42,4 @@ export async function resolveHostname(
 
   const domain = await findCustomDomainProfile(hostname);
   return domain ? { kind: "profile", username: domain.username } : { kind: "invalid" };
-}
+});

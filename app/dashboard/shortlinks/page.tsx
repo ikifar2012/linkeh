@@ -1,8 +1,7 @@
+import { requestSession } from "@/lib/server/account/request-session";
 import { LinkFilter } from "./link-filter";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { auth } from "@/lib/server/auth";
 import { hasPaidAccess } from "@/lib/server/billing/paid-access";
 import { PaidFeaturePreview } from "@/components/paid-feature-preview";
 import { DashboardNumber } from "@/components/dashboard-number";
@@ -26,7 +25,7 @@ export default async function ShortLinksPage({
 }: {
   searchParams: Promise<{ error?: string; created?: string; saved?: string }>;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/login?next=/dashboard/shortlinks");
   const hasAccess = await hasPaidAccess(session.user.id);
   if (!hasAccess) {

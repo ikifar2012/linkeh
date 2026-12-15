@@ -1,3 +1,4 @@
+import { getRequestExecutionContext } from "vinext/shims/request-context";
 import { linkIconPath, publicFaviconHost } from "@/lib/profile/link-icons";
 import { fetchLinkIcon } from "@/lib/server/link-icon";
 
@@ -20,7 +21,12 @@ export async function GET(request: Request) {
   }
   const response = await fetchLinkIcon(host);
   try {
-    if (cache) await cache.put(cacheKey, response.clone());
+    if (cache) {
+      const write = cache.put(cacheKey, response.clone()).catch(() => undefined);
+      const context = getRequestExecutionContext();
+      if (context) context.waitUntil(write);
+      else await write;
+    }
   } catch {
     /* The fetched icon is still usable without caching. */
   }

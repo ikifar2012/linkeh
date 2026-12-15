@@ -2,11 +2,11 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profiles } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { profileHasPaidAccess } from "@/lib/server/billing/paid-access";
 export async function findCustomDomainProfile(hostname: string) {
   const db = drizzle((env as unknown as CloudflareEnv).DB);
   const [domain] = await db
-    .select({ username: profiles.username, ownerId: profiles.ownerId })
+    .select({ username: profiles.username })
     .from(customDomains)
     .innerJoin(profiles, eq(customDomains.profileId, profiles.id))
     .where(
@@ -15,9 +15,10 @@ export async function findCustomDomainProfile(hostname: string) {
         eq(customDomains.status, "active"),
         isNotNull(customDomains.verifiedAt),
         eq(profiles.status, "active"),
+        profileHasPaidAccess(),
       ),
     )
     .limit(1);
-  if (!domain || !(await hasPaidAccess(domain.ownerId))) return undefined;
+  if (!domain) return undefined;
   return { username: domain.username };
 }

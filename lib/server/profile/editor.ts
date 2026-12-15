@@ -1,11 +1,11 @@
-import { headers } from "next/headers";
+import { ownedProfileExists, writableProfile, writableProfileExists } from "./ownership";
+import { requestSession } from "@/lib/server/account/request-session";
 import { redirect } from "next/navigation";
 import { recoverySetupRequired } from "@/lib/server/recovery/requirement";
 import { revalidatePath } from "next/cache";
-import { and, eq, exists } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
-import { auth } from "@/lib/server/auth";
 import { getSelectedProfile } from "@/lib/server/profile/selection";
 import { profileDocuments, profiles } from "@/db/schema";
 import {
@@ -23,7 +23,7 @@ const runtimeEnv = env as unknown as CloudflareEnv;
 const db = drizzle(runtimeEnv.DB);
 
 async function currentUser(requireRecovery = true) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (session?.user && requireRecovery && (await recoverySetupRequired(session.user.id)))
     redirect("/recovery/setup?next=%2Fdashboard%2Fprofile");
   return session?.user ?? null;
@@ -56,9 +56,15 @@ export async function loadProfile(): Promise<{
       draftRecovery: null,
     };
   const [document] = await db
-    .select()
+    .select({
+      draftJson: profileDocuments.draftJson,
+      draftUsername: profileDocuments.draftUsername,
+      draftRevision: profileDocuments.draftRevision,
+      publishedRevision: profileDocuments.publishedRevision,
+      published: sql<number>`${profileDocuments.publishedJson} is not null`,
+    })
     .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, profile.id))
+    .where(and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(user.id, profile.id)))
     .limit(1);
   if (!document)
     return {
@@ -79,12 +85,19 @@ export async function loadProfile(): Promise<{
   } catch {
     let canRestore = false;
     try {
-      if (document.publishedJson) {
-        const published = safeMigrateProfileDocument(JSON.parse(document.publishedJson));
+      const [snapshot] = await db
+        .select({ publishedJson: profileDocuments.publishedJson })
+        .from(profileDocuments)
+        .where(
+          and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(user.id, profile.id)),
+        )
+        .limit(1);
+      if (snapshot?.publishedJson) {
+        const published = safeMigrateProfileDocument(JSON.parse(snapshot.publishedJson));
         canRestore =
           published.success &&
           !profileExceedsWriteLimit(published.data) &&
-          new TextEncoder().encode(document.publishedJson).byteLength <= MAX_PROFILE_BYTES;
+          new TextEncoder().encode(snapshot.publishedJson).byteLength <= MAX_PROFILE_BYTES;
       }
     } catch {
       // Keep the original draft available even when the published snapshot is damaged too.
@@ -94,12 +107,12 @@ export async function loadProfile(): Promise<{
   return {
     profileId: profile.id,
     username: document.draftUsername ?? profile.username,
-    publishedUsername: document.publishedJson !== null ? profile.username : null,
+    publishedUsername: Boolean(document.published) ? profile.username : null,
     document: parsed,
     revision: document.draftRevision,
-    published: document.publishedJson !== null,
+    published: Boolean(document.published),
     hasUnpublishedChanges:
-      document.publishedJson !== null && document.publishedRevision !== document.draftRevision,
+      Boolean(document.published) && document.publishedRevision !== document.draftRevision,
     advancedCustomization: true,
     draftRecovery,
   };
@@ -133,7 +146,7 @@ export async function restorePublishedDraftForUser(
   const [doc] = await db
     .select()
     .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, profile.id))
+    .where(and(eq(profileDocuments.profileId, profile.id), ownedProfileExists(userId, profile.id)))
     .limit(1);
   if (!doc?.publishedJson) return { ok: false, error: "No published version is available." };
   try {
@@ -166,18 +179,7 @@ export async function restorePublishedDraftForUser(
         eq(profileDocuments.profileId, profile.id),
         eq(profileDocuments.draftRevision, expectedRevision),
         eq(profileDocuments.publishedJson, doc.publishedJson),
-        exists(
-          db
-            .select({ id: profiles.id })
-            .from(profiles)
-            .where(
-              and(
-                eq(profiles.id, profile.id),
-                eq(profiles.status, "active"),
-                eq(profiles.username, profile.username),
-              ),
-            ),
-        ),
+        writableProfileExists(userId, profile.id, eq(profiles.username, profile.username)),
       ),
     )
     .returning({ id: profileDocuments.profileId });
@@ -229,14 +231,22 @@ export async function saveProfileForUser(
       ok: false,
       error: parsed.error,
     };
-  if (profileExceedsWriteLimit(parsed.data)) return { ok: false, error: PROFILE_SIZE_ERROR };
+  const draftJson = JSON.stringify(parsed.data);
+  const draftBytes = new TextEncoder().encode(draftJson).byteLength;
+  if (draftBytes > MAX_PROFILE_BYTES) return { ok: false, error: PROFILE_SIZE_ERROR };
   if (!Number.isSafeInteger(input.revision) || input.revision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
 
   const [existingOwner] = input.profileId
     ? await db
-        .select()
+        .select({
+          id: profiles.id,
+          draftRevision: profileDocuments.draftRevision,
+          publishedBytes: sql<number>`coalesce(length(cast(${profileDocuments.publishedJson} as blob)), 0)`,
+          nameTaken: sql<number>`exists(select 1 from profiles as claimed where claimed.username = ${usernameResult.username} and claimed.id <> ${profiles.id})`,
+        })
         .from(profiles)
+        .leftJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
         .where(and(eq(profiles.id, input.profileId), eq(profiles.ownerId, userId)))
         .limit(1)
     : [];
@@ -268,7 +278,7 @@ export async function saveProfileForUser(
         }),
         db.insert(profileDocuments).values({
           profileId,
-          draftJson: JSON.stringify(parsed.data),
+          draftJson,
           draftUsername: usernameResult.username,
           draftRevision: 1,
           updatedAt: now,
@@ -283,38 +293,23 @@ export async function saveProfileForUser(
     return { ok: true, revision: 1, profileId };
   }
 
-  const [nameOwner] = await db
-    .select({ id: profiles.id })
-    .from(profiles)
-    .where(eq(profiles.username, usernameResult.username))
-    .limit(1);
-  if (nameOwner && nameOwner.id !== existingOwner.id)
-    return { ok: false, error: "That username is already taken." };
-  const [doc] = await db
-    .select()
-    .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, existingOwner.id))
-    .limit(1);
-  if (!doc) return { ok: false, error: "Profile document is missing. Reload and try again." };
-  const encoder = new TextEncoder();
-  if (
-    encoder.encode(JSON.stringify(parsed.data)).byteLength +
-      encoder.encode(doc.publishedJson ?? "").byteLength >
-    1_950_000
-  )
+  if (existingOwner.nameTaken) return { ok: false, error: "That username is already taken." };
+  if (existingOwner.draftRevision === null)
+    return { ok: false, error: "Profile document is missing. Reload and try again." };
+  if (draftBytes + existingOwner.publishedBytes > 1_950_000)
     return {
       ok: false,
       error:
         "Your saved and published pages are too large to store together. Shorten your draft and try again.",
     };
-  if (doc.draftRevision !== input.revision)
+  if (existingOwner.draftRevision !== input.revision)
     return { ok: false, error: "This draft changed in another session. Reload before saving." };
   const nextRevision = input.revision + 1;
   try {
     const updatedDocument = await db
       .update(profileDocuments)
       .set({
-        draftJson: JSON.stringify(parsed.data),
+        draftJson,
         draftUsername: usernameResult.username,
         draftRevision: nextRevision,
         updatedAt: now,
@@ -323,6 +318,7 @@ export async function saveProfileForUser(
         and(
           eq(profileDocuments.profileId, existingOwner.id),
           eq(profileDocuments.draftRevision, input.revision),
+          writableProfileExists(userId, existingOwner.id),
         ),
       )
       .returning({ profileId: profileDocuments.profileId });
@@ -358,17 +354,23 @@ export async function publishProfileForUser(
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
     return { ok: false, error: "Invalid draft revision. Reload and try again." };
   const [profile] = await db
-    .select()
+    .select({
+      id: profiles.id,
+      username: profiles.username,
+      status: profiles.status,
+      draft: {
+        draftJson: profileDocuments.draftJson,
+        draftRevision: profileDocuments.draftRevision,
+        draftUsername: profileDocuments.draftUsername,
+      },
+    })
     .from(profiles)
+    .leftJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
     .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, userId)))
     .limit(1);
   if (!profile || profile.status !== "active")
     return { ok: false, error: "Create an active profile before publishing." };
-  const [doc] = await db
-    .select()
-    .from(profileDocuments)
-    .where(eq(profileDocuments.profileId, profile.id))
-    .limit(1);
+  const doc = profile.draft;
   if (!doc) return { ok: false, error: "Save your draft before publishing." };
   if (doc.draftRevision !== expectedRevision)
     return { ok: false, error: "This draft changed in another session. Reload before publishing." };
@@ -384,7 +386,9 @@ export async function publishProfileForUser(
   const parsed = safeMigrateProfileDocument(draft);
   if (!parsed.success)
     return { ok: false, error: "Your draft is invalid. Fix it before publishing." };
-  if (profileExceedsWriteLimit(parsed.data)) return { ok: false, error: PROFILE_SIZE_ERROR };
+  const publishedJson = JSON.stringify(parsed.data);
+  if (new TextEncoder().encode(publishedJson).byteLength > MAX_PROFILE_BYTES)
+    return { ok: false, error: PROFILE_SIZE_ERROR };
   const draftUsername = doc.draftUsername ?? profile.username;
   try {
     const [updatedProfile, updatedDocument] = await db.batch([
@@ -393,8 +397,7 @@ export async function publishProfileForUser(
         .set({ username: draftUsername, updatedAt: Date.now() })
         .where(
           and(
-            eq(profiles.id, profile.id),
-            eq(profiles.status, "active"),
+            writableProfile(userId, profile.id),
             exists(
               db
                 .select({ id: profileDocuments.profileId })
@@ -412,7 +415,7 @@ export async function publishProfileForUser(
       db
         .update(profileDocuments)
         .set({
-          publishedJson: JSON.stringify(parsed.data),
+          publishedJson,
           publishedRevision: doc.draftRevision,
           publishedAt: Date.now(),
         })
@@ -420,12 +423,7 @@ export async function publishProfileForUser(
           and(
             eq(profileDocuments.profileId, profile.id),
             eq(profileDocuments.draftRevision, expectedRevision),
-            exists(
-              db
-                .select({ id: profiles.id })
-                .from(profiles)
-                .where(and(eq(profiles.id, profile.id), eq(profiles.status, "active"))),
-            ),
+            writableProfileExists(userId, profile.id),
           ),
         )
         .returning({ publishedRevision: profileDocuments.publishedRevision }),

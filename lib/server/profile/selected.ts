@@ -1,8 +1,8 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
 import { customDomains, profileDocuments, profiles } from "@/db/schema";
-import { hasPaidAccess } from "@/lib/server/billing/paid-access";
+import { profileHasPaidAccess } from "@/lib/server/billing/paid-access";
 const db = drizzle(env.DB);
 
 export async function getOwnedProfile(userId: string, profileId: string) {
@@ -30,25 +30,25 @@ export async function listOwnedProfiles(userId: string) {
     .where(eq(profiles.ownerId, userId))
     .orderBy(asc(profiles.createdAt), asc(profiles.id));
 }
-export async function getHomeProfileDetails(profileId: string) {
-  const [[document], [domain]] = await Promise.all([
-    db.select().from(profileDocuments).where(eq(profileDocuments.profileId, profileId)).limit(1),
-    db
-      .select({ hostname: customDomains.hostname, ownerId: profiles.ownerId })
-      .from(customDomains)
-      .innerJoin(profiles, eq(customDomains.profileId, profiles.id))
-      .where(
-        and(
-          eq(customDomains.profileId, profileId),
-          eq(customDomains.status, "active"),
-          isNotNull(customDomains.verifiedAt),
-        ),
-      )
-      .limit(1),
-  ]);
-  return {
-    document,
-    domain:
-      domain && (await hasPaidAccess(domain.ownerId)) ? { hostname: domain.hostname } : undefined,
-  };
+export async function getHomeProfileDetails(userId: string, profileId: string) {
+  const [row] = await db
+    .select({
+      published: sql<number>`${profiles.status} = 'active' and ${profileDocuments.publishedJson} is not null`,
+      json: sql<string>`case when ${profiles.status} = 'active' then coalesce(${profileDocuments.publishedJson}, ${profileDocuments.draftJson}) else ${profileDocuments.draftJson} end`,
+      hostname: customDomains.hostname,
+    })
+    .from(profiles)
+    .innerJoin(profileDocuments, eq(profileDocuments.profileId, profiles.id))
+    .leftJoin(
+      customDomains,
+      and(
+        eq(customDomains.profileId, profiles.id),
+        eq(customDomains.status, "active"),
+        isNotNull(customDomains.verifiedAt),
+        profileHasPaidAccess(),
+      ),
+    )
+    .where(and(eq(profiles.id, profileId), eq(profiles.ownerId, userId)))
+    .limit(1);
+  return row;
 }
