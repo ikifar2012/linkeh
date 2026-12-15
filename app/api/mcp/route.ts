@@ -44,7 +44,7 @@ async function handle(userId: string, message: RpcRequest) {
           inputSchema: toolJsonSchema(tool),
           annotations: {
             readOnlyHint: tool.readOnly,
-            destructiveHint: tool.name === "remove_link",
+            destructiveHint: tool.name === "remove_link" || tool.name === "set_link_gate",
             openWorldHint: false,
           },
         })),

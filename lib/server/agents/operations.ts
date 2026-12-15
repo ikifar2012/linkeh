@@ -575,6 +575,8 @@ export async function listLinks(userId: string, pageName?: string): Promise<Agen
                 title: block.data.title,
                 url: block.data.url,
                 description: block.data.description ?? null,
+                unlockPost: block.data.unlockPost ?? null,
+                promoCode: block.data.promoCode ?? null,
                 group: block.data.groupId ? (groups.get(block.data.groupId) ?? null) : null,
                 enabled: block.enabled,
               },
@@ -688,10 +690,13 @@ export async function addLink(
     url: string;
     description?: string;
     promoCode?: string;
+    unlockPost?: string;
     group?: string;
     publish?: boolean;
   },
 ): Promise<AgentResult<unknown>> {
+  if (input.unlockPost && input.promoCode)
+    return fail("Choose either unlockPost or promoCode, not both.");
   const url = webLinkSchema.safeParse(input.url);
   if (!url.success) return fail("`url` must be a full HTTP or HTTPS link without credentials.");
   const id = `agent-${crypto.randomUUID().slice(0, 12)}`;
@@ -717,10 +722,38 @@ export async function addLink(
         title: input.title,
         url: url.data,
         ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+        ...(input.unlockPost ? { unlockPost: input.unlockPost } : {}),
         ...(input.promoCode?.trim() ? { promoCode: input.promoCode.trim() } : {}),
         ...(groupId ? { groupId } : {}),
       },
     });
+    const valid = safeMigrateProfileDocument(document);
+    return valid.success ? null : valid.error;
+  });
+  return result.ok ? { ok: true, data: { id, ...result.data } } : result;
+}
+
+export async function setLinkGate(
+  userId: string,
+  input: {
+    page?: string;
+    id: string;
+    unlockPost?: string;
+    promoCode?: string;
+    clear?: boolean;
+    publish?: boolean;
+  },
+): Promise<AgentResult<unknown>> {
+  const { id, unlockPost, promoCode, clear } = input;
+  if ([unlockPost, promoCode, clear].filter(Boolean).length !== 1)
+    return fail("Supply exactly one of unlockPost, promoCode or clear: true.");
+  const result = await editDraft(userId, input.page, input.publish, (document) => {
+    const block = document.blocks.find((item) => item.id === id);
+    if (block?.type !== "link") return `No link with id "${id}" on this page.`;
+    delete block.data.unlockPost;
+    delete block.data.promoCode;
+    if (unlockPost) block.data.unlockPost = unlockPost;
+    if (promoCode) block.data.promoCode = promoCode;
     const valid = safeMigrateProfileDocument(document);
     return valid.success ? null : valid.error;
   });
