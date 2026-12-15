@@ -14,6 +14,7 @@ import {
   profileExceedsWriteLimit,
   migrateProfileDocument,
   safeMigrateProfileDocument,
+  serializeProfileDocument,
   PROFILE_SIZE_ERROR,
   type ProfileDocument,
 } from "@/lib/profile/schema";
@@ -155,10 +156,12 @@ export async function restorePublishedDraftForUser(
   } catch {
     // A malformed draft is eligible for recovery.
   }
+  let restoredJson: string;
   try {
     const published = migrateProfileDocument(JSON.parse(doc.publishedJson));
+    restoredJson = serializeProfileDocument(published);
     if (
-      profileExceedsWriteLimit(published) ||
+      new TextEncoder().encode(restoredJson).byteLength > MAX_PROFILE_BYTES ||
       new TextEncoder().encode(doc.publishedJson).byteLength > MAX_PROFILE_BYTES
     )
       return { ok: false, error: PROFILE_SIZE_ERROR };
@@ -168,7 +171,7 @@ export async function restorePublishedDraftForUser(
   const updated = await db
     .update(profileDocuments)
     .set({
-      draftJson: doc.publishedJson,
+      draftJson: restoredJson,
       draftUsername: profile.username,
       draftRevision: expectedRevision + 1,
       publishedRevision: expectedRevision + 1,
@@ -231,7 +234,7 @@ export async function saveProfileForUser(
       ok: false,
       error: parsed.error,
     };
-  const draftJson = JSON.stringify(parsed.data);
+  const draftJson = serializeProfileDocument(parsed.data);
   const draftBytes = new TextEncoder().encode(draftJson).byteLength;
   if (draftBytes > MAX_PROFILE_BYTES) return { ok: false, error: PROFILE_SIZE_ERROR };
   if (!Number.isSafeInteger(input.revision) || input.revision < 1)
@@ -386,7 +389,7 @@ export async function publishProfileForUser(
   const parsed = safeMigrateProfileDocument(draft);
   if (!parsed.success)
     return { ok: false, error: "Your draft is invalid. Fix it before publishing." };
-  const publishedJson = JSON.stringify(parsed.data);
+  const publishedJson = serializeProfileDocument(parsed.data);
   if (new TextEncoder().encode(publishedJson).byteLength > MAX_PROFILE_BYTES)
     return { ok: false, error: PROFILE_SIZE_ERROR };
   const draftUsername = doc.draftUsername ?? profile.username;
