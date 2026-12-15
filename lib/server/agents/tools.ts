@@ -1,3 +1,5 @@
+import type { contracts } from "./contracts";
+import type { AgentIdentity } from "./tokens";
 import { z } from "zod";
 import * as ops from "@/lib/server/agents/operations";
 import { profileDocumentV1Schema, promoCodeSchema, unlockPostSchema } from "@/lib/profile/schema";
@@ -25,21 +27,22 @@ const publish = z
     "Publish immediately. Defaults to true for pages that are already published and false for never-published drafts.",
   );
 
-export type AgentTool = {
-  name: string;
+type AgentMethod = { method: "GET"; readOnly: true } | { method: "POST"; readOnly: boolean };
+export type AgentTool = AgentMethod & {
+  name: keyof typeof contracts;
   title: string;
   description: string;
-  method: "GET" | "POST";
-  readOnly: boolean;
+
   input: z.ZodObject<z.ZodRawShape>;
   run: (userId: string, input: never) => Promise<ops.AgentResult<unknown>>;
 };
 
 function tool<S extends z.ZodRawShape>(
-  definition: Omit<AgentTool, "input" | "run"> & {
-    input: z.ZodObject<S>;
-    run: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<ops.AgentResult<unknown>>;
-  },
+  definition: Omit<AgentTool, "input" | "run"> &
+    AgentMethod & {
+      input: z.ZodObject<S>;
+      run: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<ops.AgentResult<unknown>>;
+    },
 ): AgentTool {
   return definition as unknown as AgentTool;
 }
@@ -408,12 +411,19 @@ export function findAgentTool(name: string) {
 
 /** Validates input and runs a tool; shared by the REST and MCP transports. */
 export async function runAgentTool(
-  userId: string,
+  identity: AgentIdentity | string,
   name: string,
   input: unknown,
 ): Promise<ops.AgentResult<unknown>> {
   const definition = findAgentTool(name);
   if (!definition) return { ok: false, error: `Unknown tool "${name}".`, status: 404 };
+  // A bare user ID carries no explicit grant to write.
+  if ((typeof identity === "string" || identity.readOnly) && !definition.readOnly)
+    return {
+      ok: false,
+      status: 403,
+      error: "This token is read-only. Use a token with write access to make changes.",
+    };
   const parsed = definition.input.strict().safeParse(input ?? {});
   if (!parsed.success)
     return {
@@ -423,7 +433,10 @@ export async function runAgentTool(
         .join("; "),
       status: 400,
     };
-  return definition.run(userId, parsed.data as never);
+  return definition.run(
+    typeof identity === "string" ? identity : identity.userId,
+    parsed.data as never,
+  );
 }
 
 export function toolJsonSchema(definition: AgentTool) {

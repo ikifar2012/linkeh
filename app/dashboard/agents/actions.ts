@@ -17,9 +17,9 @@ export async function loadAgentTokens() {
   return listApiTokens(requestHeaders);
 }
 
-export async function createAgentToken(name: string) {
+export async function createAgentToken(name: string, scope: string, lifetime: number) {
   const requestHeaders = await signedInHeaders();
-  return createApiToken(requestHeaders, name);
+  return createApiToken(requestHeaders, name, scope, lifetime);
 }
 
 export async function revokeAgentToken(tokenId: string) {

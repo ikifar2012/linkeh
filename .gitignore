@@ -14,5 +14,6 @@ tsconfig.tsbuildinfo
 
 .wrangler/
 
-# Swagger UI distribution copied by dev and build
-/public/swagger-ui/
+# Scalar distribution copied by dev and build
+/public/agent-docs/
+/lib/server/agents/scalar-asset.js

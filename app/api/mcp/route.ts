@@ -1,3 +1,5 @@
+import { outputSchema } from "@/lib/server/agents/contracts";
+import type { AgentIdentity } from "@/lib/server/agents/tokens";
 import { agentJson, readJsonBody, withAgent } from "@/lib/server/agents/http";
 import { agentTools, runAgentTool, toolJsonSchema } from "@/lib/server/agents/tools";
 
@@ -18,7 +20,7 @@ const rpcError = (id: RpcRequest["id"], code: number, message: string) => ({
   error: { code, message },
 });
 
-async function handle(userId: string, message: RpcRequest) {
+async function handle(identity: AgentIdentity, message: RpcRequest) {
   const { id, method, params } = message;
   if (id === undefined) return null;
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
@@ -29,29 +31,33 @@ async function handle(userId: string, message: RpcRequest) {
         protocolVersion: PROTOCOLS.includes(requested) ? requested : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "linkeh", title: "Linkeh", version: "1.0.0" },
-        instructions:
-          "Add links to a user's Linkeh link page and create short links. Changes publish automatically on published pages.",
+        instructions: identity.readOnly
+          ? "This token can only read Linkeh data."
+          : "Add links to a user's Linkeh link page and create short links. Changes publish automatically on published pages.",
       });
     }
     case "ping":
       return ok({});
     case "tools/list":
       return ok({
-        tools: agentTools.map((tool) => ({
-          name: tool.name,
-          title: tool.title,
-          description: tool.description,
-          inputSchema: toolJsonSchema(tool),
-          annotations: {
-            readOnlyHint: tool.readOnly,
-            destructiveHint: tool.name === "remove_link" || tool.name === "set_link_gate",
-            openWorldHint: false,
-          },
-        })),
+        tools: agentTools
+          .filter((tool) => !identity.readOnly || tool.readOnly)
+          .map((tool) => ({
+            name: tool.name,
+            title: tool.title,
+            description: tool.description,
+            inputSchema: toolJsonSchema(tool),
+            outputSchema: outputSchema(tool.name),
+            annotations: {
+              readOnlyHint: tool.readOnly,
+              destructiveHint: !tool.readOnly,
+              openWorldHint: false,
+            },
+          })),
       });
     case "tools/call": {
       if (typeof params?.name !== "string") return rpcError(id, -32602, "Missing tool name.");
-      const result = await runAgentTool(userId, params.name, params.arguments);
+      const result = await runAgentTool(identity, params.name, params.arguments);
       if (!result.ok && result.status === 404 && result.error.startsWith("Unknown tool"))
         return rpcError(id, -32602, result.error);
       return ok({
@@ -70,10 +76,10 @@ async function handle(userId: string, message: RpcRequest) {
 }
 
 export function POST(request: Request) {
-  return withAgent(request, (userId) => respond(request, userId));
+  return withAgent(request, (identity) => respond(request, identity));
 }
 
-async function respond(request: Request, userId: string) {
+async function respond(request: Request, identity: AgentIdentity) {
   const body = await readJsonBody(request);
   if (!body.ok) return agentJson(rpcError(null, -32700, "Parse error"), 400);
   const messages = Array.isArray(body.value) ? body.value : [body.value];
@@ -84,7 +90,7 @@ async function respond(request: Request, userId: string) {
       continue;
     }
     try {
-      const reply = await handle(userId, raw as RpcRequest);
+      const reply = await handle(identity, raw as RpcRequest);
       if (reply) replies.push(reply);
     } catch (error) {
       console.error("Agent RPC request failed", error);
