@@ -21,6 +21,8 @@ type Token = {
   id: string;
   name: string;
   prefix: string;
+  expiresAt: number | null;
+  readOnly: boolean;
   createdAt: number;
   lastUsedAt: number | null;
 };
@@ -92,6 +94,8 @@ export function AgentCenter({
   } | null>(null);
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
+  const [scope, setScope] = useState("read");
+  const [lifetime, setLifetime] = useState("3600");
   const [fresh, setFresh] = useState("");
   const [freshId, setFreshId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,7 +122,7 @@ export function AgentCenter({
     setFresh("");
     setFreshId("");
     try {
-      const result = await createAgentToken(name);
+      const result = await createAgentToken(name, scope, Number(lifetime));
       if (!result.ok) setError(result.error);
       else {
         setFresh(result.token);
@@ -171,7 +175,7 @@ Use OAuth when the client supports Linkeh's connector sign-in. Otherwise, config
 
 - Start with list_pages. If I have multiple pages, ask which page I mean before changing anything.
 - Use create_page when I ask for a new page. Use get_profile before update_profile and preserve content I did not ask you to change.
-- Use list_tabs and create_tab for tabs. Use add_link and remove_link for page links; add_link accepts an optional promoCode to show a copy-first dialog before visitors continue to the destination. Use create_short_link and update_short_link for short links.
+- Use list_tabs and create_tab for tabs. Use list_links, add_link and remove_link for page links. Use either unlockPost (full X, Instagram or TikTok post URL) or promoCode on add_link or set_link_gate. To remove just the gate, use set_link_gate with the link id and clear: true. Use create_short_link and update_short_link for short links.
 - Use import_linktree only for a public Linktree profile. For a damaged draft, check get_profile_recovery_status before restore_published_draft.
 - Use get_subscription_status before paid features. For domains, show me the DNS records from add_custom_domain, and don't say the domain is connected until its status is active. Only remove a domain when I ask.
 - Use get_analytics for metrics and export_analytics when I ask for a CSV or PDF report.
@@ -180,10 +184,11 @@ Use OAuth when the client supports Linkeh's connector sign-in. Otherwise, config
   const restInstructions = `Use the Linkeh REST API.
 
 Base URL: ${origin ? `${origin}/api/agent` : "/api/agent"}
+Reference: ${origin}/api/agent/docs
 OpenAPI: ${origin ? `${origin}/api/agent/openapi.json` : "/api/agent/openapi.json"}
 Authorization: Bearer <LINKeh_API_TOKEN>
 
-Use GET for read-only tools and POST with a JSON body for changes. Store the token in the client's secret configuration; never put it in shared prompts or source control.`;
+Follow the HTTP method listed in the API reference. Use a read-only token for queries and report exports. Store the token in the client's secret configuration; never put it in shared prompts or source control.`;
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3500);
@@ -265,8 +270,9 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
         >
           <h2 className="text-lg font-semibold">API tokens</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Give each tool its own token. It can manage all your pages and publish pending edits.
-            Keep it private. Each token allows 60 requests per minute.
+            Read-only tokens can see all your pages, including drafts. Write access also allows
+            publishing and deleting content. Keep it private. Each token allows 60 requests per
+            minute.
           </p>
           {fresh ? (
             <div className="mt-4 grid gap-3 rounded-xl border border-accent/40 bg-canvas p-4">
@@ -289,6 +295,34 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
             </div>
           ) : (
             <form onSubmit={create} className="mt-5 grid gap-2">
+              <div className="mb-2 grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-2 text-sm font-medium">
+                  Access
+                  <select
+                    className="min-h-11 rounded-lg border border-line bg-canvas px-3"
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value)}
+                    disabled={busy}
+                  >
+                    <option value="read">Read only</option>
+                    <option value="full">Read and write</option>
+                  </select>
+                </label>
+                <label className="grid gap-2 text-sm font-medium">
+                  Expires after
+                  <select
+                    className="min-h-11 rounded-lg border border-line bg-canvas px-3"
+                    value={lifetime}
+                    onChange={(event) => setLifetime(event.target.value)}
+                    disabled={busy}
+                  >
+                    <option value="3600">1 hour</option>
+                    <option value="86400">1 day</option>
+                    <option value="2592000">30 days</option>
+                    <option value="0">Never</option>
+                  </select>
+                </label>
+              </div>
               <label htmlFor="agent-token-name" className="text-sm font-medium">
                 Token name
               </label>
@@ -339,13 +373,24 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
               </div>
             </details>
           ))}
-          <a
-            href="/api/agent/openapi.json"
-            className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
-          >
-            <Link2Icon size={16} aria-hidden="true" />
-            OpenAPI specification
-          </a>
+          <div className="flex flex-wrap gap-x-5">
+            <a
+              href="/api/agent/docs"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
+            >
+              <Link2Icon size={16} aria-hidden="true" />
+              API reference
+            </a>
+            <a
+              href="/api/agent/openapi.json"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-accent underline underline-offset-4"
+            >
+              <Link2Icon size={16} aria-hidden="true" />
+              OpenAPI specification
+            </a>
+          </div>
         </TabsContent>
       </Tabs>
       <aside className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5">
@@ -394,6 +439,16 @@ Use GET for read-only tools and POST with a JSON body for changes. Store the tok
                       <p className="mt-1 text-xs leading-5 text-muted-foreground">
                         {"prefix" in row ? (
                           <>
+                            {row.readOnly ? "Read only" : "Read and write"} ·{" "}
+                            {row.expiresAt
+                              ? "Expires " +
+                                new Date(row.expiresAt)
+                                  .toISOString()
+                                  .slice(0, 16)
+                                  .replace("T", " ") +
+                                " UTC"
+                              : "No expiry"}
+                            <br />
                             {row.prefix}… · Created {formatDate(row.createdAt)}
                             <br />
                             {row.lastUsedAt

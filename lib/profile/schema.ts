@@ -85,6 +85,11 @@ const blockBase = {
   style: linkStyle.default({}),
 };
 
+export const unlockPostSchema = safeUrl
+  .refine((url) => Boolean(socialPost(url)), "Use the full URL of an X, Instagram or TikTok post.")
+  .transform((value) => postPath(value) ?? value);
+export const promoCodeSchema = z.string().trim().min(1).max(100);
+
 const linkBlock = z
   .object({
     ...blockBase,
@@ -94,14 +99,8 @@ const linkBlock = z
         title: z.string().trim().min(1).max(120),
         url: safeUrl,
         description: z.string().max(240).optional(),
-        unlockPost: safeUrl
-          .refine(
-            (url) => Boolean(socialPost(url)),
-            "Use the full URL of an X, Instagram or TikTok post.",
-          )
-          .transform((value) => postPath(value) ?? value)
-          .optional(),
-        promoCode: z.string().trim().min(1).max(100).optional(),
+        unlockPost: unlockPostSchema.optional(),
+        promoCode: promoCodeSchema.optional(),
         groupId: z.string().min(1).max(80).optional(),
       })
       .strict(),

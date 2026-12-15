@@ -160,6 +160,8 @@ export const auth = betterAuth({
     }),
     apiKey({
       defaultPrefix: "lnk_",
+      keyExpiration: { minExpiresIn: 1 / 24 },
+      permissions: { defaultPermissions: { linkeh: ["read"] } },
       requireName: true,
       maximumNameLength: 60,
       rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 60 },

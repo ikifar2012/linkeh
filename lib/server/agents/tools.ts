@@ -1,6 +1,19 @@
+import type { contracts } from "./contracts";
+import type { AgentIdentity } from "./tokens";
 import { z } from "zod";
 import * as ops from "@/lib/server/agents/operations";
-import { profileDocumentV1Schema } from "@/lib/profile/schema";
+import { profileDocumentV1Schema, promoCodeSchema, unlockPostSchema } from "@/lib/profile/schema";
+
+const gateFields = {
+  unlockPost: unlockPostSchema
+    .optional()
+    .describe(
+      "Full X, Instagram or TikTok post URL. Share parameters are stripped before saving. Visitors must paste a matching share link.",
+    ),
+  promoCode: promoCodeSchema
+    .optional()
+    .describe("Code visitors must copy before continuing to the destination."),
+};
 
 const page = z
   .string()
@@ -14,21 +27,22 @@ const publish = z
     "Publish immediately. Defaults to true for pages that are already published and false for never-published drafts.",
   );
 
-export type AgentTool = {
-  name: string;
+type AgentMethod = { method: "GET"; readOnly: true } | { method: "POST"; readOnly: boolean };
+export type AgentTool = AgentMethod & {
+  name: keyof typeof contracts;
   title: string;
   description: string;
-  method: "GET" | "POST";
-  readOnly: boolean;
+
   input: z.ZodObject<z.ZodRawShape>;
   run: (userId: string, input: never) => Promise<ops.AgentResult<unknown>>;
 };
 
 function tool<S extends z.ZodRawShape>(
-  definition: Omit<AgentTool, "input" | "run"> & {
-    input: z.ZodObject<S>;
-    run: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<ops.AgentResult<unknown>>;
-  },
+  definition: Omit<AgentTool, "input" | "run"> &
+    AgentMethod & {
+      input: z.ZodObject<S>;
+      run: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<ops.AgentResult<unknown>>;
+    },
 ): AgentTool {
   return definition as unknown as AgentTool;
 }
@@ -254,7 +268,7 @@ export const agentTools: AgentTool[] = [
     name: "list_links",
     title: "List page links",
     description:
-      "List the links on a user's link page, including each link's id, group, and whether unpublished changes exist.",
+      "List the links on a user's link page, including each link's id, group, unlockPost and promoCode (null when unset), and whether unpublished changes exist.",
     method: "GET",
     readOnly: true,
     input: z.object({ page }),
@@ -288,7 +302,7 @@ export const agentTools: AgentTool[] = [
     name: "add_link",
     title: "Add link to page",
     description:
-      "Add a link button to the end of a user's link page. Optionally include promoCode to show visitors a copy-first dialog before they open the destination. Publishing also publishes any other pending draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
+      "Add a link button to the end of a user's link page. Optionally set either unlockPost for a social post share link or promoCode for a code to copy. Publishing also publishes any other pending draft changes. A publicationError means the draft was saved but publication failed or is uncertain; do not retry the mutation.",
     method: "POST",
     readOnly: false,
     input: z.object({
@@ -296,13 +310,7 @@ export const agentTools: AgentTool[] = [
       title: z.string().trim().min(1).max(120).describe("Button label shown to visitors."),
       url: z.string().max(2048).describe("Full HTTP or HTTPS destination."),
       description: z.string().max(240).optional().describe("Optional short caption."),
-      promoCode: z
-        .string()
-        .trim()
-        .min(1)
-        .max(100)
-        .optional()
-        .describe("Optional code visitors must copy before continuing to the destination."),
+      ...gateFields,
       group: z
         .string()
         .trim()
@@ -312,6 +320,22 @@ export const agentTools: AgentTool[] = [
       publish,
     }),
     run: (userId, input) => ops.addLink(userId, input),
+  }),
+  tool({
+    name: "set_link_gate",
+    title: "Change a link’s copy requirement",
+    description:
+      "Replace the gate on an existing link by ID. Supply exactly one of unlockPost, promoCode or clear: true. Other link settings are preserved. Publishing includes all draft changes. Do not retry if publicationError is returned.",
+    method: "POST",
+    readOnly: false,
+    input: z.object({
+      page,
+      id: z.string().min(1).max(80),
+      ...gateFields,
+      clear: z.literal(true).optional().describe("Remove the gate and keep the link."),
+      publish,
+    }),
+    run: (userId, input) => ops.setLinkGate(userId, input),
   }),
   tool({
     name: "remove_link",
@@ -387,12 +411,19 @@ export function findAgentTool(name: string) {
 
 /** Validates input and runs a tool; shared by the REST and MCP transports. */
 export async function runAgentTool(
-  userId: string,
+  identity: AgentIdentity | string,
   name: string,
   input: unknown,
 ): Promise<ops.AgentResult<unknown>> {
   const definition = findAgentTool(name);
   if (!definition) return { ok: false, error: `Unknown tool "${name}".`, status: 404 };
+  // A bare user ID carries no explicit grant to write.
+  if ((typeof identity === "string" || identity.readOnly) && !definition.readOnly)
+    return {
+      ok: false,
+      status: 403,
+      error: "This token is read-only. Use a token with write access to make changes.",
+    };
   const parsed = definition.input.strict().safeParse(input ?? {});
   if (!parsed.success)
     return {
@@ -402,7 +433,10 @@ export async function runAgentTool(
         .join("; "),
       status: 400,
     };
-  return definition.run(userId, parsed.data as never);
+  return definition.run(
+    typeof identity === "string" ? identity : identity.userId,
+    parsed.data as never,
+  );
 }
 
 export function toolJsonSchema(definition: AgentTool) {
