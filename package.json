@@ -47,7 +47,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
     "@eslint/js": "^10.0.1",
-    "@scalar/api-reference": "1.88.1",
+    "@scalar/api-reference": "1.88.2",
     "@tailwindcss/postcss": "latest",
     "@types/bun": "^1.4.5",
     "@types/node": "latest",
