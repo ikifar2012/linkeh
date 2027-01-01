@@ -15,11 +15,11 @@
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
         "@dnd-kit/utilities": "^3.2.2",
-        "@fontsource-variable/dm-sans": "^5.3.1",
-        "@fontsource-variable/inter": "^5.3.2",
-        "@fontsource-variable/lora": "^5.3.1",
-        "@fontsource-variable/playfair-display": "^5.3.1",
-        "@fontsource-variable/space-grotesk": "^5.3.1",
+        "@fontsource-variable/dm-sans": "^6.0.2",
+        "@fontsource-variable/inter": "^6.0.3",
+        "@fontsource-variable/lora": "^6.0.3",
+        "@fontsource-variable/playfair-display": "^6.0.2",
+        "@fontsource-variable/space-grotesk": "^6.0.2",
         "@number-flow/react": "^0.6.2",
         "@opencoredev/domain-sdk": "^0.4.0",
         "@pdf-lib/fontkit": "^1.1.1",
@@ -273,15 +273,15 @@
 
     "@floating-ui/vue": ["@floating-ui/vue@2.0.1", "", { "dependencies": { "@floating-ui/dom": "^1.8.0", "@floating-ui/utils": "^0.2.12" }, "peerDependencies": { "vue": ">=3.3.0" } }, "sha512-043dyEKD9TDSfz080YH2vobubgg+NIo/9Fw4RAl7sEMpD8Am1DNrrSTl/GpMBjyGHoD/FbJY2QLawY+HSQsEIA=="],
 
-    "@fontsource-variable/dm-sans": ["@fontsource-variable/dm-sans@5.3.1", "", {}, "sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg=="],
+    "@fontsource-variable/dm-sans": ["@fontsource-variable/dm-sans@6.0.2", "", {}, "sha512-YUmSt85eXsQp4d9QtHAVQcXWaPfL9YSSTeF2P1wIcBJZ6XbcczKXuif+/r8tW7IFpk7hgtbugrqCRNv5160fFA=="],
 
-    "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.2", "", {}, "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A=="],
+    "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.3", "", {}, "sha512-QzlUocp2GxMmIfps17LnUZytDXffgL7UM+1t2h36j0am6bKF1WMsyaBspS5/J3vTF6me+IIyvO0xzKwE82dkDw=="],
 
-    "@fontsource-variable/lora": ["@fontsource-variable/lora@5.3.1", "", {}, "sha512-kXjw7bJFMe0PThUQpjXZM7L5kX032oawElrlALrzLUSae7nVD3h0UDxDPjJXU/Cq5ZllGt04lrlIuSLdwk+KfQ=="],
+    "@fontsource-variable/lora": ["@fontsource-variable/lora@6.0.3", "", {}, "sha512-+YPU5C38kEMCLTlS2E0cW4iMeM8lC3BSgAzywwryac/fc5inki+TNbFC0BzrIAWgdUF0ZXFQWl5Dzk1XPb2G1A=="],
 
-    "@fontsource-variable/playfair-display": ["@fontsource-variable/playfair-display@5.3.1", "", {}, "sha512-mdMgIReoDsChVlJ+HMEVLtSV0TdeMA0mCQxmMuBZhPQvJ2Cz92swOUx7L+f7tgZBj+iJF51auwTsAoItvL+ehw=="],
+    "@fontsource-variable/playfair-display": ["@fontsource-variable/playfair-display@6.0.2", "", {}, "sha512-zNGGhSzSktRxLHh4+wJi552xtaBD9sFJaRXpEa6mpOyOvgqKC2D5veXooV2m1glwkfzxtDcfuoY3HlVgmz1mLw=="],
 
-    "@fontsource-variable/space-grotesk": ["@fontsource-variable/space-grotesk@5.3.1", "", {}, "sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg=="],
+    "@fontsource-variable/space-grotesk": ["@fontsource-variable/space-grotesk@6.0.2", "", {}, "sha512-B/2qx6F1pzgXU4BMWgTbX/dM9Na5NVTta/TjmTIKgRxkKZ883tGG2FhjIWxUQzii2hbRK8pWeqRAhk0RDEif6w=="],
 
     "@headlessui/tailwindcss": ["@headlessui/tailwindcss@0.2.2", "", { "peerDependencies": { "tailwindcss": "^3.0 || ^4.0" } }, "sha512-xNe42KjdyA4kfUKLLPGzME9zkH7Q3rOZ5huFihWNWOQFxnItxPB3/67yBI8/qBfY8nwBRx5GHn4VprsoluVMGw=="],
 
